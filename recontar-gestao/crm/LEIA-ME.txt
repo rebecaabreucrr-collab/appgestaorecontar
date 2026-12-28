@@ -1,0 +1,11 @@
+RECONTAR — CRM Comercial 4.7.2
+
+ENDEREÇO NOVO: /comercial
+- O CRM agora abre em https://recontarcontabilidade.com.br/comercial
+- Os endereços antigos /CRM e /crm redirecionam (301) para /comercial, mantendo os parâmetros.
+  Favoritos e links antigos continuam funcionando.
+- Os botões "Abrir CRM" do painel do WordPress apontam para /comercial.
+- O acesso continua exigindo login e permissão, como antes.
+- Banco de dados, contatos, propostas e configurações não são alterados.
+- As regras de endereço são atualizadas sozinhas ao instalar esta versão. Se /comercial não abrir,
+  vá em Configurações > Links permanentes > Salvar alterações. Depois, esvazie o cache do LiteSpeed.

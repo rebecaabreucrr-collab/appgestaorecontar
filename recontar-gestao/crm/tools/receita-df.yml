@@ -1,0 +1,22 @@
+# GitHub Actions (grátis): roda o processador da Receita toda segunda-feira e manda as
+# empresas novas do DF, nos CNAEs do CRM, para a Captação. Copie este arquivo para
+# .github/workflows/receita-df.yml num repositório seu (veja COMO-USAR.txt).
+name: Captacao Receita DF
+on:
+  schedule:
+    - cron: "17 9 * * 1"   # segunda-feira, 06:17 em Brasília
+  workflow_dispatch: {}     # botão "Run workflow" para rodar na hora
+jobs:
+  captacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Processar dados abertos e enviar ao CRM
+        env:
+          RCRM_SITE: ${{ secrets.RCRM_SITE }}
+          RCRM_IMPORT_TOKEN: ${{ secrets.RCRM_IMPORT_TOKEN }}
+        run: python receita_df_worker.py

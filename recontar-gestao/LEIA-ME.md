@@ -1,0 +1,266 @@
+# Recontar Gestão (plugin WordPress)
+
+Aplicativo de gestão da empresa — módulos **Financeiro**, **Marketing** e **Comercial**. Funciona no computador e no iPhone (instalado como app pela tela de início, sem App Store e sem custo).
+
+## Como o app está organizado
+
+- **Início** — menu principal: sua agenda de hoje e os módulos da empresa.
+- **Marketing**
+  - **Visão geral** — metas da semana, alertas, equilíbrio editorial e resultados (métricas).
+  - **Conteúdos** — tudo numa página: **Quadro** (etapas Ideia → Postado), **Calendário** e **Lista**.
+  - **Biblioteca** — referências (links de vídeos, fotos e arquivos, em pastas) e ganchos.
+- **Agenda** — todas as agendas do Google, com as cores e os prazos fiscais.
+- **Datas estratégicas** — prazos fiscais e datas boas para conteúdo, num lugar só.
+- **Comercial** — agendamentos pelo Calendly.
+- **Financeiro**
+  - **Painel financeiro** — receitas, despesas, lucro, saldo em caixa, gráficos, DRE e indicadores.
+  - **Lançamentos** — receitas, despesas fixas e variáveis, investimentos, aportes e retiradas, com fotos dos comprovantes.
+- **Início**: o bloco **Compromissos do mês** fica aqui, com Tabela e Quadro.
+- **Setores**
+  - **Compromissos do mês** — copiado do Notion (Rebeca Contabilidade HQ), com os mesmos campos: Serviço, Responsável, Setor, Prazo, Status, Classificação, Mês e Tipo de atividade. Fica no Início, com duas visualizações: **Tabela** e **Quadro** (colunas por status, desliza para o lado no computador e no celular, com setas no computador). Compromisso com prazo entra sozinho no Google Agenda (agenda principal), como evento de dia inteiro no dia do prazo; mudou o prazo ou o nome, o evento acompanha; concluído, sem prazo ou excluído, sai da agenda (se voltar a ficar em aberto, entra de novo).
+  - Cada setor tem seu item no menu e abre como pasta: **Fiscal e Tributário**, **Departamento Pessoal**, **Contábil** (ainda vazio) e **Societário**. Fiscal e DP têm o **Controle de atividades** de 2026 (uma tabela por mês, com os status em cores; mudou o status, já salva) e **Sites relevantes**. Societário tem **Abertura de empresa** (Checklist e Brasília/DF), **Órgãos regulamentadores** (CRP, CRN e CREA) e **Cadastro Fiscal do autônomo - CF/DF**. Todas as páginas podem ser editadas (botão do lápis) e você pode criar páginas novas. Nas listas com caixinha (checklist), marcar já salva.
+  - **Mês novo no controle:** abra o mês vazio e toque em **Copiar as empresas do mês anterior**. Vêm as empresas, a observação, Pró labore/Funcionário e o que não muda (________, SUSPENSO, SÓ ANO QUE VEM); os status do mês começam em branco.
+- **Clientes** — próximo módulo (em breve).
+- **Configurações** — cores da marca, link do projeto no Claude, DNA de marca, metas, opções dos conteúdos, Comercial, importação e backup.
+
+**Equipe e permissões:** só a gerente conecta e configura o Google Agenda e o Calendly, cria ou altera eventos e importa fontes. Quem tem a parte Agenda vê os eventos e escolhe, no próprio aparelho, quais agendas aparecem. Opções, cores e colunas criadas por duas pessoas ao mesmo tempo são somadas: uma não apaga a da outra.
+
+**Testes (desenvolvimento):** `WP=/caminho/do/wordpress php tests/seguranca.php`, só em site de teste.
+
+**Salva sozinho:** tudo o que você escreve no conteúdo (planejamento, gancho, roteiro, CTA, legenda, hashtags e resultados) é salvo automaticamente enquanto você digita, mesmo sem tocar em Salvar, e também ao sair da página ou trocar de app. Sem internet, o texto fica guardado no aparelho e é enviado quando você abrir o post de novo. Voltar de etapa nunca apaga o que já foi escrito.
+
+**Arrastar no celular:** no Quadro, segure o cartão por meio segundo e arraste para outra etapa; perto da borda da tela o quadro rola sozinho. Toque rápido abre o post e deslizar continua rolando o quadro.
+
+**Copiar com um toque:** no conteúdo, **Copiar roteiro** copia gancho + roteiro + CTA (para colar no teleprompter que você usa) e **Copiar legenda** copia a legenda com as hashtags (para colar na publicação). Os mesmos botões aparecem nos cartões do Quadro.
+
+**Perfil do Instagram:** no conteúdo, com Instagram ou Stories marcado, escolha em qual perfil vai: **@rebecacontadora** ou **@recontarcontabilidade**. Pode marcar os dois, ou tocar em **＋ Outro @** para criar outro. O perfil aparece como etiqueta no cartão. No **Quadro** e na **Lista**, o filtro **Perfis** fica junto com os outros filtros (plataforma, data, Instagram normal/teste, linha, formato).
+
+**Etiquetas e categorias:** em **Configurações → Etiquetas dos conteúdos** (ou no **＋ editar** ao lado de cada campo do conteúdo) você adiciona, renomeia (), muda de ordem (‹) ou remove perfis, plataformas, formatos, linhas editoriais, objetivos e hashtags. Renomear atualiza os conteúdos que já usam. As categorias do financeiro ficam em **Configurações → Categorias do financeiro**.
+
+**Página do conteúdo por etapa:** ao abrir um cartão, a página já mostra o que importa naquela etapa:
+- **Ideia:** a página inteira, com planejamento, roteiro e legenda. Ao começar a escrever o gancho, o roteiro ou o CTA, o post vai sozinho para **Roteiro** no fluxo.
+- **Roteiro, Gravação, Edição e Pronto:** abre em **Roteiro e legenda** (roteiro, legenda e hashtags).
+- **Postado:** abre em **Resultados**, com as abas anteriores ao lado.
+
+No topo ficam **Voltar ao fluxo de produção** (salva e volta ao quadro) e **voltar etapa**. Em **Roteiro** aparece também o botão **Ir para Gravação**. Da Gravação em diante, você avança as etapas pelo **Quadro** (botão do cartão ou arrastando). Marcar como Postado no Quadro também cria o lembrete dos resultados.
+
+**Agendar a postagem (Pronto):** os cartões em **Pronto** têm **Postar em**, com o dia e o horário. Escolha ali mesmo, sem abrir o post:
+- o horário vai para a agenda **Marketing & Conteúdo** do Google com o título do post e aparece no calendário do app;
+- quando chega o dia e a hora, o post passa **sozinho para Postado** (o app confere a cada minuto enquanto está aberto e o site confere de hora em hora);
+- nessa hora é criado o lembrete **Registrar resultados** para 7 dias depois.
+
+Só entra nessa regra o post em Pronto que tem dia **e** horário.
+
+**Lembrete dos resultados:** ao marcar como **Postado**, o app cria um lembrete para **7 dias depois**:
+- na sua agenda de marketing do Google (às 9h), se ela estiver conectada;
+- no app: aparece no **Calendário de Conteúdos**, na **Agenda**, em **Hoje** (Início) e na **Visão geral** do Marketing. Depois de registrar os números, vira "Resultados registrados".
+
+Tocar no lembrete (na Agenda do app ou no link do evento no Google Agenda) abre direto a aba **Resultados** do post. No iPhone, o link do Google abre no Safari; se pedir login, depois de entrar você cai na página certa.
+
+**Editar e voltar:** o **＋ editar** leva às Configurações com o botão **Voltar para onde eu estava** (e **Salvar e voltar**). O que você estava escrevendo no post fica guardado.
+
+Cada conteúdo abre numa página só, que vai crescendo junto com a etapa: na **Ideia** aparece o planejamento e o botão **Criar roteiro** (que já move para Roteiro); depois surgem Roteiro, Legenda e Resultados.
+
+**Página inteira (computador):** a seta no canto do menu lateral guarda o menu e deixa a página ocupando a tela toda; o botão de três linhas no topo traz o menu de volta. O app lembra a escolha.
+
+## Personalizar o app
+
+Em **Configurações** (ou no botão **Personalizar** do Início):
+- **Aparência:**
+  - cores da marca e tema claro/escuro;
+  - tamanho do texto (menor, normal, maior, bem maior);
+  - espaçamento, cantos (arredondados, suaves, retos) e cor de fundo;
+  - menu lateral claro ou na cor da marca.
+- **Tela inicial:** marque os blocos que quer ver e mude a ordem com as setas. Os blocos são:
+  - Atalhos e Hoje;
+  - Resumo financeiro do mês e Contas a pagar/receber;
+  - Prazos fiscais, Marketing da semana e Próximos posts;
+  - Gráfico, Próximas reuniões e Módulos.
+  
+  Também dá para escolher em qual página o app abre.
+- **Abas e menu:**
+  - as abas da barra de baixo do celular;
+  - o que o botão **+** faz (perguntar, novo conteúdo, novo lançamento ou nenhum, virando mais uma aba);
+  - a ordem dos módulos no menu, com opção de esconder algum.
+
+- **Etiquetas dos conteúdos:**
+  - perfis, plataformas, formatos, linhas editoriais, objetivos, hashtags, tipos de gancho e "o que gostei";
+  - adicionar, renomear (), mudar a ordem (‹), remover (×) e mudar o nome e a cor de cada uma: toque na etiqueta, digite o nome, escolha a cor e toque em **Aplicar** (depois em **Salvar configurações**).
+- **Categorias do financeiro:** receitas, despesas fixas e variáveis, investimentos, sócio e **formas de pagamento**.
+- **Etapas do fluxo:** mude a ordem (setas), o nome e a cor, adicione etapas novas (ex.: Aprovação) ou exclua as que não usa. Ideia é sempre a primeira e Postado a última; Roteiro e Pronto não podem ser excluídas (têm automações). Ao excluir uma etapa, os posts dela vão para a etapa anterior.
+- **Cores:** em etapas e etiquetas, toque no quadrado de cor para abrir a paleta e escolher qualquer cor.
+- **Nomes do menu e das páginas:** renomeie módulos e páginas, o texto abaixo da marca e a saudação do Início.
+- **Métricas dos resultados:** renomeie os campos e crie novos (ex.: Alcance, Cliques no link).
+- **Sugestões de CTA:** as frases sugeridas para cada objetivo.
+- **Painel financeiro:** quais blocos aparecem e em que ordem.
+- **Tipo de letra:** padrão, arredondada, moderna, elegante ou clássica.
+
+As mudanças aparecem na hora, como prévia. Toque em **Salvar configurações** para guardar.
+
+## 1. Instalar o plugin no WordPress
+
+1. Entre no painel do seu site: `seusite.com.br/wp-admin`.
+2. Vá em **Plugins → Adicionar novo → Enviar plugin**.
+3. Escolha o arquivo **recontar-gestao.zip** e clique em **Instalar agora**.
+4. Clique em **Ativar**.
+5. No menu lateral aparece **Recontar Gestão**. Lá está o endereço do app (padrão: `seusite.com.br/gestao/`) e o botão **Abrir aplicativo**.
+
+Na ativação o plugin já cria tudo com os dados do seu Notion: 59 conteúdos do *Planejamento de conteúdo*, DNA de marca, 38 ganchos, 20 referências analisadas, estudos e datas estratégicas.
+
+**Requisitos:** WordPress 6.0+, PHP 7.4+ e o site com **HTTPS** (cadeado). Sem HTTPS o app abre, mas o iPhone não instala como app.
+
+> Dica: se em *Configurações → Links permanentes* estiver “Simples”, o endereço fica `seusite.com.br/?rcg_app=app`. Escolha “Nome do post” para ter `seusite.com.br/gestao/`.
+
+## 2. Instalar no iPhone 14 Pro Max (grátis)
+
+1. Abra o **Safari** (precisa ser o Safari) e acesse `seusite.com.br/gestao/`.
+2. Entre com seu usuário e senha do WordPress.
+3. Toque em **Compartilhar** (quadrado com a seta para cima). No iOS 26, toque em **•••** e depois em **Compartilhar**.
+4. Role e toque em **Adicionar à Tela de Início**. Deixe ligado **Abrir como app da Web** e toque em **Adicionar**.
+5. Abra pelo novo ícone e faça login **mais uma vez** (o app instalado guarda o login separado do Safari).
+
+Pronto: abre em tela cheia, com ícone próprio, respeitando a Dynamic Island e a barra inferior. Quando o plugin for atualizado, o app atualiza sozinho.
+
+## 3. Computador
+
+- **Chrome/Edge:** ícone de instalar no fim da barra de endereço → Instalar.
+- **Safari no Mac:** Arquivo → Adicionar ao Dock.
+- Ou só salve nos favoritos.
+
+## 4. Google Agenda — entrar com o e-mail que você quiser
+
+Na página **Agenda**, siga os passos de **Conectar Google Agenda** (ponte do Apps Script, 5 minutos) ou use **Conectar com Google**, escolha a conta (ex.: rebecaacontadora@gmail.com) e autorize. Para trocar de e-mail depois: **Trocar de conta**.
+
+Com a agenda conectada:
+- a página **Agenda** (e o **Início**) mostra todas as suas agendas com as cores e a divisão “Minhas agendas / Outras agendas” do Google;
+- todo conteúdo com data é gravado sozinho na agenda de **marketing e conteúdo** (muda se a data mudar, sai se tirar a data ou excluir);
+- o calendário de **Conteúdos** mostra só a agenda de marketing.
+
+**Configuração única (antes do primeiro “Conectar”)** — o Google exige que cada site tenha uma “chave” própria. Uns 10 minutos, no computador; o passo a passo aparece na tela:
+1. console.cloud.google.com → criar projeto **Recontar Gestão**.
+2. Ativar a **Google Calendar API**.
+3. **Google Auth Platform** → Começar: nome **Recontar Gestão**, seu e-mail, público **Externo**. Em **Público**, toque em **Publicar app** (assim a conexão não expira em 7 dias).
+4. **Clientes → Criar cliente → Aplicativo da Web**, colando o endereço de redirecionamento que o app mostra (termina em `/gestao/google`).
+5. Copie o **ID do cliente** e a **Chave secreta** para o app → Salvar → **Conectar com Google**.
+
+Ao conectar, se aparecer “O Google não verificou este app”, toque em **Avançado → Acessar Recontar Gestão**: o app é seu. O site precisa estar em **https://**.
+
+Alternativa sem Google Cloud: na mesma tela, “Outra forma: ponte do Apps Script”.
+
+**Agenda e calendário ligados ao Google (nos dois sentidos):**
+- Na **Agenda**, toque no dia: a lista aparece ao lado. Para criar um evento, use **+ Evento**: você escolhe a agenda, o dia e o horário de início e fim. Tocar num evento permite alterar ou excluir. Tudo vai direto para o Google Agenda.
+- Eventos que se repetem (rotina, academia…) não são alterados pelo app, para não mudar a série inteira; o app mostra o botão para abrir no Google.
+- O que você mudar no Google aparece no app em até 2 minutos (ou toque em **Atualizar**). Se você arrastar o evento de um post para outro dia ou horário no Google, a data do post no app muda junto.
+- **Data só de Pronto em diante.** Em Ideia, Roteiro, Gravação e Edição o post não tem data. A data é marcada no cartão em Pronto (ou fica a do clique em Postado). Se o post voltar para uma etapa anterior, perde a data e sai da agenda e do calendário.
+- Na agenda (Google e app) e no **Calendário de Conteúdos** só aparecem posts em **Pronto** com data, posts **Postados** e o lembrete de resultados.
+- Títulos no Google: post em Pronto aparece como **Postar: título**; depois de postado vira **Postado: título**. Se você clicar em **Postado**, vale o dia e a hora do clique: o evento sai do dia programado e vai para esse momento. Se só agendou em Pronto, ele vira Postado sozinho no dia e hora programados; se o post sair de Postado e voltar para qualquer etapa anterior, o evento e o lembrete são apagados da agenda e o post fica sem data; o lembrete é **Registrar resultados: título**.
+
+Para os eventos criados pelo app respeitarem o horário de término, atualize uma vez o código da ponte: **Agenda → Conexão com o Google → Copiar código**, cole no seu projeto do Apps Script, salve e em **Implantar → Gerenciar implantações → editar → Nova versão → Implantar**. Sem isso, os eventos criados pelo app ficam com 30 minutos.
+
+## Biblioteca
+
+- **Referências:** tudo junto e em pastas. **Link** guarda um vídeo que você gostou (com anotações); **Nova pasta** cria pastas (e pastas dentro de pastas); **Enviar arquivos** sobe fotos, vídeos, PDFs, Word, Excel e PowerPoint (até 64 MB, ou o limite da sua hospedagem) e, no celular, use **Tirar foto**. Toque no arquivo para abrir; no botão de três pontos você renomeia, muda de pasta, baixa ou exclui. Os arquivos ficam protegidos: só abrem para quem está logado no app.
+- **Estudos:** a aba saiu; os estudos que você tinha viraram referências (com as anotações e os links). Em cada referência, **Criar conteúdo** abre a ideia já preenchida.
+- **Links:** todo link do app é clicável e abre fora do app (no iPhone, no Safari). Embaixo dos campos que têm link aparece o atalho para abrir.
+
+## Datas estratégicas
+
+Ficam todas em um lugar: menu **Datas estratégicas**. Cada data diz embaixo para que serve: **Prazo fiscal** (lembrete — aparece na Agenda e no Início) e/ou **Bom pra criar conteúdo** (aparece no calendário de Conteúdos, com botão **Criar post**).
+
+## Comercial (Calendly)
+
+Em **Comercial → Agendamentos**: seu link do Calendly e os tipos de reunião, com botões **Copiar** e **Enviar no WhatsApp**. Para ver no app as próximas reuniões e quem marcou: no Calendly, **Integrações → API e webhooks → Gerar token**, e cole em **Configurações → Comercial**.
+
+## 5. Roteiros com o seu projeto do Claude (“Roteiro - Instagram”)
+
+1. Uma vez só: em **Configurações → Claude (roteiros)**, cole o link do projeto (abra claude.ai → Projetos → Roteiro - Instagram e copie o endereço, que começa com `https://claude.ai/project/`).
+2. No conteúdo, toque em **Criar roteiro** → **Abrir no Claude**. O app copia o pedido (tema, formato, plataformas, objetivo, observações) e abre o projeto.
+3. No Claude, cole o pedido e envie. As instruções e os arquivos do projeto continuam valendo.
+4. Copie a resposta, volte ao app e toque em **Colar resposta**: gancho, roteiro, CTA, legenda e hashtags vão para os campos certos. Confira e salve.
+
+Gerar o roteiro sem sair do app exigiria a API da Anthropic, que é cobrada à parte (por uso). Se um dia quiser, dá para acrescentar.
+
+## 6. Financeiro
+
+**Primeiro passo:** em **Financeiro → Configurar**, informe o capital social, o saldo que havia na conta numa data, a meta de faturamento mensal e a alíquota de imposto (ex.: 6% no Simples Anexo III). As categorias já vêm prontas para prestadora de serviço e podem ser editadas ali. Ali também ficam suas listas de **clientes** e **fornecedores** (um nome por linha); quem você já usou num lançamento entra sozinho.
+
+**Lançar:** toque em **Lançar**. Escolha Receita, Despesa (fixa ou variável), Investimento, Aporte ou Retirada. Informe o valor, a categoria, o cliente ou fornecedor e se já foi pago ou está em aberto. Para gastos e honorários mensais, use **Repetir** e o app cria os próximos meses como "a pagar" ou "a receber". No campo do cliente/fornecedor, os nomes aparecem embaixo para escolher com um toque (numa despesa aparecem fornecedores e clientes). Em **Tirar foto** você fotografa o comprovante ou a nota; também dá para anexar PDF ou XML.
+
+**Importar extrato:** no app do banco, exporte o extrato em **OFX** (ou CSV) → **Lançamentos → Importar extrato**. O app separa entradas e saídas, pega o nome de quem mandou ou recebeu o Pix/TED, sugere a categoria e aprende com o que você já classificou. Itens já importados não se repetem. O que ficar sem categoria aparece em **A classificar**. Se a categoria que você quer não estiver na lista, escolha **Digitar outra categoria…** e escreva o nome: ela fica salva para as próximas vezes.
+
+**Painel:** escolha Mês, Trimestre, Ano ou 12 meses. O painel mostra:
+- receitas, despesas, lucro, margem e saldo em caixa (com quantos meses de despesas ele cobre);
+- gráficos de receitas × despesas, lucro mês a mês e saldo;
+- para onde vai o dinheiro e despesas por categoria;
+- receita por cliente, com alerta quando um único cliente pesa mais de 30%, e receita por serviço;
+- contas a receber e a pagar e DRE simplificada;
+- indicadores: ponto de equilíbrio, margem de contribuição, ticket médio, carga tributária, imposto estimado, investimentos, retiradas, capital social e reserva de emergência.
+
+**Saldo em caixa:** é o que deveria estar na conta da empresa. Soma o saldo inicial com tudo o que já foi recebido ou pago desde aquela data (meses anteriores, aportes, investimentos e retiradas), não só o mês da tela. O que está em aberto não entra. Toque em **Ver a conta ›** para conferir parte por parte; em **Acertar com o banco**, digite o saldo que aparece no app do banco e o app ajusta para bater.
+
+**Exportar:** o botão **Exportar** gera:
+- o **Extrato e relatório em PDF**, com resumo, DRE, lançamentos e as fotos dos comprovantes;
+- uma **planilha** (Excel ou Google Planilhas);
+- um arquivo **OFX** para a contabilidade;
+- o download dos **comprovantes** do período.
+
+**Privacidade dos comprovantes:** os arquivos ficam numa pasta própria do site (`wp-content/uploads/rcg-anexos/`), com nomes aleatórios. O app só os mostra para quem está logado.
+
+## 7. Quem pode usar
+
+Administradores e editores do WordPress. Para dar acesso a alguém da equipe, crie um usuário com função **Editor** em *Usuários → Adicionar novo*.
+
+## 8. Atualizar o plugin no futuro
+
+*Plugins → Adicionar novo → Enviar plugin* → escolha o novo .zip → **Substituir o atual pelo enviado**. Seus dados ficam guardados no banco do WordPress e não se perdem.
+
+Não use “Excluir” no plugin se quiser manter os dados — faça antes um backup em **Configurações do app → Baixar backup**.
+
+## Para desenvolvedores
+
+O JavaScript fica em `src/` e é unido em `assets/app.js` com `./build.sh`. Não há dependências externas nem etapa de build com npm. API REST em `/wp-json/rcg/v1/` (exige login e permissão `rcg_manage`).
+
+## 1.18.0 — CRM na aba Comercial
+- O CRM Comercial (antigo plugin "RECONTAR — CRM Comercial" 4.7.2) agora vem dentro deste plugin e abre em Comercial > CRM. A aba Agendamentos mantém o Calendly.
+- Os dados continuam nas mesmas tabelas (wp_rcrm_*): nada se perde.
+- Se o plugin "RECONTAR — CRM Comercial" separado ainda estiver ativo, ele é usado no lugar do embutido. Depois de instalar esta versão, pode desativar e excluir o plugin separado.
+- O CRM também abre em tela cheia em /comercial.
+
+## Captação automática pela Receita (CRM > Comercial > Prospecção)
+Empresas novas do DF, nos CNAEs configurados no CRM, entram sozinhas na Captação pelos dados abertos da Receita Federal. O processamento roda de graça no GitHub Actions toda segunda-feira. Passo a passo em `crm/tools/COMO-USAR.txt`.
+
+## Comercial: CRM e Agendamentos
+São duas páginas no menu. O CRM é desenhado dentro da própria página do app (sem janela embutida): trocar de página e voltar não recarrega. Agendamentos tem o link do Calendly, os tipos de reunião e as próximas reuniões.
+
+## Setores
+Cada setor abre com abas no topo (como a Biblioteca). Fiscal e Tributário e Departamento Pessoal abrem direto no Controle de atividades; Societário abre em Abertura de empresa. "Nova aba" cria uma página nova no setor.
+
+## CRM: Base cadastral (Leads)
+A primeira aba do CRM é a Base cadastral. Em Leads ficam todos os contatos, com a origem (Site, Indicação, Prospecção ativa, Bio do Instagram, Google, Outro) e filtro por origem. Na tabela dá para abrir, editar e excluir cada lead, e criar um novo.
+O formulário "uma pergunta por vez" e o chat "Agendar reunião" do site recontarcontabilidade.com.br entram sozinhos como lead (origem Site; quem chega pelo link do Instagram ou do Google fica com essa origem). Cada pessoa vira um lead só, completado a cada etapa. Formulários de plugins (Elementor, Contact Form 7, WPForms, Gravity Forms, Fluent Forms, Ninja Forms) também entram. A mesma pessoa de novo não duplica: o novo contato vai para o histórico dela.
+A Administração do CRM fica em Configurações > Administração do CRM.
+
+## Setores: editar ao clicar
+Clique no bloco de informações para editar ali mesmo. No Controle de atividades, clique no nome de uma coluna para mudar ou tirar, e em "+ Coluna" para criar.
+
+## Tabelas com cabeçalho editável
+Compromissos do mês, Conteúdos (lista), Controle de atividades e Leads do CRM: clique no nome de uma coluna para renomear, mudar a ordem ou tirar; "+ Coluna" cria uma coluna nova (texto que se preenche na própria tabela) ou traz de volta uma que foi tirada.
+
+## Reunião marcada pelo site
+Quem agenda a conversa gratuita pelo chat do site recebe no lead o dia, a hora e o link do Meet (lido do Calendly de hora em hora, pelo e-mail da pessoa). Todas as respostas do formulário e do chat vão para as observações do lead.
+
+## Configurações > Aparência
+Cor principal, cor de destaque e cor de fundo lado a lado, com seletor de cor como o do Canva (quadro de tom, faixa de cores, código e conta-gotas). Tipo de letra em lista como a do Word: Padrão, Poppins, Playfair Display, Literata, Cormorant Garamond, Montserrat e Bebas Neue, mais as fontes importadas (.ttf, .otf, .woff). Tamanho do texto de 8 a 20 (14 = normal). Cantos sempre arredondados; menu acompanha o tema; abas fixas (Início, Agenda, +, Financeiro, Menu).
+
+## Mudar a ordem: segurar e arrastar
+Em todas as listas e tabelas que têm ordem (tela inicial, painel financeiro, etapas, etiquetas, colunas das tabelas), não há setas: no computador, clique e arraste; no celular, segure um instante e arraste.
+
+## Biblioteca
+Ganhou as abas Etiquetas (dos conteúdos) e CTAs (sugestões de CTA), que antes ficavam nas Configurações.
+
+## Menus suspensos com cores
+Status, setor, classificação, tipo, mês e responsável dos Compromissos, e etapa, plataformas, perfis, formato, linha e objetivos dos Conteúdos, são menus suspensos na própria tabela e na janela. No menu: escrever e Enter cria uma opção; a bolinha troca a cor (9 cores ou um código); o × tira a opção; segurando, muda a ordem. Colunas novas viram menu suspenso também e aparecem na janela.
+Compromisso tem o campo "Como fazer / observações". Conteúdo abre numa janela na própria página ("Abrir completo" leva ao editor); em "Minha ordem (arrastar)" as linhas se arrastam.
+
+## Equipe
+Menu Equipe (só a gerente): cadastrar responsável com nome, usuário, e-mail e senha e marcar o que cada um pode ver. Cada pessoa entra com o próprio login e só vê e grava o que foi liberado.

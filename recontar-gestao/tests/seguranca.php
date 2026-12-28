@@ -1,0 +1,143 @@
+<?php
+/**
+ * Testa permissões da equipe e a gravação de configurações por duas pessoas.
+ * Uso (só em site de teste, cria e apaga usuários): WP=/caminho/do/wordpress php tests/seguranca.php
+ */
+if ( 'cli' !== PHP_SAPI ) {
+	exit;
+}
+$_SERVER['HTTP_HOST']   = 'localhost:8899';
+$_SERVER['REQUEST_URI'] = '/';
+require rtrim( (string) getenv( 'WP' ), '/' ) . '/wp-load.php';
+require_once ABSPATH . 'wp-admin/includes/user.php';
+
+// Rotas do iCal: hoje o plugin não ativa; aqui entram para conferir a permissão caso voltem.
+add_action( 'rest_api_init', array( 'RCG_Calendar', 'routes' ) );
+
+$falhas = 0;
+function ok( $nome, $cond ) {
+	global $falhas;
+	echo ( $cond ? 'ok     ' : 'FALHOU ' ) . $nome . "\n";
+	$falhas += $cond ? 0 : 1;
+}
+function pessoa( $login, $acesso ) {
+	$u = get_user_by( 'login', $login );
+	if ( $u ) {
+		wp_delete_user( $u->ID );
+	}
+	$id = wp_insert_user( array( 'user_login' => $login, 'user_pass' => wp_generate_password(), 'role' => RCG_Equipe::ROLE, 'display_name' => $login ) );
+	update_user_meta( $id, RCG_Equipe::META, $acesso );
+	return $id;
+}
+function chama( $quem, $metodo, $rota, $body = null, $query = array() ) {
+	wp_set_current_user( $quem );
+	$r = new WP_REST_Request( $metodo, '/rcg/v1/' . $rota );
+	$r->set_query_params( $query );
+	if ( null !== $body ) {
+		$r->set_header( 'Content-Type', 'application/json' );
+		$r->set_body( wp_json_encode( $body ) );
+	}
+	$res = rest_do_request( $r );
+	return array( $res->get_status(), json_decode( wp_json_encode( $res->get_data() ), true ) );
+}
+
+$g      = (int) get_users( array( 'role' => 'administrator', 'fields' => 'ID' ) )[0];
+$agenda = pessoa( 't-agenda', array( 'agenda' ) );
+$mkt    = pessoa( 't-mkt', array( 'marketing' ) );
+$cp     = pessoa( 't-cp', array( 'compromissos', 'agendamentos' ) );
+$fiscal = pessoa( 't-fiscal', array( 'setor:fiscal' ) );
+$antes  = get_option( 'rcg_settings' );
+$cfg    = get_option( RCG_Google::OPT_CFG );
+update_option( RCG_Google::OPT_CFG, array( 'email' => 'dona@example.com', 'marketing_id' => 'mk', 'ocultas' => array(), 'calendars' => array( array( 'id' => 'mk', 'nome' => 'Marketing', 'cor' => '#F6BF26' ) ) ) );
+
+echo "-- Google Agenda\n";
+foreach ( array( 'google', 'google/events', 'agenda' ) as $r ) {
+	ok( "GET $r: responsável da Agenda lê", 200 === chama( $agenda, 'GET', $r )[0] );
+	ok( "GET $r: sem a Agenda não lê", 403 === chama( $mkt, 'GET', $r )[0] );
+	ok( "GET $r: gerente lê", 200 === chama( $g, 'GET', $r )[0] );
+}
+foreach ( array( 'google', 'google/config', 'google/evento', 'google/client', 'gcal', 'gcal/token', 'calendly/token' ) as $r ) {
+	ok( "POST $r: responsável da Agenda não muda", 403 === chama( $agenda, 'POST', $r, array() )[0] );
+	ok( "POST $r: outro responsável não muda", 403 === chama( $cp, 'POST', $r, array() )[0] );
+}
+ok( 'GET gcal (link secreto): só a gerente', 403 === chama( $agenda, 'GET', 'gcal' )[0] && 200 === chama( $g, 'GET', 'gcal' )[0] );
+ok( 'script da ponte (com a chave) não vai para a equipe', ! isset( chama( $agenda, 'GET', 'google', null, array( 'script' => 1 ) )[1]['script'] ) );
+ok( 'script da ponte vai para a gerente', isset( chama( $g, 'GET', 'google', null, array( 'script' => 1 ) )[1]['script'] ) );
+$b = chama( $mkt, 'GET', 'bootstrap' )[1];
+ok( 'bootstrap sem Agenda: sem e-mail nem nomes das agendas', empty( $b['google']['email'] ) && empty( $b['google']['calendars'] ) );
+ok( 'bootstrap sem Financeiro: sem saldo e capital', ! isset( $b['settings']['fin'] ) );
+ok( 'bootstrap da gerente: completo', 'dona@example.com' === chama( $g, 'GET', 'bootstrap' )[1]['google']['email'] && isset( chama( $g, 'GET', 'bootstrap' )[1]['settings']['fin'] ) );
+
+echo "-- Fontes\n";
+ok( 'equipe não importa fonte', 403 === chama( $mkt, 'POST', 'fontes', array() )[0] );
+ok( 'equipe não apaga fonte', 403 === chama( $mkt, 'DELETE', 'fontes/abc' )[0] );
+ok( 'gerente chega na rota de fontes', 400 === chama( $g, 'POST', 'fontes', array() )[0] );
+
+echo "-- Setores\n";
+$l  = array( 'setor' => 'fiscal', 'ano' => 2026, 'mes' => 1, 'empresa' => 'Empresa Exemplo' );
+$r  = chama( $fiscal, 'POST', 'controles', $l );
+$id = isset( $r[1]['id'] ) ? $r[1]['id'] : 0;
+ok( 'fiscal cria linha do fiscal', 200 === $r[0] && $id );
+ok( 'fiscal edita a própria linha', 200 === chama( $fiscal, 'PUT', "controles/$id", array( 'empresa' => 'Outra' ) )[0] );
+ok( 'fiscal não manda a linha para o DP', 403 === chama( $fiscal, 'PUT', "controles/$id", array( 'setor' => 'dp' ) )[0] && 'fiscal' === RCG_DB::get( 'controles', $id )['setor'] );
+ok( 'fiscal não cria no DP', 403 === chama( $fiscal, 'POST', 'controles', array( 'setor' => 'dp' ) + $l )[0] );
+ok( 'nem passando o id de uma linha dele', 403 === chama( $fiscal, 'POST', 'controles', array( 'setor' => 'dp', 'id' => $id ) + $l )[0] );
+ok( 'nem em lote', 403 === chama( $fiscal, 'POST', 'controles/bulk', array( 'items' => array( $l, array( 'setor' => 'dp' ) + $l ) ) )[0] );
+ok( 'lote do próprio setor passa', 200 === chama( $fiscal, 'POST', 'controles/bulk', array( 'items' => array() ) )[0] );
+$pg = chama( $fiscal, 'POST', 'paginas', array( 'setor' => 'dp', 'titulo' => 'x' ) );
+ok( 'fiscal não cria página no DP', 403 === $pg[0] );
+ok( 'gerente muda o setor', 200 === chama( $g, 'PUT', "controles/$id", array( 'setor' => 'dp' ) )[0] );
+ok( 'depois disso o fiscal não apaga mais', 403 === chama( $fiscal, 'DELETE', "controles/$id" )[0] );
+RCG_DB::delete( 'controles', $id );
+
+echo "-- Duas pessoas mudando opções\n";
+$op = function ( $t, $c = 'blue' ) { return array( 't' => $t, 'c' => $c ); };
+$po = function ( $quem, $lista, $novo, $base, $grupo = 'opcoes' ) {
+	return chama( $quem, 'POST', 'settings', array( 'custom_patch' => array( $grupo => array( $lista => $novo ) ), 'custom_base' => array( $grupo => array( $lista => $base ) ) ) );
+};
+$le = function ( $grupo, $k ) { return array_column( RCG_DB::get_settings()['custom'][ $grupo ][ $k ], 't' ); };
+$s  = get_option( 'rcg_settings' );
+unset( $s['custom']['opcoes'], $s['custom']['ctl_cols'], $s['custom']['cores'] );
+$s['custom']['nomes'] = array( 'inicio' => 'Casa' );
+update_option( 'rcg_settings', $s );
+$base = array( $op( 'A' ), $op( 'B' ) );
+$po( $g, 'cp.status', array_merge( $base, array( $op( 'Da gerente' ) ) ), $base );
+$po( $cp, 'cp.status', array_merge( $base, array( $op( 'Da equipe' ) ) ), $base );
+ok( 'mesma lista: as duas opções novas ficam', array( 'A', 'B', 'Da equipe', 'Da gerente' ) === $le( 'opcoes', 'cp.status' ) );
+$po( $cp, 'cp.tipo', array( $op( 'T' ) ), array() );
+ok( 'listas diferentes: uma não apaga a outra', 4 === count( $le( 'opcoes', 'cp.status' ) ) && array( 'T' ) === $le( 'opcoes', 'cp.tipo' ) );
+ok( 'o resto da personalização continua', 'Casa' === RCG_DB::get_settings()['custom']['nomes']['inicio'] );
+$todas = RCG_DB::get_settings()['custom']['opcoes']['cp.status'];
+$po( $g, 'cp.status', array_values( array_filter( $todas, function ( $o ) { return 'B' !== $o['t']; } ) ), $todas );
+$verde = $todas; $verde[0]['c'] = 'green';
+$po( $cp, 'cp.status', $verde, $todas );
+$fim = RCG_DB::get_settings()['custom']['opcoes']['cp.status'];
+ok( 'tirada por uma continua fora quando a outra troca uma cor', ! in_array( 'B', array_column( $fim, 't' ), true ) && 'green' === $fim[0]['c'] );
+$inv = array_reverse( $fim );
+$po( $cp, 'cp.status', $inv, $fim );
+ok( 'mudar a ordem funciona', array_column( $inv, 't' ) === $le( 'opcoes', 'cp.status' ) );
+$c0 = array( array( 'k' => 'das', 't' => 'DAS', 'o' => array( 'SIM', 'NÃO' ) ) );
+$po( $fiscal, 'fiscal', array_merge( $c0, array( array( 'k' => 'n1', 't' => 'Nova' ) ) ), $c0, 'ctl_cols' );
+$ren = $c0; $ren[0]['t'] = 'Guia DAS';
+$po( $g, 'fiscal', $ren, $c0, 'ctl_cols' );
+ok( 'colunas do Controle: uma renomeia, a outra cria', array( 'Guia DAS', 'Nova' ) === $le( 'ctl_cols', 'fiscal' ) );
+$po( $fiscal, 'dp', $c0, array(), 'ctl_cols' );
+$po( $fiscal, 'cp.status', array(), $fim );
+ok( 'responsável não mexe em lista de parte que não vê', ! isset( RCG_DB::get_settings()['custom']['ctl_cols']['dp'] ) && 3 === count( $le( 'opcoes', 'cp.status' ) ) );
+chama( $cp, 'POST', 'settings', array( 'custom' => array( 'nomes' => array( 'inicio' => 'Invadido' ) ), 'marca' => 'X' ) );
+ok( 'responsável não troca o bloco inteiro nem a marca', 'Casa' === RCG_DB::get_settings()['custom']['nomes']['inicio'] && 'X' !== RCG_DB::get_settings()['marca'] );
+chama( $g, 'POST', 'settings', array( 'custom' => array( 'nomes' => array( 'inicio' => 'Início' ), 'opcoes' => array() ) ) );
+ok( 'salvar Configurações não apaga as opções criadas', 3 === count( $le( 'opcoes', 'cp.status' ) ) && 'Início' === RCG_DB::get_settings()['custom']['nomes']['inicio'] );
+$r = chama( $mkt, 'POST', 'settings', array( 'listas_patch' => array( 'formatos' => array( 'Reels', 'Novo' ) ), 'listas_base' => array( 'formatos' => array( 'Reels' ) ), 'custom_patch' => array( 'cores' => array( 'formatos' => array( 'Reels' => 'blue', 'Novo' => 'green' ) ) ) ) );
+ok( 'marketing cria etiqueta com cor', in_array( 'Novo', $r[1]['listas']['formatos'], true ) && 'green' === $r[1]['custom']['cores']['formatos']['Novo'] );
+ok( 'resposta para a equipe não traz o financeiro', ! isset( $r[1]['fin'] ) );
+chama( $mkt, 'POST', 'settings', array( 'custom_patch' => array( 'ordem_conteudos' => array( 3, 1, 2 ) ) ) );
+ok( 'ordem dos conteúdos', array( 3, 1, 2 ) === RCG_DB::get_settings()['custom']['ordem_conteudos'] );
+
+update_option( 'rcg_settings', $antes );
+false === $cfg ? delete_option( RCG_Google::OPT_CFG ) : update_option( RCG_Google::OPT_CFG, $cfg );
+foreach ( array( $agenda, $mkt, $cp, $fiscal ) as $u ) {
+	wp_delete_user( $u );
+}
+echo $falhas ? "\n$falhas teste(s) falharam.\n" : "\nTudo certo.\n";
+exit( $falhas ? 1 : 0 );

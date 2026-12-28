@@ -1,0 +1,30 @@
+CAPTAÇÃO AUTOMÁTICA PELOS DADOS ABERTOS DA RECEITA (grátis)
+===========================================================
+
+Os arquivos da Receita têm vários gigabytes, então não dá para processar dentro da
+hospedagem do site. Quem faz isso, de graça, é o GitHub Actions: toda segunda-feira ele
+baixa a base oficial, separa as empresas do DF abertas recentemente com os CNAEs que você
+colocou no CRM e manda para Comercial > Prospecção > Captação.
+
+A Receita publica a base uma vez por mês. Por isso a empresa chega no CRM algumas semanas
+depois de aberta (não existe fonte gratuita em tempo real).
+
+PASSO A PASSO (uma vez só)
+1. No WordPress: RECONTAR CRM > Captação DF > "Gerar chave de importação". Copie a chave.
+2. Crie uma conta em github.com (grátis) e um repositório novo, privado, por exemplo
+   "recontar-captacao".
+3. Envie para o repositório os dois arquivos desta pasta:
+   - receita_df_worker.py (na raiz)
+   - receita-df.yml dentro da pasta .github/workflows/
+4. No repositório: Settings > Secrets and variables > Actions > New repository secret:
+   - RCRM_SITE = endereço do site (ex.: https://rebecacontabilidade.com.br)
+   - RCRM_IMPORT_TOKEN = a chave do passo 1
+5. Aba Actions > "Captacao Receita DF" > Run workflow, para rodar a primeira vez.
+
+O QUE ELE USA DO SITE
+- Os CNAEs: os mesmos de WordPress > RECONTAR CRM (CNAEs prioritários), principal ou secundário.
+- A janela de abertura e o porte: WordPress > RECONTAR CRM > Captação DF.
+Mudou no site, a próxima execução já usa o novo filtro.
+
+Empresa que já está na fila de revisão é atualizada com os dados mais novos da Receita.
+Empresa que você já adicionou ao CRM ou descartou não é mexida.
