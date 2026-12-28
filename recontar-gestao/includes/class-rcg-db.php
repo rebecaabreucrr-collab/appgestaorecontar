@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.28.0';
+	const DB_VERSION = '1.29.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -117,10 +117,12 @@ class RCG_DB {
 				'observacoes' => 'longtext',
 				'extras'      => 'json', // colunas que a equipe criou na tabela
 			),
-			// Precificação. custos: [{n: item, q: quantidade, v: valor de cada}]; percentuais: só os que este item tem diferentes dos da empresa.
+			// Precificação. cobranca: por serviço, por mês...; etapas (serviço): [{n: etapa, h: horas}]; custos: [{n: item, q: quantidade, v: valor de cada}]; percentuais: só os que este item tem diferentes dos da empresa.
 			'precos'      => array(
 				'nome'        => 'text',
 				'tipo'        => 'text',
+				'cobranca'    => 'text',
+				'etapas'      => 'json',
 				'rende'       => 'float',
 				'custos'      => 'json',
 				'preco'       => 'float',

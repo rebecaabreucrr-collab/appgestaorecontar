@@ -284,9 +284,11 @@ Teste da separação entre clientes (só em site de teste): `WP=/caminho php tes
 
 ## Financeiro > Precificação
 Existe no Gestão e na área de cada cliente que usa o Financeiro. Na área do cliente, a gerente e a equipe só veem e exportam.
-- **Percentuais da empresa**: impostos, taxa de cartão, comissão, despesas fixas e lucro desejado. "Usar os meus lançamentos" preenche impostos e despesas fixas com a média dos últimos 12 meses fechados.
-- **Preço sugerido** = custo ÷ (100% − soma dos percentuais). O custo é a soma do que se gasta dividida por quantas unidades rende.
-- **Situação**: Na meta (cobra o sugerido ou mais), Abaixo da meta, Prejuízo (abaixo do menor preço sem prejuízo).
+- Voltada para **serviços**. **Sua hora de trabalho** = (despesas fixas + pró-labore e salários do mês) ÷ horas de atendimento do mês. "Usar os meus lançamentos" preenche os gastos e os impostos com a média dos últimos 12 meses fechados.
+- **Preço sugerido do serviço** = (tempo × custo da hora + outros gastos) ÷ (100% − impostos − cartão − comissão − lucro). O tempo é informado por etapas (1,5 ou 1h30 ou 45 min).
+- **Como você cobra** (por serviço, por mês, por hora, por sessão) é menu suspenso; só identifica o preço.
+- **Produto** continua possível em Tipo: em vez da hora, as despesas fixas entram por percentual.
+- **Situação**: Na meta (cobra o sugerido ou mais), Abaixo da meta, Prejuízo (abaixo do menor preço sem prejuízo), Falta o tempo.
 - Cada item pode ter percentuais próprios; vazio usa os da empresa.
 - Exporta em PDF ou planilha o que está na tela.
 - Os preços do Gestão entram no backup do app; os dos clientes, não (vale o backup da hospedagem).

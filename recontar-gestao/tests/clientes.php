@@ -79,8 +79,8 @@ ok( 'vários de uma vez', 2 === count( chama( $ua, 'POST', "c/$a/lancamentos/bul
 $pr = chama( $ua, 'POST', "c/$a/precos", array( 'nome' => 'Bolo', 'tipo' => 'Produto', 'rende' => 1, 'custos' => array( array( 'n' => 'Farinha', 'q' => 0.125, 'v' => 20.5 ) ), 'preco' => 45, 'cliente_id' => $b ) );
 ok( 'cadastra preço no que é dele', 200 === $pr[0] && $a === $pr[1]['cliente_id'] && 0.125 === $pr[1]['custos'][0]['q'], $pr );
 $pid = $pr[1]['id'];
-$pc  = chama( $ua, 'POST', "c/$a/settings", array( 'fin' => array( 'precif' => array( 'imp' => 6, 'luc' => 150, 'x' => 9 ) ) ) );
-ok( 'percentuais com limite e só os cinco', array( 'imp' => 6, 'luc' => 100 ) == $pc[1]['fin']['precif'], $pc[1]['fin'] ); // phpcs:ignore
+$pc  = chama( $ua, 'POST', "c/$a/settings", array( 'fin' => array( 'precif' => array( 'imp' => 6, 'luc' => 150, 'horas' => 120, 'fixas' => 2400.5, 'x' => 9 ) ) ) );
+ok( 'percentuais com limite e só os campos previstos', array( 'imp' => 6, 'luc' => 100, 'fixas' => 2400.5, 'horas' => 120 ) == $pc[1]['fin']['precif'], $pc[1]['fin'] ); // phpcs:ignore
 ok( 'percentuais não passam para o outro cliente nem para o Gestão', ! isset( chama( $ub, 'GET', "c/$b/bootstrap" )[1]['settings']['fin']['precif']['imp'] ) && 100 != ( RCG_DB::get_settings()['fin']['precif']['luc'] ?? 0 ) ); // phpcs:ignore
 $an = chama( $ua, 'POST', "c/$a/anexo", null, 'nota.pdf' );
 ok( 'anexa comprovante', 200 === $an[0] && file_exists( RCG_Fin::dir( "cli-$a/fin" ) . '/' . $an[1]['id'] ), $an );

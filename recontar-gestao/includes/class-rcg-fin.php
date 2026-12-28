@@ -228,11 +228,11 @@ class RCG_Fin {
 		if ( isset( $in['aliquota'] ) ) {
 			$out['aliquota'] = max( 0, min( 100, round( (float) $in['aliquota'], 2 ) ) );
 		}
-		if ( isset( $in['precif'] ) && is_array( $in['precif'] ) ) { // percentuais da Precificação
+		if ( isset( $in['precif'] ) && is_array( $in['precif'] ) ) { // Precificação: percentuais, gastos do mês (R$) e horas de atendimento por mês
 			$pc = isset( $out['precif'] ) && is_array( $out['precif'] ) ? $out['precif'] : array();
-			foreach ( array( 'imp', 'tax', 'com', 'fix', 'luc' ) as $k ) {
+			foreach ( array( 'imp' => 100, 'tax' => 100, 'com' => 100, 'fix' => 100, 'luc' => 100, 'fixas' => 99999999, 'pes' => 99999999, 'horas' => 99999 ) as $k => $max ) {
 				if ( isset( $in['precif'][ $k ] ) && is_numeric( $in['precif'][ $k ] ) ) {
-					$pc[ $k ] = max( 0, min( 100, round( (float) $in['precif'][ $k ], 2 ) ) );
+					$pc[ $k ] = max( 0, min( $max, round( (float) $in['precif'][ $k ], 2 ) ) );
 				}
 			}
 			$out['precif'] = $pc;

@@ -20,7 +20,7 @@
   /** Tira da tela o que grava. Quem garante é o servidor; aqui é para não aparecer botão que não funciona. */
   function soLeitura(raiz) {
     if (!LEITURA || !raiz) return;
-    $all('[data-act="fin-new"],[data-act="fin-import"],[data-act="fin-cfg"],[data-act="fin-save"],[data-act="fin-del"],[data-act="fin-dup"],[data-act="fin-anexo-del"],[data-act="pc-abrir"].btn,[data-act="pc-usar"],[data-act="pc-mais"],[data-act="pc-tira"],[data-act="pc-del"],[data-act="pc-salvar"],.ctl-col-add,label.btn > input[data-fin-file]', raiz).forEach(function (b) { (b.closest('label.btn') || b).remove(); });
+    $all('[data-act="fin-new"],[data-act="fin-import"],[data-act="fin-cfg"],[data-act="fin-save"],[data-act="fin-del"],[data-act="fin-dup"],[data-act="fin-anexo-del"],[data-act="pc-abrir"].btn,[data-act="pc-usar"],[data-act="pc-mais"],[data-act="pc-tira"],[data-act="pc-emais"],[data-act="pc-etira"],[data-act="pc-del"],[data-act="pc-salvar"],.ctl-col-add,label.btn > input[data-fin-file]', raiz).forEach(function (b) { (b.closest('label.btn') || b).remove(); });
     $all('[data-act="tc-col"]', raiz).forEach(function (b) { var s = document.createElement('span'); s.textContent = b.textContent; s.className = 'th-fixo'; b.replaceWith(s); });
     $all('[data-sort]', raiz).forEach(function (b) { b.removeAttribute('data-sort'); });
     $all('.dd[data-ent],.dd[data-draft]:not([data-livre])', raiz).forEach(function (b) { var s = document.createElement('span'); s.className = 'dd dd-travado'; s.innerHTML = b.innerHTML; b.replaceWith(s); }); // texto, para o toque abrir a linha

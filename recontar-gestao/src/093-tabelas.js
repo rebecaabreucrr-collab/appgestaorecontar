@@ -3,12 +3,13 @@
   /* mudar a ordem das colunas. Fica salvo nas configurações.            */
   /* ------------------------------------------------------------------ */
   var TAB_DEFS = {};
-  // def: colunas padrão [{k, t}]. Devolve as colunas na ordem e com os nomes que a equipe escolheu.
+  // def: colunas padrão [{k, t}]; fora: true = só aparece se a pessoa trouxer em "+ Coluna".
+  // Devolve as colunas na ordem e com os nomes que a equipe escolheu.
   // Colunas novas ({extra: true}) guardam o texto de cada linha no campo "extras" do item.
   function tabCols(id, def) {
     TAB_DEFS[id] = def;
     var c = S.settings.custom && S.settings.custom.tabelas && S.settings.custom.tabelas[id], byK = {};
-    if (!Array.isArray(c) || !c.length) return def.map(function (d) { return Object.assign({}, d); });
+    if (!Array.isArray(c) || !c.length) return def.filter(function (d) { return !d.fora; }).map(function (d) { return Object.assign({}, d); });
     def.forEach(function (d) { byK[d.k] = d; });
     return c.filter(function (x) { return x && (x.extra || byK[x.k]); }).map(function (x) {
       return x.extra ? { k: x.k, t: x.t, extra: true } : Object.assign({}, byK[x.k], { t: x.t || byK[x.k].t });
