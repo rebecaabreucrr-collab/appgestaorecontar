@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.27.0';
+	const DB_VERSION = '1.28.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -117,6 +117,16 @@ class RCG_DB {
 				'observacoes' => 'longtext',
 				'extras'      => 'json', // colunas que a equipe criou na tabela
 			),
+			// Precificação. custos: [{n: item, q: quantidade, v: valor de cada}]; percentuais: só os que este item tem diferentes dos da empresa.
+			'precos'      => array(
+				'nome'        => 'text',
+				'tipo'        => 'text',
+				'rende'       => 'float',
+				'custos'      => 'json',
+				'preco'       => 'float',
+				'percentuais' => 'json',
+				'extras'      => 'json', // colunas que a equipe criou na tabela
+			),
 			// Escritório: compromissos do mês (como no Notion). status: Não iniciada | Pendente | Em andamento | Concluído.
 			'compromissos' => array(
 				'servico'       => 'text',
@@ -171,6 +181,7 @@ class RCG_DB {
 				'extras'    => 'json',
 			),
 			'cli_lancamentos' => array_merge( array( 'cliente_id' => 'int' ), self::entities()['lancamentos'] ),
+			'cli_precos'      => array_merge( array( 'cliente_id' => 'int' ), self::entities()['precos'] ),
 			'cli_documentos'  => array(
 				'cliente_id'  => 'int',
 				'nome'        => 'text',

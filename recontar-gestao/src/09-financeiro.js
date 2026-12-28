@@ -107,7 +107,7 @@
     var c = finCfg().categorias;
     return c.fixa.indexOf(l.categoria) >= 0 ? 'fixa' : 'variavel';
   }
-  function isImposto(l) { return l.tipo === 'despesa' && /imposto|das\b|iss|darf|tribut/i.test(l.categoria || ''); }
+  function isImposto(l) { return l.tipo === 'despesa' && /imposto|\bdas\b|\biss\b|darf|tribut/i.test(l.categoria || ''); }
   function sinal(l) { return (l.tipo === 'receita' || l.tipo === 'aporte') ? 1 : -1; }
 
   /**
@@ -387,9 +387,9 @@
   /* ------------------------------------------------------------------ */
   /* Painel financeiro                                                    */
   /* ------------------------------------------------------------------ */
-  /** Abas do Financeiro, iguais nas quatro telas. */
+  /** Abas do Financeiro, iguais em todas as telas. */
   function finAbas(on) {
-    return '<div class="chips setor-abas fin-abas">' + [['financeiro', 'Painel'], ['lancamentos', 'Lançamentos'], ['aportes', 'Aportes e retiradas'], ['investimentos', 'Investimentos']].map(function (a) {
+    return '<div class="chips setor-abas fin-abas">' + [['financeiro', 'Painel'], ['lancamentos', 'Lançamentos'], ['aportes', 'Aportes e retiradas'], ['investimentos', 'Investimentos'], ['precificacao', 'Precificação']].map(function (a) {
       return '<a class="toggle" href="#/' + a[0] + '"' + (a[0] === on ? ' aria-pressed="true" aria-current="page"' : '') + '>' + esc(NOMES_CUSTOM[a[0]] || a[1]) + '</a>';
     }).join('') + '</div>';
   }

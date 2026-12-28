@@ -17,7 +17,7 @@ class RCG_Equipe {
 			'agenda'          => 'Agenda',
 			'compromissos'    => 'Compromissos do mês',
 			'marketing'       => 'Marketing (visão geral, conteúdos e biblioteca)',
-			'financeiro'      => 'Financeiro (painel e lançamentos)',
+			'financeiro'      => 'Financeiro (painel, lançamentos e precificação)',
 			'crm'             => 'CRM',
 			'agendamentos'    => 'Agendamentos',
 			'setor:fiscal'    => 'Setor Fiscal e Tributário',

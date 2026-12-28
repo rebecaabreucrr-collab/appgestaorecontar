@@ -111,6 +111,9 @@ class RCG_Clientes {
 		$rota( $c . '/lancamentos/bulk', 'POST', 'lanc_varios', $por( 'mexe_fin' ) );
 		$rota( $c . '/lancamentos/(?P<id>\d+)', 'POST, PUT, PATCH', 'lanc_mudar', $por( 'mexe_fin' ) );
 		$rota( $c . '/lancamentos/(?P<id>\d+)', 'DELETE', 'lanc_apagar', $por( 'mexe_fin' ) );
+		$rota( $c . '/precos', 'POST', 'preco_criar', $por( 'mexe_fin' ) );
+		$rota( $c . '/precos/(?P<id>\d+)', 'POST, PUT, PATCH', 'preco_mudar', $por( 'mexe_fin' ) );
+		$rota( $c . '/precos/(?P<id>\d+)', 'DELETE', 'preco_apagar', $por( 'mexe_fin' ) );
 		$rota( $c . '/anexo', 'POST', 'anexo_enviar', $por( 'mexe_fin' ) );
 		$rota( $c . '/anexo/(?P<file>[a-zA-Z0-9._-]+)', 'GET', 'anexo_ver', $por( 've_fin' ) );
 		$rota( $c . '/anexo/(?P<file>[a-zA-Z0-9._-]+)', 'DELETE', 'anexo_apagar', $por( 'mexe_fin' ) );
@@ -267,8 +270,8 @@ class RCG_Clientes {
 		if ( ! $c ) {
 			return self::erro( 'Cliente não encontrado.', 404 );
 		}
-		if ( RCG_DB::do_cliente( 'cli_lancamentos', $c['id'] ) || RCG_DB::do_cliente( 'cli_documentos', $c['id'] ) ) {
-			return self::erro( 'Este cliente já tem lançamentos ou documentos, então não dá para excluir. Use Bloquear acesso.' );
+		if ( RCG_DB::do_cliente( 'cli_lancamentos', $c['id'] ) || RCG_DB::do_cliente( 'cli_precos', $c['id'] ) || RCG_DB::do_cliente( 'cli_documentos', $c['id'] ) ) {
+			return self::erro( 'Este cliente já tem lançamentos, preços ou documentos, então não dá para excluir. Use Bloquear acesso.' );
 		}
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		$u = get_userdata( $c['user_id'] );
@@ -370,6 +373,7 @@ class RCG_Clientes {
 		$fin = self::ve_fin( $cid );
 		$res = rest_ensure_response( array(
 			'lancamentos' => $fin ? RCG_DB::do_cliente( 'cli_lancamentos', $cid ) : array(),
+			'precos'      => $fin ? RCG_DB::do_cliente( 'cli_precos', $cid ) : array(),
 			'documentos'  => self::ve_doc( $cid ) ? RCG_DB::do_cliente( 'cli_documentos', $cid ) : array(),
 			'settings'    => self::settings( $c, $fin ),
 			'version'     => RCG_VERSION,
@@ -440,6 +444,27 @@ class RCG_Clientes {
 		}
 		RCG_Fin::delete_files( $x, self::pasta( $req['cid'], 'fin' ) );
 		return rest_ensure_response( array( 'deleted' => RCG_DB::delete( 'cli_lancamentos', $x['id'] ) ) );
+	}
+
+	public static function preco_criar( WP_REST_Request $req ) {
+		$p               = (array) $req->get_json_params();
+		$p['cliente_id'] = (int) $req['cid'];
+		$x               = RCG_DB::insert( 'cli_precos', $p );
+		return $x ? rest_ensure_response( $x ) : self::erro( 'Não foi possível salvar.', 500 );
+	}
+
+	public static function preco_mudar( WP_REST_Request $req ) {
+		if ( ! self::item( 'cli_precos', $req ) ) {
+			return self::erro( 'Item não encontrado.', 404 );
+		}
+		$p = (array) $req->get_json_params();
+		unset( $p['cliente_id'] );
+		return rest_ensure_response( RCG_DB::update( 'cli_precos', (int) $req['id'], $p ) );
+	}
+
+	public static function preco_apagar( WP_REST_Request $req ) {
+		$x = self::item( 'cli_precos', $req );
+		return $x ? rest_ensure_response( array( 'deleted' => RCG_DB::delete( 'cli_precos', $x['id'] ) ) ) : self::erro( 'Item não encontrado.', 404 );
 	}
 
 	public static function anexo_enviar( WP_REST_Request $req ) {

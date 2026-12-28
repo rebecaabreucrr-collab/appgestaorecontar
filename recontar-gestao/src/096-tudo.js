@@ -6,7 +6,7 @@
     subtitulo: 'Gestão da empresa', saudacao: 'Olá',
     inicio: 'Início', agenda: 'Agenda',
     'm:marketing': 'Marketing', marketing: 'Visão geral', conteudos: 'Conteúdos', biblioteca: 'Biblioteca',
-    'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos',
+    'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos', precificacao: 'Precificação',
     'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Agendamentos',
     'm:escritorio': 'Setores', compromissos: 'Compromissos do mês',
     'processos/fiscal': 'Fiscal e Tributário', 'processos/dp': 'Departamento Pessoal', 'processos/contabil': 'Contábil', 'processos/societario': 'Societário'

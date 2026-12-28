@@ -12,7 +12,7 @@
       '<div class="list card" style="padding:4px 12px">' + UI.equipe.map(function (p) {
         return '<div class="row" data-act="eq-abrir" data-id="' + p.id + '"><span class="module-ico">' + icon('users') + '</span><div class="grow"><div class="title">' + esc(p.nome) + '</div>' +
           '<div class="tiny muted">Usuário: ' + esc(p.usuario) + (p.email ? ' · ' + esc(p.email) : '') + '</div><div class="chips" style="margin-top:6px">' +
-          (p.acesso.length ? p.acesso.map(function (k) { return chip(M[k] || k, 'blue'); }).join('') : chip('Sem acesso a nada ainda', 'gray')) + '</div></div>' + icon('next') + '</div>';
+          (p.acesso.length ? p.acesso.map(function (k) { return chip(opcNome('eq.acesso', k), opcCor('eq.acesso', k)); }).join('') : chip('Sem acesso a nada ainda', 'gray')) + '</div></div>' + icon('next') + '</div>';
       }).join('') + '</div>';
     return {
       title: 'Equipe',
@@ -23,31 +23,42 @@
   ACT['eq-abrir'] = function (el) {
     var id = +el.getAttribute('data-id'), p = id ? (UI.equipe || []).filter(function (x) { return x.id === id; })[0] : { nome: '', usuario: '', email: '', acesso: [], clientes: [] };
     if (!p) return;
-    var todos = p.clientes === 'todos', usaCli = p.acesso.some(function (k) { return k.indexOf('cli:') === 0; });
-    var M = CFG.modulosAcesso || {};
+    var prev = UI.draft, prevKey = UI.draftKey;
+    UI.draftKey = '~eq';
+    UI.draft = { acesso: arr(p.acesso).slice(), clientes: p.clientes === 'todos' ? ['todos'] : arr(p.clientes).map(String) };
     openSheet(id ? p.nome : 'Novo responsável', '<div class="form-grid">' +
       '<label class="field"><span class="field-label">Nome</span><input id="eq-nome" type="text" value="' + esc(p.nome) + '"></label>' +
       '<label class="field"><span class="field-label">E-mail</span><input id="eq-email" type="text" inputmode="email" autocomplete="off" value="' + esc(p.email) + '"></label>' +
       '<label class="field"><span class="field-label">Usuário (login)</span><input id="eq-usuario" type="text" autocomplete="off" value="' + esc(p.usuario) + '"' + (id ? ' disabled' : '') + '></label>' +
       '<label class="field"><span class="field-label">' + (id ? 'Nova senha (deixe em branco para manter)' : 'Senha') + '</span><input id="eq-senha" type="password" autocomplete="new-password" placeholder="Pelo menos 8 caracteres"></label>' +
-      '<div class="field full"><span class="field-label">O que pode ver</span><div class="eq-acesso">' + Object.keys(M).map(function (k) {
-        return '<label class="order-on"><input type="checkbox" data-eq-acesso value="' + esc(k) + '"' + (p.acesso.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(M[k]) + '</span></label>';
-      }).join('') + '</div><span class="tiny muted">Configurações, Equipe e o cadastro de clientes ficam só com você.</span></div>' +
-      '<div class="field full" id="eq-clis"' + (usaCli ? '' : ' hidden') + '><span class="field-label">Quais clientes pode abrir</span><div class="eq-acesso"><label class="order-on"><input type="checkbox" id="eq-todos"' + (todos ? ' checked' : '') + '><span>Todos, inclusive os próximos</span></label>' + S.clientes.map(function (c) {
-        return '<label class="order-on eq-um"' + (todos ? ' hidden' : '') + '><input type="checkbox" data-eq-cli value="' + c.id + '"' + (!todos && arr(p.clientes).indexOf(c.id) >= 0 ? ' checked' : '') + '><span>' + esc(c.nome) + '</span></label>';
-      }).join('') + '</div></div></div>',
+      '<div class="field full"><span class="field-label">O que pode ver</span>' + ddBtn('eq.acesso', UI.draft.acesso, true, 'data-draft="acesso" id="eq-acesso" aria-haspopup="listbox"') + '<span class="tiny muted">Configurações, Equipe e o cadastro de clientes ficam só com você.</span></div>' +
+      '<div class="field full" id="eq-clis"' + (eqUsaCli() ? '' : ' hidden') + '><span class="field-label">Quais clientes pode abrir</span>' + ddBtn('eq.clientes', UI.draft.clientes, true, 'data-draft="clientes" id="eq-clientes" aria-haspopup="listbox"') + '</div></div>',
       (id ? '<button class="btn btn-danger" data-act="eq-excluir" data-id="' + id + '" style="margin-right:auto">Excluir</button>' : '') +
-      '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="eq-salvar" data-id="' + (id || '') + '">Salvar</button>');
+      '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="eq-salvar" data-id="' + (id || '') + '">Salvar</button>', function () { UI.draft = prev; UI.draftKey = prevKey; });
   };
-  document.addEventListener('change', function (e) {
-    if (!e.target.matches || !e.target.matches('[data-eq-acesso],#eq-todos')) return;
-    $('#eq-clis').hidden = !$all('[data-eq-acesso]:checked').some(function (c) { return c.value.indexOf('cli:') === 0; });
-    $all('.eq-um').forEach(function (l) { l.hidden = $('#eq-todos').checked; });
-  });
+  /* O que pode ver e quais clientes: menus suspensos de marcar, separados por grupo. */
+  var EQ_GRUPOS = [['Geral', /^(?!crm|agendamentos|setor:|cli:)/, 'blue'], ['Comercial', /^(crm|agendamentos)$/, 'purple'], ['Setores', /^setor:/, 'green'], ['Clientes', /^cli:/, 'pink']];
+  OPC_ADAPT['eq.acesso'] = { fixa: true, tirar: true, get: function () {
+    var M = CFG.modulosAcesso || {}, out = [];
+    EQ_GRUPOS.forEach(function (g) { Object.keys(M).forEach(function (k) { if (g[1].test(k)) out.push({ t: k, c: g[2], g: g[0] }); }); });
+    return out;
+  }, set: function () { return Promise.resolve(); } };
+  OPC_NOME['eq.acesso'] = function (k) { return ((CFG.modulosAcesso || {})[k] || k).replace(/ \(.*\)$/, ''); };
+  OPC_ADAPT['eq.clientes'] = { fixa: true, tirar: true, get: function () { return [{ t: 'todos', c: 'blue' }].concat(S.clientes.map(function (c) { return { t: String(c.id), c: 'green' }; })); }, set: function () { return Promise.resolve(); } };
+  OPC_NOME['eq.clientes'] = function (k) { var c = byId(S.clientes, k); return k === 'todos' ? 'Todos, inclusive os próximos' : c ? c.nome : 'Cliente ' + k; };
+  function eqUsaCli() { return UI.draft.acesso.some(function (k) { return k.indexOf('cli:') === 0; }); }
+  DD_RASCUNHO['~eq'] = function (k, v, antes) {
+    if (k === 'acesso') { $('#eq-clis').hidden = !eqUsaCli(); return; }
+    // "Todos" e a escolha um a um não ficam marcados juntos.
+    if (v.indexOf('todos') >= 0 && v.length > 1) {
+      UI.draft.clientes = arr(antes).indexOf('todos') >= 0 ? v.filter(function (x) { return x !== 'todos'; }) : ['todos'];
+      $('#eq-clientes').innerHTML = ddDentro('eq.clientes', UI.draft.clientes, true);
+    }
+  };
   ACT['eq-salvar'] = function (el) {
     var id = el.getAttribute('data-id');
-    var d = { nome: $('#eq-nome').value.trim(), email: $('#eq-email').value.trim(), senha: $('#eq-senha').value, acesso: $all('[data-eq-acesso]:checked').map(function (c) { return c.value; }), clientes: $('#eq-todos').checked ? 'todos' : $all('[data-eq-cli]:checked').map(function (c) { return +c.value; }) };
-    if (d.acesso.some(function (k) { return k.indexOf('cli:') === 0; }) && d.clientes !== 'todos' && !d.clientes.length) { toast('Escolha quais clientes esta pessoa pode abrir.', true); return; }
+    var d = { nome: $('#eq-nome').value.trim(), email: $('#eq-email').value.trim(), senha: $('#eq-senha').value, acesso: UI.draft.acesso, clientes: UI.draft.clientes.indexOf('todos') >= 0 ? 'todos' : UI.draft.clientes.map(Number) };
+    if (eqUsaCli() && d.clientes !== 'todos' && !d.clientes.length) { toast('Escolha quais clientes esta pessoa pode abrir.', true); return; }
     if (!id) d.usuario = $('#eq-usuario').value.trim();
     if (!d.nome) { toast('Escreva o nome.', true); return; }
     el.disabled = true;

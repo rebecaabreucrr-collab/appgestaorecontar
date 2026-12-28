@@ -94,7 +94,8 @@
   // alvo: data-ent/data-id/data-k (salva na hora), data-x (coluna nova, em extras) ou data-draft (janela aberta, salva no Salvar).
   function ddDentro(lista, valor, multi) {
     var vals = multi ? arr(valor) : (valor ? [valor] : []);
-    return vals.length ? vals.map(function (v) { return chip(opcNome(lista, v), opcCor(lista, v), true); }).join('') : '<span class="dd-vazio">—</span>';
+    var tirar = multi && OPC_ADAPT[lista] && OPC_ADAPT[lista].tirar;
+    return vals.length ? vals.map(function (v) { var c = chip(opcNome(lista, v), opcCor(lista, v), true); return tirar ? c.replace(/<\/span>$/, '<span class="dd-sai" data-act="dd-sai" data-v="' + esc(v) + '" title="Tirar">×</span></span>') : c; }).join('') : '<span class="dd-vazio">—</span>';
   }
   function ddBtn(lista, valor, multi, alvo) {
     return '<button type="button" class="dd" data-act="dd" data-lista="' + esc(lista) + '"' + (multi ? ' data-multi="1"' : '') + ' ' + alvo + '>' + ddDentro(lista, valor, multi) + '</button>';
@@ -150,9 +151,11 @@
     var todas = opcoes(lista); // as padrão vêm de uma função: pegar uma vez só para os números baterem
     var ops = todas.filter(function (o) { return !q || opcNome(lista, o.t).toLowerCase().indexOf(q) >= 0; });
     var existe = todas.some(function (o) { return o.t.toLowerCase() === q; });
+    var grupo = '';
     p.el.querySelector('.dd-lista').innerHTML = ops.map(function (o) {
-      var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0;
-      return '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
+      var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
+      grupo = o.g;
+      return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
         '<button type="button" class="dd-cor" data-i="' + i + '" aria-label="Cor de ' + esc(o.t) + '" style="background:' + corVar(o.c) + '"></button>' +
         '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(o.t) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
@@ -166,7 +169,7 @@
     var el = document.createElement('div');
     el.className = 'dd-pop';
     var fixa = LEITURA || (OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa);
-    el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : '');
+    el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
       (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
     document.body.appendChild(el);
@@ -211,6 +214,11 @@
       var ops = opcoes(ddPop.lista).slice(); ops[+h] = { t: ops[+h].t, c: v.toUpperCase() }; ddPop.corDe = -1;
       opcSalvar(ddPop.lista, ops).then(function () { ddDesenhar(); ddAplicar(btn, ddValor(btn)); });
     });
+  };
+  // × da etiqueta (listas de marcar): tira sem abrir o menu.
+  ACT['dd-sai'] = function (el) {
+    var btn = el.closest('.dd'), v = el.getAttribute('data-v');
+    ddFechar(); ddAplicar(btn, arr(ddValor(btn)).filter(function (x) { return x !== v; }));
   };
   SORT.opc = function (de, para) {
     var ops = opcoes(ddPop.lista).slice(), x = ops.splice(de, 1)[0]; ops.splice(para, 0, x);

@@ -4,7 +4,7 @@
 
   var CFG = window.RCG || {};
   var CLI = CFG.cliente || null, LEITURA = !!(CLI && CLI.leitura); // área do cliente; LEITURA = a contabilidade olhando
-  var S = { documentos: [], clientes: [], compromissos: [], controles: [], paginas: [], arquivos: [], lancamentos: [], conteudos: [], referencias: [], ganchos: [], pautas: [], datas: [], dna: [], settings: {}, agenda: [], gcal: null, loaded: false };
+  var S = { documentos: [], precos: [], clientes: [], compromissos: [], controles: [], paginas: [], arquivos: [], lancamentos: [], conteudos: [], referencias: [], ganchos: [], pautas: [], datas: [], dna: [], settings: {}, agenda: [], gcal: null, loaded: false };
   var UI = {
     route: null, draft: null, draftKey: null, dirty: false,
     calMonth: null, calSel: null, showAllPosted: false,
@@ -136,6 +136,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     more: '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/>',
     bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
     pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     chart: '<path d="M12 20V10M18 20V4M6 20v-4"/>',

@@ -281,3 +281,14 @@ Endereço: `seusite/cliente` (se o site já tiver uma página com esse nome, o a
 - Quem administra o site e a hospedagem tem acesso técnico ao banco de dados. O "nunca edita" vale para o aplicativo.
 
 Teste da separação entre clientes (só em site de teste): `WP=/caminho php tests/clientes.php`.
+
+## Financeiro > Precificação
+Existe no Gestão e na área de cada cliente que usa o Financeiro. Na área do cliente, a gerente e a equipe só veem e exportam.
+- **Percentuais da empresa**: impostos, taxa de cartão, comissão, despesas fixas e lucro desejado. "Usar os meus lançamentos" preenche impostos e despesas fixas com a média dos últimos 12 meses fechados.
+- **Preço sugerido** = custo ÷ (100% − soma dos percentuais). O custo é a soma do que se gasta dividida por quantas unidades rende.
+- **Situação**: Na meta (cobra o sugerido ou mais), Abaixo da meta, Prejuízo (abaixo do menor preço sem prejuízo).
+- Cada item pode ter percentuais próprios; vazio usa os da empresa.
+- Exporta em PDF ou planilha o que está na tela.
+- Os preços do Gestão entram no backup do app; os dos clientes, não (vale o backup da hospedagem).
+
+Em Equipe, "O que pode ver" e "Quais clientes pode abrir" são menus suspensos de marcar; o × da etiqueta tira.

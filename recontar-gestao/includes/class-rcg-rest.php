@@ -17,7 +17,7 @@ class RCG_REST {
 
 	/** Cada dado do app pertence a uma parte que a gerente libera para a equipe. */
 	const ENT_MOD = array( 'conteudos' => 'marketing', 'referencias' => 'marketing', 'ganchos' => 'marketing', 'pautas' => 'marketing', 'fontes' => 'marketing', 'arquivos' => 'marketing',
-		'lancamentos' => 'financeiro', 'compromissos' => 'compromissos', 'controles' => 'setores', 'paginas' => 'setores', 'datas' => 'agenda' ); // datas fiscais aparecem na Agenda
+		'lancamentos' => 'financeiro', 'precos' => 'financeiro', 'compromissos' => 'compromissos', 'controles' => 'setores', 'paginas' => 'setores', 'datas' => 'agenda' ); // datas fiscais aparecem na Agenda
 	public static function pode_ent( $entity ) {
 		$m = isset( self::ENT_MOD[ $entity ] ) ? self::ENT_MOD[ $entity ] : 'tudo';
 		if ( 'arquivos' === $entity && RCG_Equipe::pode( 'financeiro' ) ) {
@@ -445,9 +445,9 @@ class RCG_REST {
 		$k = preg_replace( '/^x\./', '', (string) $id );
 		$k = explode( '.', $k )[0];
 		if ( RCG_Fin::$cliente ) {
-			return in_array( $k, array( 'fi', 'lancamentos', 'aportes', 'investimentos', 'doc', 'documentos' ), true );
+			return in_array( $k, array( 'fi', 'lancamentos', 'aportes', 'investimentos', 'pc', 'precos', 'doc', 'documentos' ), true );
 		}
-		$k = strtr( $k, array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos' ) );
+		$k = strtr( $k, array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos', 'pc' => 'precos' ) );
 		return self::pode_ent( $k );
 	}
 
@@ -540,7 +540,11 @@ class RCG_REST {
 		$cur = RCG_DB::get_settings();
 		if ( ! RCG_Equipe::gerente() ) {
 			// A equipe só cria opções e colunas das partes dela; o resto é da gerente.
-			$p = array_intersect_key( $p, array_flip( array( 'custom_patch', 'custom_base', 'listas_patch', 'listas_base' ) ) );
+			$precif = isset( $p['fin']['precif'] ) && RCG_Equipe::pode( 'financeiro' ) ? $p['fin']['precif'] : null; // e os percentuais da Precificação
+			$p      = array_intersect_key( $p, array_flip( array( 'custom_patch', 'custom_base', 'listas_patch', 'listas_base' ) ) );
+			if ( $precif ) {
+				$p['fin'] = array( 'precif' => $precif );
+			}
 		}
 		$cur = self::aplicar_settings( $p, $cur );
 		update_option( 'rcg_settings', $cur );
@@ -813,7 +817,7 @@ class RCG_REST {
 		$pick  = function ( $v, $ok, $def ) {
 			return in_array( $v, $ok, true ) ? $v : $def;
 		};
-		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'aportes', 'investimentos', 'comercial', 'crm', 'agendamentos', 'compromissos', 'processos', 'config' );
+		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'aportes', 'investimentos', 'precificacao', 'comercial', 'crm', 'agendamentos', 'compromissos', 'processos', 'config' );
 		$keys  = function ( $list, $ok, $max ) {
 			$out = array();
 			foreach ( is_array( $list ) ? array_slice( $list, 0, $max ) : array() as $x ) {

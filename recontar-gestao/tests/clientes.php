@@ -76,6 +76,12 @@ ok( 'lança, e o número do cliente é o dele mesmo forçando outro', 200 === $l
 $lid = $l[1]['id'];
 ok( 'altera, sem conseguir passar para outro cliente', $a === chama( $ua, 'PUT', "c/$a/lancamentos/$lid", array( 'valor' => 150, 'cliente_id' => $b ) )[1]['cliente_id'] );
 ok( 'vários de uma vez', 2 === count( chama( $ua, 'POST', "c/$a/lancamentos/bulk", array( 'items' => array( array( 'valor' => 1 ), array( 'valor' => 2, 'cliente_id' => $b ) ) ) )[1] ) );
+$pr = chama( $ua, 'POST', "c/$a/precos", array( 'nome' => 'Bolo', 'tipo' => 'Produto', 'rende' => 1, 'custos' => array( array( 'n' => 'Farinha', 'q' => 0.125, 'v' => 20.5 ) ), 'preco' => 45, 'cliente_id' => $b ) );
+ok( 'cadastra preço no que é dele', 200 === $pr[0] && $a === $pr[1]['cliente_id'] && 0.125 === $pr[1]['custos'][0]['q'], $pr );
+$pid = $pr[1]['id'];
+$pc  = chama( $ua, 'POST', "c/$a/settings", array( 'fin' => array( 'precif' => array( 'imp' => 6, 'luc' => 150, 'x' => 9 ) ) ) );
+ok( 'percentuais com limite e só os cinco', array( 'imp' => 6, 'luc' => 100 ) == $pc[1]['fin']['precif'], $pc[1]['fin'] ); // phpcs:ignore
+ok( 'percentuais não passam para o outro cliente nem para o Gestão', ! isset( chama( $ub, 'GET', "c/$b/bootstrap" )[1]['settings']['fin']['precif']['imp'] ) && 100 != ( RCG_DB::get_settings()['fin']['precif']['luc'] ?? 0 ) ); // phpcs:ignore
 $an = chama( $ua, 'POST', "c/$a/anexo", null, 'nota.pdf' );
 ok( 'anexa comprovante', 200 === $an[0] && file_exists( RCG_Fin::dir( "cli-$a/fin" ) . '/' . $an[1]['id'] ), $an );
 $antes = get_option( 'rcg_settings' );
@@ -93,16 +99,16 @@ ok( 'gerente coloca documento', 200 === $dg[0] && 'recontar' === $dg[1]['origem'
 $did = $da[1]['id'];
 $gid = $dg[1]['id'];
 $arq = $an[1]['id'];
-$rotas = array( array( 'GET', 'bootstrap' ), array( 'POST', 'settings' ), array( 'POST', 'lancamentos' ), array( 'POST', 'lancamentos/bulk' ), array( 'PUT', "lancamentos/$lid" ), array( 'DELETE', "lancamentos/$lid" ), array( 'POST', 'anexo' ), array( 'GET', "anexo/$arq" ), array( 'DELETE', "anexo/$arq" ), array( 'POST', 'documentos' ), array( 'PUT', "documentos/$did" ), array( 'DELETE', "documentos/$did" ), array( 'GET', "documentos/$did/arquivo" ) );
+$rotas = array( array( 'GET', 'bootstrap' ), array( 'POST', 'settings' ), array( 'POST', 'lancamentos' ), array( 'POST', 'lancamentos/bulk' ), array( 'PUT', "lancamentos/$lid" ), array( 'DELETE', "lancamentos/$lid" ), array( 'POST', 'precos' ), array( 'PUT', "precos/$pid" ), array( 'DELETE', "precos/$pid" ), array( 'POST', 'anexo' ), array( 'GET', "anexo/$arq" ), array( 'DELETE', "anexo/$arq" ), array( 'POST', 'documentos' ), array( 'PUT', "documentos/$did" ), array( 'DELETE', "documentos/$did" ), array( 'GET', "documentos/$did/arquivo" ) );
 foreach ( $rotas as $r ) {
 	ok( "B não faz $r[0] $r[1] em A", 403 === chama( $ub, $r[0], "c/$a/$r[1]", array() )[0] );
 	ok( "sem login não faz $r[0] $r[1]", 401 === chama( 0, $r[0], "c/$a/$r[1]", array() )[0] );
 }
-ok( 'B não alcança A trocando só o número do item', 404 === chama( $ub, 'PUT', "c/$b/lancamentos/$lid", array( 'valor' => 9 ) )[0] && 404 === chama( $ub, 'DELETE', "c/$b/lancamentos/$lid" )[0] && 404 === chama( $ub, 'GET', "c/$b/anexo/$arq" )[0] && 404 === chama( $ub, 'GET', "c/$b/documentos/$did/arquivo" )[0] && 404 === chama( $ub, 'DELETE', "c/$b/documentos/$did" )[0] );
+ok( 'B não alcança A trocando só o número do item', 404 === chama( $ub, 'PUT', "c/$b/lancamentos/$lid", array( 'valor' => 9 ) )[0] && 404 === chama( $ub, 'DELETE', "c/$b/lancamentos/$lid" )[0] && 404 === chama( $ub, 'PUT', "c/$b/precos/$pid", array( 'preco' => 9 ) )[0] && 404 === chama( $ub, 'DELETE', "c/$b/precos/$pid" )[0] && 404 === chama( $ub, 'GET', "c/$b/anexo/$arq" )[0] && 404 === chama( $ub, 'GET', "c/$b/documentos/$did/arquivo" )[0] && 404 === chama( $ub, 'DELETE', "c/$b/documentos/$did" )[0] );
 
 echo "-- Gerente: vê e exporta, nunca edita o financeiro\n";
 $bs = chama( $g, 'GET', "c/$a/bootstrap" );
-ok( 'vê lançamentos e documentos', 3 === count( $bs[1]['lancamentos'] ) && 2 === count( $bs[1]['documentos'] ) );
+ok( 'vê lançamentos, preços e documentos', 1 === count( $bs[1]['precos'] ) && 3 === count( $bs[1]['lancamentos'] ) && 2 === count( $bs[1]['documentos'] ) );
 foreach ( $rotas as $r ) {
 	if ( 'GET' !== $r[0] && 0 !== strpos( $r[1], 'documentos' ) ) {
 		ok( "gerente não faz $r[0] $r[1]", 403 === chama( $g, $r[0], "c/$a/$r[1]", array( 'valor' => 9 ) )[0] );
@@ -128,13 +134,25 @@ ok( 'com o financeiro: vê lançamentos, não vê documentos', 3 === count( $x[1
 ok( 'com o financeiro: não edita', 403 === chama( $efin, 'PUT', "c/$a/lancamentos/$lid", array( 'valor' => 9 ) )[0] && 403 === chama( $efin, 'POST', "c/$a/settings", array() )[0] );
 ok( 'só o cliente escolhido', 403 === chama( $efin, 'GET', "c/$b/bootstrap" )[0] && 1 === count( chama( $efin, 'GET', 'bootstrap' )[1]['clientes'] ) );
 $x = chama( $edoc, 'GET', "c/$a/bootstrap" );
-ok( 'com documentos: não vê lançamentos, saldo nem nomes', array() === $x[1]['lancamentos'] && 2 === count( $x[1]['documentos'] ) && ! isset( $x[1]['settings']['fin'] ) && false === strpos( wp_json_encode( $x ), 'Bolos' ) );
+ok( 'com documentos: não vê lançamentos, preços, saldo nem nomes', array() === $x[1]['precos'] && array() === $x[1]['lancamentos'] && 2 === count( $x[1]['documentos'] ) && ! isset( $x[1]['settings']['fin'] ) && false === strpos( wp_json_encode( $x ), 'Bolos' ) );
 ok( 'com documentos: não abre comprovante', 403 === chama( $edoc, 'GET', "c/$a/anexo/$arq" )[0] );
 ok( 'sem a parte Clientes: nada', 403 === chama( $enada, 'GET', "c/$a/bootstrap" )[0] && array() === chama( $enada, 'GET', 'bootstrap' )[1]['clientes'] );
 foreach ( array( 'POST clientes', "PUT clientes/$a", "DELETE clientes/$a", "POST clientes/$a/convite", 'GET clientes-config', 'POST clientes-config' ) as $r ) {
 	list( $me, $ro ) = explode( ' ', $r );
 	ok( "equipe e cliente não fazem $r", 403 === chama( $efin, $me, $ro, array() )[0] && 403 === chama( $ua, $me, $ro, array() )[0] );
 }
+
+echo "-- Precificação do Gestão\n";
+$ant = RCG_DB::get_settings();
+$gp  = chama( $enada, 'POST', 'precos', array( 'nome' => 'Teste preço' ) );
+ok( 'equipe com o Financeiro cadastra', 200 === $gp[0], $gp );
+chama( $enada, 'POST', 'settings', array( 'marca' => 'X', 'fin' => array( 'saldo_inicial' => 987654, 'precif' => array( 'luc' => 21 ) ) ) );
+$dep = RCG_DB::get_settings();
+ok( 'e muda só os percentuais, não o saldo', 21.0 === (float) $dep['fin']['precif']['luc'] && $dep['fin']['saldo_inicial'] === $ant['fin']['saldo_inicial'] && $dep['marca'] === $ant['marca'] );
+chama( $edoc, 'POST', 'settings', array( 'fin' => array( 'precif' => array( 'luc' => 77 ) ) ) );
+ok( 'sem o Financeiro: não vê, não cadastra, não muda', array() === chama( $edoc, 'GET', 'bootstrap' )[1]['precos'] && 403 === chama( $edoc, 'POST', 'precos', array( 'nome' => 'x' ) )[0] && 21.0 === (float) RCG_DB::get_settings()['fin']['precif']['luc'] );
+RCG_DB::delete( 'precos', $gp[1]['id'] );
+update_option( 'rcg_settings', $ant );
 
 echo "-- Cliente fora da área dele\n";
 wp_set_current_user( $ua );
@@ -170,7 +188,7 @@ ok( 'gerente continua vendo', 200 === chama( $g, 'GET', "c/$a/bootstrap" )[0] );
 
 global $wpdb;
 foreach ( $ids as $c ) {
-	foreach ( array( 'cli_lancamentos', 'cli_documentos' ) as $t ) {
+	foreach ( array( 'cli_lancamentos', 'cli_documentos', 'cli_precos' ) as $t ) {
 		$wpdb->delete( RCG_DB::table( $t ), array( 'cliente_id' => $c ) );
 	}
 	foreach ( array( 'fin', 'doc' ) as $p ) {

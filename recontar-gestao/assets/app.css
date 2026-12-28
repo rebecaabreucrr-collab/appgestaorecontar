@@ -1140,3 +1140,33 @@ body.sorting, body.sorting * { cursor: grabbing !important; }
 .login-ou { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0; }
 .login-ou::before, .login-ou::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
 .row > svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+
+/* ---------- v1.28: precificação e menus de marcar ---------- */
+.pct-card { margin-bottom: 14px; } .pct-frase { margin: 12px 0 0; }
+.pct { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.pct > div { min-width: 0; align-self: stretch; display: flex; flex-direction: column; } .pct label { font-size: 12.5px; font-weight: 600; margin: 0 0 4px; }
+.pct small { color: var(--muted); font-size: 12px; margin-top: 3px; line-height: 1.35; }
+.pct-num { position: relative; display: block; margin-top: auto; } .pct-num input { width: 100%; padding-right: 30px; font-variant-numeric: tabular-nums; }
+.pct-num i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); pointer-events: none; }
+.pct-det summary { cursor: pointer; font-weight: 600; padding: 6px 0; } .pct-det p { margin: 0 0 8px; }
+.pc-table th, .pc-table td { white-space: nowrap; } .pc-table .pc-n { text-align: right; font-variant-numeric: tabular-nums; } .pc-forte { font-weight: 700; } .pc-neg { color: var(--danger); }
+input[type="text"].cel-preco { width: 104px; min-height: 34px; padding: 4px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.custos { display: grid; gap: 8px; } .custo { display: grid; grid-template-columns: minmax(0, 1fr) 82px 110px 96px 28px; gap: 8px; align-items: center; } .custo input[type="text"] { width: 100%; min-width: 0; padding: 8px 10px; }
+.custo output { text-align: right; font-variant-numeric: tabular-nums; } .custo-cab { font-size: 12px; color: var(--muted); } .custo-cab span:nth-child(4) { text-align: right; }
+.field > .pc-mais { width: auto; align-self: flex-start; justify-self: start; margin-top: 8px; }
+.sheet.sheet-larga { max-width: 760px; }
+.pc-caixa { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface-2); }
+.pc-res { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; } .pc-res b { display: block; font-size: 26px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.pc-vai { display: grid; gap: 7px; font-size: 14px; } .pc-vai div { display: grid; grid-template-columns: 138px minmax(0, 1fr) 100px 56px; gap: 10px; align-items: center; }
+.pc-vai span:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .pc-vai i { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--s3); }
+.pc-vai .pc-fim { font-weight: 700; } .pc-vai .pc-fim i { background: var(--s1); } .pc-vai .pc-ruim i { background: var(--s2); }
+.dd-grupo { font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 9px 8px 3px; }
+.dd-marca .dd-esc > i, .dd-marca .dd-esc > svg { width: 18px; height: 18px; border: 1.5px solid var(--muted); border-radius: 5px; }
+.dd-marca .dd-esc > svg { background: var(--brand); border-color: var(--brand); color: #fff; padding: 1px; }
+.dd-sai { margin-left: 2px; padding: 0 4px; font-size: 15px; line-height: 1; cursor: pointer; }
+@media (max-width: 900px) { .pct { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .custo { grid-template-columns: 70px minmax(0, 1fr) 92px 28px; padding-bottom: 8px; border-bottom: 1px solid var(--border); } .custo > :first-child { grid-column: 1 / -1; } .custo-cab { display: none; }
+  .pc-vai div { grid-template-columns: 1fr 100px 52px; } .pc-vai i { grid-column: 1 / -1; grid-row: 2; } .pc-res b { font-size: 21px; }
+}
+.dd-pop.dd-marca { width: min(340px, calc(100vw - 16px)); }
