@@ -12,18 +12,22 @@
   };
   // Palavras do extrato → categoria (o app também aprende com o que você já classificou).
   var FIN_REGRAS = [
-    [/\b(das|simples nacional|iss|issqn|darf|receita federal|inss|gps|irpj|csll|pis|cofins)\b/i, 'despesa', 'Impostos (DAS / ISS)'],
+    [/\b(simples nacional|iss|issqn|darf|receita federal|inss|gps|irpj|csll|pis|cofins)\b|(^|(pag|pgto|pagto|boleto|imposto|guia|deb)\w*\.?\s+)das\b/i, 'despesa', 'Impostos (DAS / ISS)'],
     [/pro.?labore/i, 'despesa', 'Pró-labore'],
     [/(tarifa|tar\.|cesta|pacote de servi|manut.*conta|iof)/i, 'despesa', 'Tarifas bancárias'],
     [/(vivo|claro|tim\b|oi fibra|net servi|internet|telefon)/i, 'despesa', 'Internet e telefone'],
     [/(google|microsoft|adobe|canva|notion|dropbox|apple\.com|icloud|zoom|calendly|hostinger|hostgator|locaweb|dominio|registro\.br|wordpress|chatgpt|openai|anthropic|claude)/i, 'despesa', 'Softwares e sistemas'],
     [/(facebk|facebook|meta ads|instagram|google ads|tiktok ads)/i, 'despesa', 'Anúncios e marketing'],
-    [/(uber|99 ?app|99pop|cabify|posto|combust|estaciona|shell|ipiranga)/i, 'despesa', 'Transporte e deslocamento'],
+    [/\b(uber|99 ?app|99pop|cabify|posto|combust|estaciona|shell|ipiranga)/i, 'despesa', 'Transporte e deslocamento'],
     [/(ifood|restaurante|lanchonete|padaria|cafe|café)/i, 'despesa', 'Alimentação'],
     [/(aluguel|coworking|condominio|condomínio)/i, 'despesa', 'Aluguel / coworking'],
     [/(neoenergia|cemig|enel|light|copel|celpe|caesb|sabesp|energia|agua|água)/i, 'despesa', 'Energia e água'],
     [/(unimed|amil|bradesco saude|sulamerica|hapvida|plano de saude)/i, 'despesa', 'Plano de saúde'],
     [/(certificado digital|crc|conselho regional)/i, 'despesa', 'Anuidade do conselho'],
+    [/\b(emprestimo|financiamento|consorcio)/i, 'despesa', 'Empréstimos e financiamentos', 'fixa'],
+    [/\b(notebook|informatica|computador|celular|eletro|equipamento)/i, 'despesa', 'Equipamentos e computadores'],
+    [/\b(movel|moveis|mobiliario)\b/i, 'despesa', 'Mobiliário'],
+    [/\b(curso|faculdade|treinamento)/i, 'despesa', 'Cursos e eventos'],
     [/(rendimento|rend pago|juros|remunera)/i, 'receita', 'Rendimentos financeiros'],
     [/(honorario|honorário|mensalidade)/i, 'receita', 'Honorários mensais'],
     [/(consultoria|mentoria)/i, 'receita', 'Consultoria']
@@ -605,7 +609,7 @@
       if (F.cliente && (l.tipo !== 'receita' || l.cliente !== F.cliente)) return false;
       if (F.fornecedor && (l.tipo !== 'despesa' || l.cliente !== F.fornecedor)) return false;
       if (F.forma && l.forma !== F.forma) return false;
-      return !q || slugify([l.descricao, l.categoria, l.cliente, l.observacoes, l.forma].join(' ')).indexOf(q) >= 0;
+      return !q || slugify([l.descricao, l.categoria, l.cliente, l.observacoes, l.forma, l.banco].join(' ')).indexOf(q) >= 0;
     }).sort(porData);
   }
   /* Clientes e fornecedores: os cadastrados em Configurar + os que já foram usados. */
@@ -638,7 +642,7 @@
     var dd = function (lista, l, k, cheio) { return '<td>' + ddBtn(lista, l[k], false, 'data-ent="lancamentos" data-id="' + l.id + '" data-k="' + k + '"' + (cheio ? ' data-cheio="1"' : '')) + '</td>'; };
     return {
       data: function (l) { return '<td class="lt-data">' + (l.data ? fmtDate(l.data) : '—') + (isLate(l) ? ' ' + chip('Vencido', 'red') : '') + '</td>'; },
-      descricao: function (l) { var n = arr(l.anexos).length; return '<td class="lt-desc">' + esc(l.descricao || l.categoria || FIN_TIPO_NOME[l.tipo] || '') + (n ? '<span class="lt-anexo" title="' + n + ' comprovante' + (n > 1 ? 's' : '') + '">' + icon('clip') + n + '</span>' : '') + '</td>'; },
+      descricao: function (l) { var n = arr(l.anexos).length; return '<td class="lt-desc">' + esc(l.descricao || l.categoria || FIN_TIPO_NOME[l.tipo] || '') + (exLerParc(l.parcela) ? ' <span class="tiny muted">Parcela ' + l.parcela.replace('/', ' de ') + '</span>' : '') + (n ? '<span class="lt-anexo" title="' + n + ' comprovante' + (n > 1 ? 's' : '') + '">' + icon('clip') + n + '</span>' : '') + '</td>'; },
       valor: function (l) { return '<td class="lt-valor ' + (sinal(l) > 0 ? 'in' : 'out') + '">' + (sinal(l) > 0 ? '+ ' : '− ') + esc(brl(Math.abs(num(l.valor)))) + '</td>'; },
       tipo: function (l) { return dd('fi.tipo', l, 'tipo', true); },
       categoria: function (l) { return dd(listaCat(l), l, 'categoria'); },
@@ -952,22 +956,6 @@
     return out;
   }
   function refKey(t) { return t.fitid ? 'ofx:' + t.fitid.slice(0, 80) : 'h:' + t.data + '|' + num(t.valor).toFixed(2) + '|' + slugify(t.descricao).replace(/\s+/g, ' ').slice(0, 60); }
-  /** Sugere tipo e categoria: 1º pelo que você já classificou, 2º pelas palavras. */
-  function guess(t) {
-    var key = slugify(t.descricao).replace(/[\d.\/-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
-    var seen = null;
-    if (key) lancs().some(function (l) { if (l.categoria && slugify(l.descricao).replace(/[\d.\/-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28) === key && sinal(l) === (t.valor >= 0 ? 1 : -1)) { seen = l; return true; } return false; });
-    if (seen) return { tipo: seen.tipo, categoria: seen.categoria, natureza: seen.natureza, cliente: seen.cliente };
-    var tipo = t.valor >= 0 ? 'receita' : 'despesa';
-    for (var i = 0; i < FIN_REGRAS.length; i++) {
-      if (FIN_REGRAS[i][0].test(t.descricao) && FIN_REGRAS[i][1] === tipo) {
-        var cat = FIN_REGRAS[i][2];
-        if (CLI && !['receita', 'fixa', 'variavel'].some(function (g) { return opcoes('fi.cat.' + g).some(function (o) { return o.t === cat; }); })) continue; // categoria que o cliente não usa
-        return { tipo: tipo, categoria: cat, natureza: tipo === 'despesa' ? (finCfg().categorias.fixa.indexOf(cat) >= 0 ? 'fixa' : 'variavel') : '' };
-      }
-    }
-    return { tipo: tipo, categoria: '', natureza: tipo === 'despesa' ? 'variavel' : '' };
-  }
   function formaFrom(desc) {
     if (/pix/i.test(desc)) return 'Pix';
     if (/boleto|pagto cobranca|pag.*titulo/i.test(desc)) return 'Boleto';
@@ -976,177 +964,6 @@
     if (/cart|compra/i.test(desc)) return 'Cartão de débito';
     return '';
   }
-
-  ACT['fin-import'] = function () {
-    UI.imp = null;
-    var body = '<p>Exporte o extrato no app ou site do seu banco e escolha o arquivo aqui. Funciona com <b>OFX</b> (o melhor — todo banco tem, às vezes chamado “Money” ou “Quicken”) e <b>CSV</b> (Nubank, Inter, C6, planilhas).</p>' +
-      '<label class="drop"><input type="file" accept=".ofx,.csv,.txt,text/csv,application/x-ofx" data-fin-ext hidden>' + icon('upload') + '<b>Escolher arquivo do extrato</b><span class="tiny muted">OFX ou CSV</span></label>' +
-      '<div class="field" style="margin-top:12px"><label><input type="checkbox" id="imp-guard" checked style="width:auto"> Guardar o arquivo do extrato como anexo (para consultar depois)</label></div>' +
-      '<div class="tiny muted">Lançamentos que já existem no app não são duplicados.</div>';
-    openSheet('Importar extrato', body, '<button class="btn" data-act="close-sheet">Cancelar</button>');
-  };
-  document.addEventListener('change', function (e) {
-    var el = e.target;
-    if (!el.hasAttribute || !el.hasAttribute('data-fin-ext')) return;
-    var file = el.files && el.files[0];
-    if (!file) return;
-    var guard = $('#imp-guard') && $('#imp-guard').checked;
-    var rd = new FileReader();
-    rd.onload = function () {
-      var txt = String(rd.result || '');
-      if (/[ÃÂ]\W/.test(txt) === false && /�/.test(txt)) { var r2 = new FileReader(); r2.onload = function () { gotExtrato(String(r2.result), file, guard); }; r2.readAsText(file, 'windows-1252'); return; }
-      gotExtrato(txt, file, guard);
-    };
-    rd.readAsText(file, 'utf-8');
-  });
-  function gotExtrato(txt, file, guard) {
-    var rows = /<OFX>|<STMTTRN>/i.test(txt) ? parseOFX(txt) : parseCSV(txt);
-    if (!rows.length) { toast('Não encontrei lançamentos nesse arquivo. Confira se é OFX ou CSV do extrato.', true); return; }
-    var have = {}; lancs().forEach(function (l) { if (l.ref) have[l.ref] = 1; });
-    var items = rows.map(function (t) {
-      var g = guess(t);
-      var ref = refKey(t);
-      return { _ok: !have[ref], _dup: !!have[ref], tipo: g.tipo, natureza: g.natureza || '', categoria: g.categoria, cliente: g.cliente || nomeDoExtrato(t.descricao), descricao: trunc(t.descricao, 200), valor: Math.abs(t.valor), _sig: t.valor >= 0 ? 1 : -1, data: t.data, status: 'pago', pago_em: t.data, forma: formaFrom(t.descricao), anexos: [], ref: ref, grupo: '', observacoes: '' };
-    }).sort(function (a, b) { return a.data < b.data ? 1 : -1; });
-    UI.imp = { items: items, file: guard ? file : null };
-    renderImport();
-  }
-  function renderImport() {
-    var it = UI.imp.items;
-    var novos = it.filter(function (x) { return x._ok; });
-    var ent = 0, sai = 0; novos.forEach(function (x) { if (x._sig > 0) ent += x.valor; else sai += x.valor; });
-    var dups = it.filter(function (x) { return x._dup; }).length;
-    var dd = function (i, lista, x, k, rot, cheio) { return '<div class="imp-dd"><span class="tiny muted">' + rot + '</span>' + ddBtn(lista, x[k], false, 'data-alvo="imp" data-id="' + i + '" data-k="' + k + '"' + (cheio ? ' data-cheio="1"' : '')) + '</div>'; };
-    var body = '<div class="fin-sum" style="margin-bottom:12px"><div><span>Novos</span><b>' + novos.length + '</b></div><div><span>Entradas</span><b class="in">' + esc(brl(ent)) + '</b></div><div><span>Saídas</span><b class="out">' + esc(brl(sai)) + '</b></div>' + (dups ? '<div><span>Já no app</span><b>' + dups + '</b></div>' : '') + '</div>' +
-      '<p class="tiny muted">Confira o tipo, a categoria e o nome sugeridos. Dinheiro seu que entrou na empresa é Aporte; lucro que saiu para você é Retirada. Desmarque o que não for da empresa (ex.: gasto pessoal).</p><div class="imp-list">' + it.map(function (x, i) {
-        return '<div class="imp-row' + (x._dup ? ' dup' : '') + '"><label class="imp-chk"><input type="checkbox" data-imp="' + i + '"' + (x._ok ? ' checked' : '') + '></label>' +
-          '<div class="grow"><div class="imp-top"><span class="tiny muted">' + fmtDate(x.data) + '</span><b class="' + (x._sig > 0 ? 'in' : 'out') + '">' + (x._sig > 0 ? '+ ' : '− ') + esc(brl(x.valor)) + '</b></div>' +
-          '<div class="small imp-desc">' + esc(x.descricao) + (x._dup ? ' <em class="tiny muted">(já importado)</em>' : '') + '</div>' +
-          '<div class="imp-dds">' + dd(i, 'fi.tipo.' + (x._sig > 0 ? 'entra' : 'sai'), x, 'tipo', 'Tipo', true) + (x.tipo === 'despesa' ? dd(i, 'fi.nat', x, 'natureza', 'Fixa ou variável', true) : '') + dd(i, listaCat(x), x, 'categoria', nomeTipo(x.tipo) === 'socio' ? 'Motivo' : 'Categoria') +
-          dd(i, 'fi.' + nomeTipo(x.tipo), x, 'cliente', { cliente: 'Cliente', fornecedor: 'Fornecedor', socio: 'Sócio' }[nomeTipo(x.tipo)]) + '</div></div></div>';
-      }).join('') + '</div>';
-    var foot = '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="imp-go">Importar ' + novos.length + '</button>';
-    var ov = $('.overlay');
-    if (ov && $('.sheet-head h2', ov) && $('.sheet-head h2', ov).textContent === 'Conferir extrato') {
-      var b = $('.sheet-body', ov), y = b.scrollTop; b.innerHTML = body; b.scrollTop = y; $('.sheet-foot', ov).innerHTML = foot;
-    } else openSheet('Conferir extrato', body, foot);
-  }
-  document.addEventListener('change', function (e) {
-    var el = e.target;
-    if (!UI.imp || !el.getAttribute) return;
-    if (el.hasAttribute('data-imp')) { UI.imp.items[+el.getAttribute('data-imp')]._ok = el.checked; renderImport(); }
-  });
-  ACT['imp-go'] = function (el) {
-    var imp = UI.imp;
-    var items = imp.items.filter(function (x) { return x._ok; }).map(function (x) { var c = clone(x); Object.keys(c).forEach(function (k) { if (k.charAt(0) === '_') delete c[k]; }); return c; });
-    if (!items.length) { toast('Nada marcado para importar.', true); return; }
-    el.disabled = true; el.textContent = 'Importando…';
-    var up = imp.file ? uploadOne(imp.file).catch(function () { return null; }) : Promise.resolve(null);
-    up.then(function (a) {
-      if (a) items.forEach(function (x) { x.observacoes = 'Importado do extrato ' + (imp.file.name || ''); });
-      if (a) items[0].anexos = [a];
-      var chunks = [];
-      for (var i = 0; i < items.length; i += 300) chunks.push(items.slice(i, i + 300));
-      return chunks.reduce(function (p, ch) { return p.then(function () { return api('POST', 'lancamentos/bulk', { items: ch }).then(function (rows) { S.lancamentos = arr(rows).concat(S.lancamentos); }); }); }, Promise.resolve());
-    }).then(function () { return guardarNomes(items); }).then(function () {
-      UI.imp = null; closeSheet();
-      var sem = items.filter(function (x) { return !x.categoria; }).length;
-      toast(items.length + ' lançamentos importados.' + (sem ? ' ' + sem + ' para classificar.' : ''));
-      var months = items.map(function (x) { return x.data.slice(0, 7); }).sort();
-      UI.lan = lanLimpo(); UI.lan.ano = months[months.length - 1].slice(0, 4); UI.lan.per = months[months.length - 1].slice(5);
-      if (UI.route.name !== 'lancamentos') go('#/lancamentos'); else { UI.lan._q = UI.route.raw; renderView(); }
-    }, function (e) { el.disabled = false; el.textContent = 'Importar'; fail(e); });
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* Exportar: planilha, extrato para imprimir/PDF, comprovantes          */
-  /* ------------------------------------------------------------------ */
-  ACT['fin-export'] = function () {
-    var ms = perMeses({ lancamentos: UI.lan, aportes: UI.apo, investimentos: UI.inv }[UI.route.name] || UI.fin) || perMeses(UI.fin);
-    UI.exp = { de: ms[0], ate: ms[ms.length - 1] };
-    var body = '<div class="fin-filtros">' + ddFiltro('ff.mes', 'De', 'exp', 'de') + ddFiltro('ff.mes', 'Até', 'exp', 'ate') + '</div>' +
-      '<div class="list" style="margin-top:14px">' +
-      expRow('fin-exp-pdf', 'printer', 'Extrato e relatório (PDF)', 'Resumo, DRE, todos os lançamentos e as fotos dos comprovantes. Abre a tela de impressão — escolha “Salvar como PDF”.') +
-      expRow('fin-exp-csv', 'list', 'Planilha (Excel / Google Planilhas)', 'Todos os lançamentos do período em CSV, com categoria, cliente, situação e link do comprovante.') +
-      expRow('fin-exp-ofx', 'download', 'Arquivo OFX', 'Formato de extrato bancário, para mandar para a contabilidade ou outro sistema.') +
-      expRow('fin-exp-anexos', 'clip', 'Baixar comprovantes', 'Baixa um por um os arquivos anexados no período.') + '</div>';
-    openSheet('Exportar', body);
-  };
-  function expRow(act, ico, t, d) { return '<div class="row" data-act="' + act + '"><span class="module-ico">' + icon(ico) + '</span><div class="grow"><div class="title">' + esc(t) + '</div><div class="tiny muted">' + esc(d) + '</div></div>' + icon('next') + '</div>'; }
-  function expRange() {
-    var de = UI.exp.de, ate = UI.exp.ate;
-    if (de > ate) { var x = de; de = ate; ate = x; }
-    return { de: de, ate: ate, months: ymRange(de, ate), list: lancs().filter(function (l) { return l.data && l.data.slice(0, 7) >= de && l.data.slice(0, 7) <= ate; }).sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : a.id - b.id; }) };
-  }
-  function rangeName(r) { return r.de === r.ate ? r.de : r.de + '_a_' + r.ate; }
-  ACT['fin-exp-csv'] = function () {
-    var r = expRange();
-    var q = function (v) { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var head = ['Data', 'Tipo', 'Natureza', 'Categoria', 'Descrição', 'Cliente/Fornecedor', 'Forma', 'Situação', 'Pago em', 'Entrada', 'Saída', 'Comprovantes', 'Observações'];
-    var lines = [head.join(';')].concat(r.list.map(function (l) {
-      var v = Math.abs(num(l.valor)), money = v.toFixed(2).replace('.', ',');
-      return [fmtDate(l.data), FIN_TIPO_NOME[l.tipo] || l.tipo, natureza(l) === 'fixa' ? 'Fixa' : natureza(l) === 'variavel' ? 'Variável' : '', l.categoria, l.descricao, l.cliente, l.forma,
-        isPend(l) ? (l.tipo === 'receita' ? 'A receber' : 'A pagar') : (l.tipo === 'receita' ? 'Recebido' : 'Pago'), isPend(l) ? '' : fmtDate(dataCaixa(l)),
-        sinal(l) > 0 ? money : '', sinal(l) < 0 ? money : '', arr(l.anexos).map(function (a) { return a.nome; }).join(' | '), l.observacoes].map(q).join(';');
-    }));
-    download('financeiro_' + rangeName(r) + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
-    toast('Planilha baixada.');
-  };
-  ACT['fin-exp-ofx'] = function () {
-    var r = expRange();
-    var d8 = function (s) { return s.replace(/-/g, ''); };
-    var tr = r.list.filter(function (l) { return !isPend(l); }).map(function (l) {
-      var v = (sinal(l) * Math.abs(num(l.valor))).toFixed(2);
-      return '<STMTTRN>\n<TRNTYPE>' + (v >= 0 ? 'CREDIT' : 'DEBIT') + '\n<DTPOSTED>' + d8(l.data) + '\n<TRNAMT>' + v + '\n<FITID>' + (l.ref && l.ref.indexOf('ofx:') === 0 ? l.ref.slice(4) : 'rcg' + l.id) + '\n<NAME>' + esc(trunc(l.descricao, 32)) + '\n<MEMO>' + esc(trunc([l.categoria, l.cliente].filter(Boolean).join(' - '), 250)) + '\n</STMTTRN>';
-    });
-    var ofx = 'OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nSECURITY:NONE\nENCODING:UTF-8\nCHARSET:NONE\nCOMPRESSION:NONE\nOLDFILEUID:NONE\nNEWFILEUID:NONE\n\n<OFX>\n<BANKMSGSRSV1>\n<STMTTRNRS>\n<STMTRS>\n<CURDEF>BRL\n<BANKTRANLIST>\n<DTSTART>' + d8(r.de + '-01') + '\n<DTEND>' + d8(lastDayISO(r.ate)) + '\n' + tr.join('\n') + '\n</BANKTRANLIST>\n</STMTRS>\n</STMTTRNRS>\n</BANKMSGSRSV1>\n</OFX>\n';
-    download('extrato_' + rangeName(r) + '.ofx', ofx, 'application/x-ofx');
-    toast('OFX baixado.');
-  };
-  ACT['fin-exp-anexos'] = function () {
-    var r = expRange();
-    var files = [];
-    r.list.forEach(function (l) { arr(l.anexos).forEach(function (a) { files.push(a); }); });
-    if (!files.length) { toast('Nenhum comprovante anexado nesse período.', true); return; }
-    toast('Baixando ' + files.length + ' arquivo' + (files.length > 1 ? 's' : '') + '…');
-    files.forEach(function (a, i) {
-      setTimeout(function () { var el = document.createElement('a'); el.href = anexoUrl(a, true); el.download = a.nome || ''; document.body.appendChild(el); el.click(); el.remove(); }, i * 700);
-    });
-  };
-  ACT['fin-exp-pdf'] = function () {
-    var r = expRange();
-    var t = finTotals(r.months, 'competencia');
-    var f = finCfg();
-    var label = r.de === r.ate ? ymLabel(r.de, true) : ymLabel(r.de, true) + ' a ' + ymLabel(r.ate, true);
-    var fotos = [];
-    var rows = r.list.map(function (l) {
-      var v = Math.abs(num(l.valor));
-      arr(l.anexos).forEach(function (a) { if (/^image\//.test(a.tipo || '')) fotos.push({ a: a, l: l }); });
-      return '<tr><td>' + fmtDate(l.data) + '</td><td>' + esc(l.descricao) + (l.cliente ? '<br><small>' + esc(l.cliente) + '</small>' : '') + '</td><td>' + esc(l.categoria || 'A classificar') + '<br><small>' + esc(FIN_TIPO_NOME[l.tipo] || '') + (natureza(l) ? ' · ' + (natureza(l) === 'fixa' ? 'fixa' : 'variável') : '') + '</small></td>' +
-        '<td>' + (isPend(l) ? (l.tipo === 'receita' ? 'A receber' : 'A pagar') : (l.tipo === 'receita' ? 'Recebido' : 'Pago')) + '</td><td class="num in">' + (sinal(l) > 0 ? esc(brl(v)) : '') + '</td><td class="num out">' + (sinal(l) < 0 ? esc(brl(v)) : '') + '</td><td>' + (arr(l.anexos).length ? '' + arr(l.anexos).length : '') + '</td></tr>';
-    }).join('');
-    var saldoIni = saldoAte(iso(addDays(parseISO(r.de + '-01'), -1)));
-    var saldoFim = saldoAte(lastDayISO(r.ate));
-    var cats = Object.keys(t.porCat).sort(function (a, b) { return t.porCat[b] - t.porCat[a]; }).map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="num">' + esc(brl(t.porCat[k])) + '</td><td class="num">' + fmtPct(pct(t.porCat[k], t.despesa)) + '</td></tr>'; }).join('');
-    var html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Financeiro ' + esc(label) + ' · ' + esc(CFG.marca || '') + '</title><style>' +
-      'body{font:12px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#13213D;margin:24px}h1{font-size:20px;margin:0;color:' + esc(S.settings.cor || '#04316A') + '}h2{font-size:14px;margin:22px 0 8px;border-bottom:2px solid ' + esc(S.settings.cor2 || '#D33B76') + ';padding-bottom:4px}' +
-      '.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.muted,small{color:#5C6378}.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.kp div{border:1px solid #E7DFE4;border-radius:8px;padding:8px}.kp b{display:block;font-size:15px}' +
-      'table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid #E7DFE4;text-align:left;vertical-align:top}th{font-size:11px;text-transform:uppercase;color:#5C6378}.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.in{color:#1D6E47}.out{color:#A3271F}' +
-      '.sub td{font-weight:700;background:#F3EDF1}.fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.fotos figure{margin:0;break-inside:avoid;border:1px solid #E7DFE4;border-radius:8px;padding:8px}.fotos img{width:100%;max-height:420px;object-fit:contain}.fotos figcaption{font-size:11px;margin-top:4px}' +
-      '.bar{position:sticky;top:0;background:#fff;padding:8px 0 12px;display:flex;gap:8px}.bar button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#04316A;color:#fff}@media print{.bar{display:none}body{margin:0}}</style></head><body>' +
-      '<div class="bar"><button onclick="window.print()">Imprimir / Salvar PDF</button><button onclick="window.close()" style="background:#fff;color:#13213D">Fechar</button></div>' +
-      '<div class="top"><div><h1>' + esc(CLI ? CLI.nome : CFG.marca || 'Financeiro') + ' — Relatório financeiro</h1><div class="muted">' + esc(label) + '</div></div><div class="muted">Gerado em ' + fmtDate(todayISO()) + '</div></div>' +
-      '<h2>Resumo</h2><div class="kp"><div>Receitas<b class="in">' + esc(brl(t.receita)) + '</b></div><div>Despesas<b class="out">' + esc(brl(t.despesa)) + '</b></div><div>' + (t.lucro >= 0 ? 'Lucro' : 'Prejuízo') + '<b>' + esc(brl(t.lucro)) + '</b><small>margem ' + fmtPct(t.margem) + '</small></div><div>Saldo em caixa<b>' + esc(brl(saldoFim)) + '</b><small>início: ' + esc(brl(saldoIni)) + '</small></div>' +
-      '<div>Despesas fixas<b>' + esc(brl(t.fixa)) + '</b></div><div>Despesas variáveis<b>' + esc(brl(t.variavel)) + '</b></div><div>Investimentos<b>' + esc(brl(t.investimento)) + '</b></div><div>Capital social<b>' + esc(brl(f.capital_social)) + '</b></div></div>' +
-      '<h2>DRE simplificada</h2>' + dreTable(t).replace('class="table-wrap dre"', '') +
-      (cats ? '<h2>Despesas por categoria</h2><table><tbody>' + cats + '</tbody></table>' : '') +
-      '<h2>Extrato de lançamentos (' + r.list.length + ')</h2><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Situação</th><th class="num">Entrada</th><th class="num">Saída</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      (fotos.length ? '<h2>Comprovantes (' + fotos.length + ')</h2><div class="fotos">' + fotos.map(function (x) { return '<figure><img src="' + esc(anexoUrl(x.a)) + '" alt=""><figcaption>' + fmtDate(x.l.data) + ' · ' + esc(x.l.descricao) + ' · ' + esc(brl(x.l.valor)) + '</figcaption></figure>'; }).join('') + '</div>' : '') +
-      '</body></html>';
-    var w = window.open('', '_blank');
-    if (!w) { toast('Permita pop-ups para gerar o PDF.', true); return; }
-    w.document.open(); w.document.write(html); w.document.close();
-  };
 
   /* ------------------------------------------------------------------ */
   /* Configurar: capital social, saldo inicial, metas, categorias         */

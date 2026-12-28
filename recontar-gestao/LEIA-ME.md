@@ -189,7 +189,13 @@ Gerar o roteiro sem sair do app exigiria a API da Anthropic, que é cobrada à p
 
 **Lançar:** toque em **Lançar**. Escolha Receita, Despesa (fixa ou variável), Investimento, Aporte ou Retirada. Informe o valor, a categoria, o cliente ou fornecedor e se já foi pago ou está em aberto. Para gastos e honorários mensais, use **Repetir** e o app cria os próximos meses como "a pagar" ou "a receber". O menu mostra **clientes** só nas receitas e **fornecedores** nas despesas e investimentos; para um nome novo, escreva no menu e toque em **Criar**. Em **Tirar foto** você fotografa o comprovante ou a nota; também dá para anexar PDF ou XML.
 
-**Importar extrato:** no app do banco, exporte o extrato em **OFX** (ou CSV) → **Lançamentos → Importar extrato**. O app separa entradas e saídas, pega o nome de quem mandou ou recebeu o Pix/TED, sugere a categoria e aprende com o que você já classificou. Itens já importados não se repetem. O que ficar sem categoria aparece em **A classificar**. Na conferência, cada linha tem os menus de tipo, categoria e nome: dinheiro seu que entrou na empresa é **Aporte**, lucro que saiu para você é **Retirada**.
+**Subir extrato:** no app do banco, exporte o extrato em **OFX** (ou CSV) → **Lançamentos → Importar extrato**. Cada lançamento fica na sua linha.
+- Clique no lançamento para mudar o nome; o texto do banco continua embaixo e fica guardado.
+- **Categoria** é um menu só, separado por grupo (receita, despesa fixa, variável, investimento, sócio). Escreva para criar uma nova e diga onde ela entra no relatório.
+- Ao classificar um, os iguais recebem a mesma sugestão (**Confira**). Nos próximos meses o app repete o que você já ensinou.
+- **Parcelado:** o app lê "PARC 02/06" e lança as parcelas que faltam como "a pagar" (ou "a receber"). No extrato do mês seguinte, a parcela que chega dá baixa na que já estava lançada. Se o banco só escreve "08/10", fica para conferir; se não escreve nada, clique no lançamento e em **Informar parcelas**.
+- O que já foi importado é reconhecido e não entra de novo, mesmo se um arquivo for OFX e o outro CSV com o mesmo texto.
+- Também aceita a **planilha do aplicativo**: baixe, mude nome, categoria, data ou valor e suba de novo. A coluna Código liga cada linha ao lançamento; linha sem código entra como nova. Apagar linha na planilha não apaga no app.
 
 **Painel:** escolha Mês, Trimestre, Ano ou 12 meses. O painel mostra:
 - receitas, despesas, lucro, margem e saldo em caixa (com quantos meses de despesas ele cobre);
@@ -201,11 +207,12 @@ Gerar o roteiro sem sair do app exigiria a API da Anthropic, que é cobrada à p
 
 **Saldo em caixa:** é o que deveria estar na conta da empresa. Soma o saldo inicial com tudo o que já foi recebido ou pago desde aquela data (meses anteriores, aportes, investimentos e retiradas), não só o mês da tela. O que está em aberto não entra. Toque em **Ver a conta ›** para conferir parte por parte; em **Acertar com o banco**, digite o saldo que aparece no app do banco e o app ajusta para bater.
 
-**Exportar:** o botão **Exportar** gera:
-- o **Extrato e relatório em PDF**, com resumo, DRE, lançamentos e as fotos dos comprovantes;
-- uma **planilha** (Excel ou Google Planilhas);
-- um arquivo **OFX** para a contabilidade;
-- o download dos **comprovantes** do período.
+**Exportar:** abre o **Documento**, que aparece na tela como vai sair. Escolha o período e o que entra (resumo, por categoria, lançamentos, a pagar e a receber, DRE, comprovantes) e baixe em:
+- **PDF** (abre a impressão; escolha "Salvar como PDF");
+- **Planilha** do Excel (.xlsx), com fórmulas e abas de resumo, lançamentos e contas em aberto;
+- **OFX** e **comprovantes**, embaixo do documento.
+
+O documento usa o dia em que o dinheiro entrou ou saiu. A conferência do saldo aparece quando o saldo inicial está informado em Configurar.
 
 **Privacidade dos comprovantes:** os arquivos ficam numa pasta própria do site (`wp-content/uploads/rcg-anexos/`), com nomes aleatórios. O app só os mostra para quem está logado.
 
@@ -272,7 +279,7 @@ Menu Equipe (só a gerente): cadastrar responsável com nome, usuário, e-mail e
 Endereço: `seusite/cliente` (se o site já tiver uma página com esse nome, o app usa `/app-cliente`; o endereço certo aparece em Clientes > Configurar). Cada cliente instala no celular como um aplicativo.
 - **Convidar**: Clientes > Novo cliente, com nome e e-mail. Aparece um link (vale 7 dias, serve uma vez) para copiar ou mandar pelo WhatsApp. O cliente cria a própria senha e aceita o termo. Esqueceu a senha: gere outro link.
 - **O cliente** lança, importa extrato e altera o próprio Financeiro, e envia e baixa documentos. Não vê o Gestão nem outros clientes.
-- **A gerente** abre "Ver área": vê tudo, exporta em PDF ou planilha, baixa e coloca documentos. Não altera o financeiro: o servidor recusa. Cada lado só altera ou apaga os documentos que colocou.
+- **A gerente** abre "Ver área": vê tudo, baixa o documento em PDF ou planilha, baixa e coloca documentos. Não altera o financeiro: o servidor recusa. Cada lado só altera ou apaga os documentos que colocou.
 - **A equipe**: em Equipe, marque "Clientes: ver o financeiro", "Clientes: baixar e colocar documentos" ou os dois, e escolha quais clientes.
 - **Bloquear** tira o acesso na hora e guarda os dados. Excluir só funciona em cadastro sem lançamentos nem documentos.
 - **Entrar com o Google** (grátis, opcional): passo a passo em Clientes > Configurar. Só entra e-mail já cadastrado. A gerente entra sempre com senha.

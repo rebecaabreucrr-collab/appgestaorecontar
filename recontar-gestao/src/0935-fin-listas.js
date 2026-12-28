@@ -106,11 +106,6 @@
     if (k === 'status') { d._igual = !d.id; if (d._igual) d.pago_em = v === 'pago' ? d.data : ''; }
     if (k === 'tipo' || k === 'natureza' || k === 'status') refreshLancForm();
   };
-  // Na conferência do extrato
-  DD_ALVO.imp = {
-    item: function (i) { return UI.imp && UI.imp.items[+i]; },
-    mudou: function (x, k, v, antes) { if (k === 'tipo' || k === 'natureza') { var nome = x.cliente; Object.assign(x, lancJunto(x, k, v, k === 'tipo' ? antes : x.tipo)); x.cliente = nome; renderImport(); } }
-  };
   FILTRO_MUDOU.lan = function (k, v) {
     var F = UI.lan;
     F.max = LANC_MAX;

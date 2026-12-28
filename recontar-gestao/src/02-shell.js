@@ -203,7 +203,7 @@
   // Área do cliente: só Financeiro e Documentos.
   if (CLI) MODULOS = [MODULOS[1], { k: 'documentos', t: 'Documentos', i: 'folder', pages: [{ k: 'documentos', t: 'Documentos', i: 'folder' }] }];
   var SOON = [];
-  var ROUTE_PARENT = { conteudo: 'conteudos', estudo: 'biblioteca', referencia: 'biblioteca' };
+  var ROUTE_PARENT = { extrato: 'lancamentos', documento: 'lancamentos', conteudo: 'conteudos', estudo: 'biblioteca', referencia: 'biblioteca' };
   // Endereços antigos continuam funcionando.
   var ALIASES = {
     painel: '#/inicio', fluxo: '#/conteudos?v=quadro', calendario: '#/conteudos?v=calendario', roteiros: '#/conteudo/novo?roteiro=1',
@@ -250,7 +250,7 @@
 
   // O que cada pessoa da equipe pode ver (a gerente vê tudo).
   var PAGE_MOD = { agenda: 'agenda', marketing: 'marketing', conteudos: 'marketing', conteudo: 'marketing', biblioteca: 'marketing', referencia: 'marketing', estudo: 'marketing',
-    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', precificacao: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
+    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', precificacao: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
     'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario' };
   function podeVer(k) {
     if (CLI) return k === 'documentos' ? CLI.docs : k === 'instalar' ? !LEITURA : !!CLI.fin && PAGE_MOD[k] === 'financeiro';

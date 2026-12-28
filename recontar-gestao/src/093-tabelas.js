@@ -151,14 +151,14 @@
     var q = p.el.querySelector('.dd-busca').value.trim().toLowerCase();
     var todas = opcoes(lista); // as padrão vêm de uma função: pegar uma vez só para os números baterem
     var ops = todas.filter(function (o) { return !q || opcNome(lista, o.t).toLowerCase().indexOf(q) >= 0; });
-    var existe = todas.some(function (o) { return o.t.toLowerCase() === q; });
+    var existe = todas.some(function (o) { return opcNome(lista, o.t).toLowerCase() === q; });
     var grupo = '';
     p.el.querySelector('.dd-lista').innerHTML = ops.map(function (o) {
       var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
       grupo = o.g;
       return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
-        '<button type="button" class="dd-cor" data-i="' + i + '" aria-label="Cor de ' + esc(o.t) + '" style="background:' + corVar(o.c) + '"></button>' +
-        '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(o.t) + '">' + icon('x') + '</button></div>' +
+        '<button type="button" class="dd-cor" data-i="' + i + '" aria-label="Cor de ' + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
+        '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(opcNome(lista, o.t)) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
           '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)"></div>' : '');
     }).join('') + (q && !existe && !p.el.classList.contains('dd-fixa') ? '<button type="button" class="dd-criar">' + icon('plus') + 'Criar “' + esc(p.el.querySelector('.dd-busca').value.trim()) + '”</button>' : '') +
@@ -193,6 +193,8 @@
       } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(ddRe(btn)); }
       else if (t.classList.contains('dd-criar')) {
         var nome = busca.value.trim().slice(0, 60), usadas = ops.map(function (o) { return o.c; });
+        var ad = OPC_ADAPT[lista];
+        if (ad && ad.criar) { ad.criar(nome, el, function (v) { if (ddPop && ddPop.btn === btn) { ddAplicar(btn, v); ddFechar(ddRe(btn)); } }); return; } // a lista pergunta mais alguma coisa antes de criar
         var cor = CORES.filter(function (c) { return usadas.indexOf(c) < 0; })[0] || CORES[ops.length % CORES.length];
         ops.push({ t: nome, c: cor }); busca.value = '';
         opcSalvar(lista, ops).then(function () {
@@ -202,9 +204,9 @@
         });
         if (!ddPop.multi) return;
       } else if (t.classList.contains('dd-cor')) { ddPop.corDe = ddPop.corDe === i ? -1 : i; ddDesenhar(); }
-      else if (t.hasAttribute('data-cor')) { ops[i] = { t: ops[i].t, c: t.getAttribute('data-cor') }; ddPop.corDe = -1; opcSalvar(lista, ops).then(function () { ddDesenhar(); ddAplicar(btn, ddValor(btn)); }); }
+      else if (t.hasAttribute('data-cor')) { ops[i] = { t: ops[i].t, g: ops[i].g, c: t.getAttribute('data-cor') }; ddPop.corDe = -1; opcSalvar(lista, ops).then(function () { ddDesenhar(); ddAplicar(btn, ddValor(btn)); }); }
       else if (t.classList.contains('dd-tira')) {
-        if (!confirm('Tirar a opção “' + ops[i].t + '” da lista? O que já está marcado com ela continua igual.')) return;
+        if (!confirm('Tirar a opção “' + opcNome(lista, ops[i].t) + '” da lista? O que já está marcado com ela continua igual.')) return;
         ops.splice(i, 1); opcSalvar(lista, ops).then(ddDesenhar);
       }
     });
