@@ -425,6 +425,13 @@ class RCG_REST {
 	private static function settings_visiveis( $s ) {
 		if ( ! RCG_Equipe::pode( 'financeiro' ) ) {
 			unset( $s['fin'] );
+			if ( isset( $s['custom']['opcoes'] ) && is_array( $s['custom']['opcoes'] ) ) {
+				foreach ( array_keys( $s['custom']['opcoes'] ) as $k ) {
+					if ( 0 === strpos( (string) $k, 'fi.' ) ) {
+						unset( $s['custom']['opcoes'][ $k ] ); // nomes de clientes, fornecedores e sócios
+					}
+				}
+			}
 		}
 		return $s;
 	}
@@ -436,7 +443,7 @@ class RCG_REST {
 	private static function lista_ok( $id ) {
 		$k = preg_replace( '/^x\./', '', (string) $id );
 		$k = explode( '.', $k )[0];
-		$k = strtr( $k, array( 'cp' => 'compromissos', 'ct' => 'conteudos' ) );
+		$k = strtr( $k, array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos' ) );
 		return self::pode_ent( $k );
 	}
 
@@ -660,7 +667,60 @@ class RCG_REST {
 			}
 			$cur['mix'] = $mix;
 		}
+		$cur = self::espelhar_fin( $cur, $p );
 		update_option( 'rcg_settings', $cur );
+		return $cur;
+	}
+
+	/**
+	 * Categorias, clientes, fornecedores e formas de pagamento existem no menu suspenso (com cor e ordem)
+	 * e nas Configurações (só os nomes). Mudou em um lugar, o outro acompanha.
+	 */
+	private static function espelhar_fin( $cur, $p ) {
+		$cores = array( 'receita' => 'green', 'fixa' => 'orange', 'variavel' => 'yellow', 'investimento' => 'blue', 'socio' => 'purple' );
+		$mapa  = array( 'fi.cliente' => 'clientes', 'fi.fornecedor' => 'fornecedores', 'fi.forma' => 'formas' );
+		foreach ( array_keys( $cores ) as $g ) {
+			$mapa[ 'fi.cat.' . $g ] = $g;
+		}
+		$fin = isset( $cur['fin'] ) && is_array( $cur['fin'] ) ? $cur['fin'] : array();
+		foreach ( $mapa as $lista => $k ) {
+			if ( empty( $cur['custom']['opcoes'][ $lista ] ) || ! is_array( $cur['custom']['opcoes'][ $lista ] ) ) {
+				continue;
+			}
+			$ops = $cur['custom']['opcoes'][ $lista ];
+			$cat = isset( $cores[ $k ] );
+			if ( isset( $p['custom_patch']['opcoes'][ $lista ] ) ) {
+				if ( ! self::lista_ok( $lista ) ) {
+					continue;
+				}
+				$nomes = array_values( array_filter( wp_list_pluck( $ops, 't' ) ) );
+				if ( $cat ) {
+					$fin['categorias']       = isset( $fin['categorias'] ) && is_array( $fin['categorias'] ) ? $fin['categorias'] : RCG_Fin::default_categorias();
+					$fin['categorias'][ $k ] = $nomes;
+				} elseif ( 'formas' === $k ) {
+					$cur['listas']           = isset( $cur['listas'] ) && is_array( $cur['listas'] ) ? $cur['listas'] : array();
+					$cur['listas']['formas'] = $nomes;
+				} else {
+					$fin[ $k ] = $nomes;
+				}
+				continue;
+			}
+			if ( $cat ) {
+				$nomes = isset( $p['fin']['categorias'], $fin['categorias'][ $k ] ) ? $fin['categorias'][ $k ] : null;
+			} elseif ( 'formas' === $k ) {
+				$nomes = isset( $p['listas']['formas'], $cur['listas']['formas'] ) ? $cur['listas']['formas'] : null;
+			} else {
+				$nomes = isset( $p['fin'][ $k ], $fin[ $k ] ) ? $fin[ $k ] : null;
+			}
+			if ( ! is_array( $nomes ) ) {
+				continue;
+			}
+			$tem = wp_list_pluck( $ops, 'c', 't' );
+			$cur['custom']['opcoes'][ $lista ] = array_map( function ( $t ) use ( $tem, $cores, $k, $cat ) {
+				return array( 't' => $t, 'c' => isset( $tem[ $t ] ) ? $tem[ $t ] : ( $cat ? $cores[ $k ] : 'gray' ) );
+			}, $nomes );
+		}
+		$cur['fin'] = $fin;
 		return $cur;
 	}
 
@@ -671,7 +731,7 @@ class RCG_REST {
 				return array();
 			}
 			$out = array();
-			foreach ( array_slice( $v, 0, 200, true ) as $k => $x ) {
+			foreach ( array_slice( $v, 0, 600, true ) as $k => $x ) {
 				$key         = is_int( $k ) ? $k : mb_substr( sanitize_text_field( (string) $k ), 0, 80 );
 				$out[ $key ] = self::sanitize_tree( $x, $depth + 1 );
 			}
@@ -734,7 +794,7 @@ class RCG_REST {
 		$pick  = function ( $v, $ok, $def ) {
 			return in_array( $v, $ok, true ) ? $v : $def;
 		};
-		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'comercial', 'crm', 'agendamentos', 'compromissos', 'processos', 'config' );
+		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'aportes', 'investimentos', 'comercial', 'crm', 'agendamentos', 'compromissos', 'processos', 'config' );
 		$keys  = function ( $list, $ok, $max ) {
 			$out = array();
 			foreach ( is_array( $list ) ? array_slice( $list, 0, $max ) : array() as $x ) {

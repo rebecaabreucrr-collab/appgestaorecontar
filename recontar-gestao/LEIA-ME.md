@@ -13,8 +13,11 @@ Aplicativo de gestão da empresa — módulos **Financeiro**, **Marketing** e **
 - **Datas estratégicas** — prazos fiscais e datas boas para conteúdo, num lugar só.
 - **Comercial** — agendamentos pelo Calendly.
 - **Financeiro**
-  - **Painel financeiro** — receitas, despesas, lucro, saldo em caixa, gráficos, DRE e indicadores.
-  - **Lançamentos** — receitas, despesas fixas e variáveis, investimentos, aportes e retiradas, com fotos dos comprovantes.
+  - **Painel financeiro** — filtros de ano, período e regime (Caixa ou Competência); receitas, despesas, resultado líquido com a margem e pendências; comparativo mês a mês; composição do período; recebimentos por cliente, pagamentos por fornecedor e os dois por categoria; saldo em caixa, DRE e indicadores.
+  - **Lançamentos** — só receitas (com cliente) e despesas (com fornecedor), em tabela com menus suspensos.
+  - **Aportes e retiradas** — dinheiro que o sócio coloca ou tira. Não entra em receita, despesa nem resultado; só no saldo em caixa.
+  - **Investimentos** — equipamentos, móveis, site e capacitação, por categoria e fornecedor. Também fora do resultado.
+  - Categoria, cliente, fornecedor, sócio e forma de pagamento se criam, colorem, tiram e ordenam no próprio menu. **Caixa** conta o que foi pago ou recebido, no dia em **Pago em / Recebido em**; **Competência** conta tudo pela data do lançamento.
 - **Início**: o bloco **Compromissos do mês** fica aqui, com Tabela e Quadro.
 - **Setores**
   - **Compromissos do mês** — copiado do Notion (Rebeca Contabilidade HQ), com os mesmos campos: Serviço, Responsável, Setor, Prazo, Status, Classificação, Mês e Tipo de atividade. Fica no Início, com duas visualizações: **Tabela** e **Quadro** (colunas por status, desliza para o lado no computador e no celular, com setas no computador). Compromisso com prazo entra sozinho no Google Agenda (agenda principal), como evento de dia inteiro no dia do prazo; mudou o prazo ou o nome, o evento acompanha; concluído, sem prazo ou excluído, sai da agenda (se voltar a ficar em aberto, entra de novo).
@@ -182,11 +185,11 @@ Gerar o roteiro sem sair do app exigiria a API da Anthropic, que é cobrada à p
 
 ## 6. Financeiro
 
-**Primeiro passo:** em **Financeiro → Configurar**, informe o capital social, o saldo que havia na conta numa data, a meta de faturamento mensal e a alíquota de imposto (ex.: 6% no Simples Anexo III). As categorias já vêm prontas para prestadora de serviço e podem ser editadas ali. Ali também ficam suas listas de **clientes** e **fornecedores** (um nome por linha); quem você já usou num lançamento entra sozinho.
+**Primeiro passo:** em **Financeiro → Configurar**, informe o capital social, o saldo que havia na conta numa data, a meta de faturamento mensal e a alíquota de imposto (ex.: 6% no Simples Anexo III). As categorias já vêm prontas para prestadora de serviço e podem ser editadas no próprio menu. Em Configurar também dá para colar de uma vez suas listas de **clientes** e **fornecedores** (um nome por linha); quem você já usou num lançamento entra sozinho.
 
-**Lançar:** toque em **Lançar**. Escolha Receita, Despesa (fixa ou variável), Investimento, Aporte ou Retirada. Informe o valor, a categoria, o cliente ou fornecedor e se já foi pago ou está em aberto. Para gastos e honorários mensais, use **Repetir** e o app cria os próximos meses como "a pagar" ou "a receber". No campo do cliente/fornecedor, os nomes aparecem embaixo para escolher com um toque (numa despesa aparecem fornecedores e clientes). Em **Tirar foto** você fotografa o comprovante ou a nota; também dá para anexar PDF ou XML.
+**Lançar:** toque em **Lançar**. Escolha Receita, Despesa (fixa ou variável), Investimento, Aporte ou Retirada. Informe o valor, a categoria, o cliente ou fornecedor e se já foi pago ou está em aberto. Para gastos e honorários mensais, use **Repetir** e o app cria os próximos meses como "a pagar" ou "a receber". O menu mostra **clientes** só nas receitas e **fornecedores** nas despesas e investimentos; para um nome novo, escreva no menu e toque em **Criar**. Em **Tirar foto** você fotografa o comprovante ou a nota; também dá para anexar PDF ou XML.
 
-**Importar extrato:** no app do banco, exporte o extrato em **OFX** (ou CSV) → **Lançamentos → Importar extrato**. O app separa entradas e saídas, pega o nome de quem mandou ou recebeu o Pix/TED, sugere a categoria e aprende com o que você já classificou. Itens já importados não se repetem. O que ficar sem categoria aparece em **A classificar**. Se a categoria que você quer não estiver na lista, escolha **Digitar outra categoria…** e escreva o nome: ela fica salva para as próximas vezes.
+**Importar extrato:** no app do banco, exporte o extrato em **OFX** (ou CSV) → **Lançamentos → Importar extrato**. O app separa entradas e saídas, pega o nome de quem mandou ou recebeu o Pix/TED, sugere a categoria e aprende com o que você já classificou. Itens já importados não se repetem. O que ficar sem categoria aparece em **A classificar**. Na conferência, cada linha tem os menus de tipo, categoria e nome: dinheiro seu que entrou na empresa é **Aporte**, lucro que saiu para você é **Retirada**.
 
 **Painel:** escolha Mês, Trimestre, Ano ou 12 meses. O painel mostra:
 - receitas, despesas, lucro, margem e saldo em caixa (com quantos meses de despesas ele cobre);

@@ -46,6 +46,7 @@ $agenda = pessoa( 't-agenda', array( 'agenda' ) );
 $mkt    = pessoa( 't-mkt', array( 'marketing' ) );
 $cp     = pessoa( 't-cp', array( 'compromissos', 'agendamentos' ) );
 $fiscal = pessoa( 't-fiscal', array( 'setor:fiscal' ) );
+$fin    = pessoa( 't-fin', array( 'financeiro' ) );
 $antes  = get_option( 'rcg_settings' );
 $cfg    = get_option( RCG_Google::OPT_CFG );
 update_option( RCG_Google::OPT_CFG, array( 'email' => 'dona@example.com', 'marketing_id' => 'mk', 'ocultas' => array(), 'calendars' => array( array( 'id' => 'mk', 'nome' => 'Marketing', 'cor' => '#F6BF26' ) ) ) );
@@ -134,9 +135,38 @@ ok( 'resposta para a equipe não traz o financeiro', ! isset( $r[1]['fin'] ) );
 chama( $mkt, 'POST', 'settings', array( 'custom_patch' => array( 'ordem_conteudos' => array( 3, 1, 2 ) ) ) );
 ok( 'ordem dos conteúdos', array( 3, 1, 2 ) === RCG_DB::get_settings()['custom']['ordem_conteudos'] );
 
+echo "-- Financeiro\n";
+$s0 = RCG_DB::get_settings();
+unset( $s0['custom']['opcoes']['fi.fornecedor'], $s0['custom']['opcoes']['fi.cat.variavel'] );
+$s0['fin'] = RCG_Fin::default_settings();
+update_option( 'rcg_settings', $s0 );
+$f0 = array( array( 't' => 'Alfa', 'c' => 'orange' ) );
+$r  = $po( $fin, 'fi.fornecedor', array_merge( $f0, array( array( 't' => 'Beta', 'c' => 'blue' ) ) ), $f0 );
+ok( 'responsável do Financeiro cria fornecedor e ele vai para as Configurações', array( 'Alfa', 'Beta' ) === RCG_DB::get_settings()['fin']['fornecedores'] );
+$po( $mkt, 'fi.fornecedor', array(), $f0 );
+$po( $mkt, 'aportes', array( array( 'k' => 'x', 't' => 'X' ) ), array(), 'tabelas' );
+ok( 'sem o Financeiro não mexe nas listas nem nas tabelas dele', array( 'Alfa', 'Beta' ) === $le( 'opcoes', 'fi.fornecedor' ) && ! isset( RCG_DB::get_settings()['custom']['tabelas']['aportes'] ) );
+$r = chama( $mkt, 'POST', 'settings', array( 'custom_patch' => array( 'ordem_conteudos' => array( 1 ) ) ) );
+ok( 'sem o Financeiro não recebe nomes de fornecedores', false === strpos( wp_json_encode( $r[1] ), 'Beta' ) );
+chama( $g, 'POST', 'settings', array( 'fin' => array( 'fornecedores' => array( 'Beta', 'Gama' ) ) ) );
+$ops = RCG_DB::get_settings()['custom']['opcoes']['fi.fornecedor'];
+ok( 'mudar em Configurar atualiza o menu e mantém as cores', array( 'Beta', 'Gama' ) === array_column( $ops, 't' ) && 'blue' === $ops[0]['c'] );
+$v0 = array_map( function ( $t ) { return array( 't' => $t, 'c' => 'yellow' ); }, RCG_Fin::default_categorias()['variavel'] );
+$po( $fin, 'fi.cat.variavel', array_merge( $v0, array( array( 't' => 'Brindes', 'c' => 'pink' ) ) ), $v0 );
+$cats = RCG_DB::get_settings()['fin']['categorias'];
+ok( 'categoria criada no menu entra no grupo certo e não mexe nos outros', in_array( 'Brindes', $cats['variavel'], true ) && RCG_Fin::default_categorias()['fixa'] === $cats['fixa'] );
+$l = chama( $fin, 'POST', 'lancamentos', array( 'tipo' => 'despesa', 'descricao' => 'Teste', 'valor' => 10, 'data' => '2026-03-10', 'status' => 'pago', 'pago_em' => '2026-02-01', 'extras' => array( 'xa' => 'Banco' ) ) );
+$p = chama( $fin, 'POST', 'lancamentos', array( 'tipo' => 'despesa', 'descricao' => 'Aberto', 'valor' => 10, 'data' => '2026-03-10', 'status' => 'pendente' ) );
+ok( 'lançamento guarda as colunas novas', isset( $l[1]['extras']['xa'] ) && 'Banco' === $l[1]['extras']['xa'] );
+update_option( 'rcg_version', '1.25.0' );
+RCG_DB::maybe_upgrade();
+ok( 'atualização: data do pagamento volta a ser a do lançamento, em aberto continua sem', '2026-03-10' === RCG_DB::get( 'lancamentos', $l[1]['id'] )['pago_em'] && ! RCG_DB::get( 'lancamentos', $p[1]['id'] )['pago_em'] );
+RCG_DB::delete( 'lancamentos', $l[1]['id'] );
+RCG_DB::delete( 'lancamentos', $p[1]['id'] );
+
 update_option( 'rcg_settings', $antes );
 false === $cfg ? delete_option( RCG_Google::OPT_CFG ) : update_option( RCG_Google::OPT_CFG, $cfg );
-foreach ( array( $agenda, $mkt, $cp, $fiscal ) as $u ) {
+foreach ( array( $agenda, $mkt, $cp, $fiscal, $fin ) as $u ) {
 	wp_delete_user( $u );
 }
 echo $falhas ? "\n$falhas teste(s) falharam.\n" : "\nTudo certo.\n";

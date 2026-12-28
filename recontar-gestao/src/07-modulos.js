@@ -219,7 +219,7 @@
         c: normCustom(st.custom),
         dna: clone(S.dna),
         tags: (function () { var fc = finCfg().categorias; return { perfis: PERFIS.slice(), plataformas: PLATAFORMAS.slice(), formatos: FORMATOS.slice(), linhas: LINHAS.slice(), objetivos: OBJETIVOS.slice(), hashtags: hashtagList(),
-          fin_receita: fc.receita.slice(), fin_fixa: fc.fixa.slice(), fin_variavel: fc.variavel.slice(), fin_investimento: fc.investimento.slice(), fin_socio: fc.socio.slice(), tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice(), formas: FORMAS.slice() }; })(), ren: [],
+          fin_receita: fc.receita.slice(), fin_fixa: fc.fixa.slice(), fin_variavel: fc.variavel.slice(), fin_investimento: fc.investimento.slice(), fin_socio: fc.socio.slice(), tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice(), formas: opcoes('fi.forma').map(function (o) { return o.t; }) }; })(), ren: [],
         lt: { perfis: listToText(PERFIS), plataformas: listToText(PLATAFORMAS), formatos: listToText(FORMATOS), linhas: listToText(LINHAS), objetivos: listToText(OBJETIVOS), hashtags: hashtagList().join(' ') },
         ck: {
           antes: CHECKLIST.filter(function (c) { return c.fase !== 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n'),

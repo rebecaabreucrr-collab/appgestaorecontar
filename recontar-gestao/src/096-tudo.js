@@ -6,7 +6,7 @@
     subtitulo: 'Gestão da empresa', saudacao: 'Olá',
     inicio: 'Início', agenda: 'Agenda',
     'm:marketing': 'Marketing', marketing: 'Visão geral', conteudos: 'Conteúdos', biblioteca: 'Biblioteca',
-    'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos',
+    'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos',
     'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Agendamentos',
     'm:escritorio': 'Setores', compromissos: 'Compromissos do mês',
     'processos/fiscal': 'Fiscal e Tributário', 'processos/dp': 'Departamento Pessoal', 'processos/contabil': 'Contábil', 'processos/societario': 'Societário'
@@ -25,19 +25,21 @@
   var DEF_COR_MAPS = {}; Object.keys(COR_MAPS).forEach(function (k) { DEF_COR_MAPS[k] = Object.assign({}, COR_MAPS[k]); });
   var FIN_BLOCOS = {
     alertas: ['Avisos', 'Contas vencidas, lançamentos sem categoria, prejuízo', true],
-    kpis: ['Números principais', 'Receitas, despesas, lucro e saldo em caixa', true],
-    recdesp: ['Gráfico receitas × despesas', 'Últimos 12 meses'],
-    lucro: ['Gráfico lucro mês a mês', 'Receitas menos despesas'],
-    saldo: ['Gráfico saldo em caixa', 'No fim de cada mês'],
-    composicao: ['Para onde vai o dinheiro', 'Fixas, variáveis e investimentos'],
-    categorias: ['Despesas por categoria', 'Barras por categoria'],
-    clientes: ['Receita por cliente', 'Com alerta de concentração'],
-    servicos: ['Receita por serviço', 'Por categoria de receita'],
+    kpis: ['Números principais', 'Receitas, despesas, resultado líquido e pendências', true],
+    recdesp: ['Receitas e despesas', 'Comparativo mês a mês do ano'],
+    rosca: ['Composição do período', 'Receitas, despesas e o resultado no centro'],
+    clientes: ['Recebimentos por cliente', 'Quem mais traz receita'],
+    fornecedores: ['Pagamentos por fornecedor', 'Para quem a empresa mais paga'],
+    servicos: ['Recebimentos por categoria', 'Por tipo de serviço'],
+    categorias: ['Pagamentos por categoria', 'Despesas por categoria'],
+    saldo: ['Saldo em caixa', 'No fim de cada mês, com a conta do saldo'],
     contas: ['Contas a receber e a pagar', 'Em aberto e próximos 7 dias'],
     dre: ['DRE simplificada', 'Do faturamento ao resultado'],
+    composicao: ['Despesas fixas e variáveis', 'Quanto é fixo e quanto varia'],
+    lucro: ['Lucro mês a mês', 'Receitas menos despesas'],
     indicadores: ['Indicadores do período', 'Ponto de equilíbrio, ticket médio, reserva…', true]
   };
-  var FIN_ORDEM = ['alertas', 'kpis', 'recdesp', 'saldo', 'lucro', 'composicao', 'categorias', 'clientes', 'contas', 'servicos', 'dre', 'indicadores'];
+  var FIN_ORDEM = ['alertas', 'kpis', 'recdesp', 'rosca', 'clientes', 'fornecedores', 'servicos', 'categorias', 'saldo', 'dre', 'contas', 'composicao', 'lucro', 'indicadores'];
 
   function customCfg() {
     var c = (UI.draftKey === 'cfg' && UI.draft && UI.draft.c) ? UI.draft.c : ((S.settings && S.settings.custom) || {});
@@ -60,6 +62,8 @@
     c.nomes = Object.assign({}, DEF_NOMES, c.nomes || {});
     c.ctas = obj(c.ctas);
     c.metricas = arr(c.metricas).length ? c.metricas : DEF_METRICAS.map(function (m) { return { k: m[0], n: m[1] }; });
+    // Painel novo (1.26): quem tinha a ordem antiga recebe a nova; dois blocos repetidos ficam desligados.
+    if (arr(c.fin_blocos).indexOf('rosca') < 0) { c.fin_blocos = []; c.fin_off = arr(c.fin_off).filter(function (k) { return k !== 'composicao' && k !== 'lucro'; }).concat(['composicao', 'lucro']); }
     c.fin_blocos = arr(c.fin_blocos).filter(function (k) { return FIN_BLOCOS[k]; });
     FIN_ORDEM.forEach(function (k) { if (c.fin_blocos.indexOf(k) < 0) c.fin_blocos.push(k); });
     c.fin_off = arr(c.fin_off);

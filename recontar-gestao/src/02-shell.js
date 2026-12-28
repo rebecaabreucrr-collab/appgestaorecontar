@@ -183,7 +183,9 @@
     ] },
     { k: 'financeiro', t: 'Financeiro', i: 'money', pages: [
       { k: 'financeiro', t: 'Painel financeiro', i: 'chart' },
-      { k: 'lancamentos', t: 'Lançamentos', i: 'list' }
+      { k: 'lancamentos', t: 'Lançamentos', i: 'list' },
+      { k: 'aportes', t: 'Aportes e retiradas', i: 'users' },
+      { k: 'investimentos', t: 'Investimentos', i: 'brief' }
     ] },
     { k: 'comercial', t: 'Comercial', i: 'brief', pages: [
       { k: 'crm', t: 'CRM', i: 'users' },
@@ -243,7 +245,7 @@
 
   // O que cada pessoa da equipe pode ver (a gerente vê tudo).
   var PAGE_MOD = { agenda: 'agenda', marketing: 'marketing', conteudos: 'marketing', conteudo: 'marketing', biblioteca: 'marketing', referencia: 'marketing', estudo: 'marketing',
-    financeiro: 'financeiro', lancamentos: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
+    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
     'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario' };
   function podeVer(k) {
     if (CFG.acesso === 'tudo' || k === 'inicio' || k === 'instalar') return true;

@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.24.0';
+	const DB_VERSION = '1.26.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -115,6 +115,7 @@ class RCG_DB {
 				'ref'         => 'text',
 				'grupo'       => 'text',
 				'observacoes' => 'longtext',
+				'extras'      => 'json', // colunas que a equipe criou na tabela
 			),
 			// Escritório: compromissos do mês (como no Notion). status: Não iniciada | Pendente | Em andamento | Concluído.
 			'compromissos' => array(
@@ -223,6 +224,12 @@ class RCG_DB {
 			if ( is_array( $s ) && isset( $s['cor'] ) && '#8B2C5A' === strtoupper( $s['cor'] ) ) {
 				$s['cor'] = '#04316A';
 				update_option( 'rcg_settings', $s );
+			}
+			if ( version_compare( $installed, '1.26.0', '<' ) ) {
+				// Regime de caixa: a data do pagamento passou a valer. Antes ela não aparecia na tela e ficava
+				// parada quando a data do lançamento mudava; aqui as duas voltam a ser iguais.
+				global $wpdb;
+				$wpdb->query( 'UPDATE ' . self::table( 'lancamentos' ) . " SET pago_em = data WHERE status <> 'pendente' AND data IS NOT NULL" ); // phpcs:ignore
 			}
 			if ( version_compare( $installed, '1.19.0', '<' ) ) {
 				// Compromissos do mês e Processos internos copiados do Notion (só se ainda estiverem vazios).

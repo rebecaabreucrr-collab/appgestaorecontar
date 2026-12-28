@@ -101,7 +101,23 @@
   }
   var ddPop = null, ddPend = false;
   function ddFechar(rerender) { if (ddPop) { ddPop.el.remove(); ddPop = null; if (rerender) { ddPend = false; renderView(); } } }
+  // Outros alvos: data-alvo="filtro" (filtro da tela, em UI[grupo][chave]) e DD_ALVO[nome] (ex.: linhas do extrato).
+  var DD_ALVO = {}, DD_JUNTO = {}, DD_RASCUNHO = {}, FILTRO_MUDOU = {};
+  function ddRe(b) { return b.hasAttribute('data-ent') || b.getAttribute('data-alvo') === 'filtro'; }
+  function filtroDentro(b) {
+    var v = ddValor(b), rot = b.getAttribute('data-rot'), vazio = b.getAttribute('data-vazio');
+    return '<span class="dd-rot">' + esc(rot) + '</span><b>' + esc(v ? opcNome(b.getAttribute('data-lista'), v) : vazio) + '</b>';
+  }
+  /** Filtro em menu suspenso. vazio: texto de "sem filtro"; sem ele, sempre há uma opção escolhida. */
+  function ddFiltro(lista, rot, grupo, chave, vazio) {
+    var v = UI[grupo][chave];
+    return '<button type="button" class="dd dd-filtro' + (vazio && v ? ' dd-usado' : '') + '" data-act="dd" data-alvo="filtro" data-lista="' + esc(lista) + '" data-g="' + grupo + '" data-k="' + chave + '" data-rot="' + esc(rot) + '"' + (vazio ? ' data-vazio="' + esc(vazio) + '"' : ' data-cheio="1"') +
+      ' aria-haspopup="listbox"><span class="dd-rot">' + esc(rot) + '</span><b>' + esc(v ? opcNome(lista, v) : vazio) + '</b></button>';
+  }
   function ddItem(b) {
+    var alvo = b.getAttribute('data-alvo');
+    if (alvo === 'filtro') return UI[b.getAttribute('data-g')];
+    if (alvo) return DD_ALVO[alvo].item(b.getAttribute('data-id'));
     var ent = b.getAttribute('data-ent');
     return ent ? byId(S[ent], b.getAttribute('data-id')) : UI.draft;
   }
@@ -113,12 +129,19 @@
   function ddAplicar(b, v) {
     var it = ddItem(b), ent = b.getAttribute('data-ent'), x = b.getAttribute('data-x'), k = b.getAttribute('data-k') || b.getAttribute('data-draft');
     if (!it) return;
-    var multi = b.hasAttribute('data-multi');
+    var multi = b.hasAttribute('data-multi'), alvo = b.getAttribute('data-alvo'), antes = ddValor(b), mudou = JSON.stringify(antes || '') !== JSON.stringify(v || '');
     if (x) { var ex = Object.assign({}, it.extras && !Array.isArray(it.extras) ? it.extras : {}); if (v) ex[x] = v; else delete ex[x]; it.extras = ex; }
     else it[k] = v;
-    b.innerHTML = ddDentro(b.getAttribute('data-lista'), v, multi);
-    if (!ent) { markDirty(); return; }
+    b.innerHTML = alvo === 'filtro' ? filtroDentro(b) : ddDentro(b.getAttribute('data-lista'), v, multi);
+    if (alvo) {
+      if (alvo === 'filtro') { var fm = FILTRO_MUDOU[b.getAttribute('data-g')]; if (mudou && fm) fm(k, v); }
+      else if (mudou) DD_ALVO[alvo].mudou(it, k, v, antes);
+      return;
+    }
+    if (!ent) { markDirty(); if (mudou && DD_RASCUNHO[UI.draftKey]) DD_RASCUNHO[UI.draftKey](k, v, antes); return; }
     var body = {}; body[x ? 'extras' : k] = x ? it.extras : v;
+    // Campos que acompanham a mudança (ex.: marcar como pago grava a data do pagamento).
+    if (mudou && !x && DD_JUNTO[ent]) { var junto = DD_JUNTO[ent](it, k, v, antes); Object.assign(it, junto); Object.assign(body, junto); }
     api('PUT', ent + '/' + it.id, body).then(function (s) { Object.assign(it, s); if (ent === 'compromissos') gInvalidate(); }, fail);
   }
   function ddDesenhar() {
@@ -143,9 +166,9 @@
     var el = document.createElement('div');
     el.className = 'dd-pop';
     var fixa = OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa;
-    el.className = 'dd-pop' + (fixa ? ' dd-fixa' : '');
+    el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
-      (btn.hasAttribute('data-multi') ? '' : '<button type="button" class="dd-limpar">Deixar em branco</button>');
+      (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
     document.body.appendChild(el);
     ddPop = { el: el, btn: btn, lista: btn.getAttribute('data-lista'), multi: btn.hasAttribute('data-multi'), corDe: -1 };
     ddDesenhar();
@@ -162,15 +185,15 @@
       if (t.classList.contains('dd-esc')) {
         var v = ops[i].t;
         if (ddPop.multi) { var a = arr(ddValor(btn)).slice(), j = a.indexOf(v); if (j >= 0) a.splice(j, 1); else a.push(v); ddAplicar(btn, a); ddDesenhar(); }
-        else { ddAplicar(btn, v); ddFechar(!!btn.getAttribute('data-ent')); }
-      } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(!!btn.getAttribute('data-ent')); }
+        else { ddAplicar(btn, v); ddFechar(ddRe(btn)); }
+      } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(ddRe(btn)); }
       else if (t.classList.contains('dd-criar')) {
         var nome = busca.value.trim().slice(0, 60), usadas = ops.map(function (o) { return o.c; });
         var cor = CORES.filter(function (c) { return usadas.indexOf(c) < 0; })[0] || CORES[ops.length % CORES.length];
         ops.push({ t: nome, c: cor }); busca.value = '';
         opcSalvar(lista, ops).then(function () {
           if (!ddPop || ddPop.btn !== btn) return;
-          if (ddPop.multi) ddAplicar(btn, arr(ddValor(btn)).concat([nome])); else { ddAplicar(btn, nome); ddFechar(!!btn.getAttribute('data-ent')); return; }
+          if (ddPop.multi) ddAplicar(btn, arr(ddValor(btn)).concat([nome])); else { ddAplicar(btn, nome); ddFechar(ddRe(btn)); return; }
           ddDesenhar();
         });
         if (!ddPop.multi) return;
@@ -193,10 +216,11 @@
     var ops = opcoes(ddPop.lista).slice(), x = ops.splice(de, 1)[0]; ops.splice(para, 0, x);
     opcSalvar(ddPop.lista, ops).then(ddDesenhar);
   };
-  document.addEventListener('pointerdown', function (e) { if (ddPop && !ddPop.el.contains(e.target) && !ddPop.btn.contains(e.target)) { ddPend = !!ddPop.btn.getAttribute('data-ent'); ddFechar(); } });
+  document.addEventListener('pointerdown', function (e) { if (ddPop && !ddPop.el.contains(e.target) && !ddPop.btn.contains(e.target)) { ddPend = ddRe(ddPop.btn); ddFechar(); } });
   // Redesenhar a tela só depois do clique: antes disso o botão tocado sumiria e o clique se perderia.
   document.addEventListener('click', function () { setTimeout(function () { if (ddPend && !ddPop && !busy()) { ddPend = false; renderView(); } }, 0); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ddPop) ddFechar(); });
+  // Esc fecha só o menu, não a janela que está atrás dele.
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ddPop) { e.stopPropagation(); ddFechar(); } }, true);
   window.addEventListener('hashchange', function () { ddFechar(); });
 
   /* Etiquetas dos conteúdos: o menu suspenso usa as mesmas listas e cores da Biblioteca > Etiquetas. */
