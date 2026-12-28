@@ -3,7 +3,8 @@
   'use strict';
 
   var CFG = window.RCG || {};
-  var S = { compromissos: [], controles: [], paginas: [], arquivos: [], lancamentos: [], conteudos: [], referencias: [], ganchos: [], pautas: [], datas: [], dna: [], settings: {}, agenda: [], gcal: null, loaded: false };
+  var CLI = CFG.cliente || null, LEITURA = !!(CLI && CLI.leitura); // área do cliente; LEITURA = a contabilidade olhando
+  var S = { documentos: [], clientes: [], compromissos: [], controles: [], paginas: [], arquivos: [], lancamentos: [], conteudos: [], referencias: [], ganchos: [], pautas: [], datas: [], dna: [], settings: {}, agenda: [], gcal: null, loaded: false };
   var UI = {
     route: null, draft: null, draftKey: null, dirty: false,
     calMonth: null, calSel: null, showAllPosted: false,
@@ -258,6 +259,7 @@
       '<div class="sheet-body">' + body + '</div>' + (foot ? '<div class="sheet-foot">' + foot + '</div>' : '') + '</div>';
     ov.addEventListener('click', function (e) { if (e.target === ov) closeSheet(); });
     document.body.appendChild(ov);
+    soLeitura(ov);
     document.body.style.overflow = 'hidden';
     sheetOnClose = onClose || null;
     var first = $('.sheet-body input, .sheet-body textarea, .sheet-body select', ov);

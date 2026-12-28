@@ -1116,3 +1116,27 @@ body.sorting, body.sorting * { cursor: grabbing !important; }
   .fin-table td.lt-desc { min-width: 150px; }
 }
 .fin-table td.lt-data .chip { display: flex; width: fit-content; margin-top: 2px; }
+
+/* ---------- v1.27: área dos clientes ---------- */
+[hidden] { display: none !important; }
+.cli-faixa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; background: var(--c-blue-bg); color: var(--c-blue-fg); border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; }
+.cli-quem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.cli-quem .dd-filtro { max-width: 300px; }
+.cli-link { word-break: break-all; }
+.th-fixo { font: inherit; }
+.count-novo { background: var(--accent); color: #fff !important; border-radius: 999px; padding: 1px 7px; font-size: 12px; font-weight: 600; }
+.tab { position: relative; }
+.tab .count-novo { position: absolute; top: 4px; left: calc(50% + 6px); }
+.dd-travado { cursor: inherit; }
+.doc-info { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+.doc-info dt { color: var(--muted); } .doc-info dd { margin: 0; white-space: pre-wrap; }
+.login-card h2 { font-size: 18px; margin: 0 0 10px; }
+.login-largo { max-width: 620px; }
+.login-termo { max-height: 46vh; overflow: auto; border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px; font-size: 14px; margin-bottom: 14px; }
+.login-card .login-aceite { display: flex; align-items: center; gap: 10px; font-size: 15px; color: inherit; }
+.login-card .login-aceite input { width: 20px; height: 20px; margin: 0; }
+.btn-google { background: #fff; color: #1f1f1f; border: 1px solid #747775; gap: 10px; }
+.btn-google svg { width: 18px; height: 18px; flex: none; }
+.login-ou { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0; }
+.login-ou::before, .login-ou::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.row > svg { width: 20px; height: 20px; flex: none; color: var(--muted); }

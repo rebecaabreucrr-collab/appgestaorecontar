@@ -9,6 +9,7 @@ defined( 'ABSPATH' ) || exit;
 class RCG_Equipe {
 	const ROLE = 'rcg_equipe';
 	const META = 'rcg_acesso';
+	const META_CLI = 'rcg_clientes'; // 'todos' ou a lista de clientes que a pessoa pode abrir
 
 	/** O que pode ser liberado. Setores um a um. */
 	public static function modulos() {
@@ -23,6 +24,8 @@ class RCG_Equipe {
 			'setor:dp'        => 'Setor Departamento Pessoal',
 			'setor:contabil'  => 'Setor Contábil',
 			'setor:societario' => 'Setor Societário',
+			'cli:financeiro'  => 'Clientes: ver o financeiro (nunca edita)',
+			'cli:documentos'  => 'Clientes: baixar e colocar documentos',
 		);
 	}
 
@@ -100,11 +103,23 @@ class RCG_Equipe {
 
 	private static function pessoa( $u ) {
 		$a = get_user_meta( $u->ID, self::META, true );
-		return array( 'id' => $u->ID, 'nome' => $u->first_name ? $u->first_name : $u->display_name, 'usuario' => $u->user_login, 'email' => $u->user_email, 'acesso' => is_array( $a ) ? $a : array() );
+		return array( 'id' => $u->ID, 'nome' => $u->first_name ? $u->first_name : $u->display_name, 'usuario' => $u->user_login, 'email' => $u->user_email, 'acesso' => is_array( $a ) ? $a : array(), 'clientes' => self::clientes( $u->ID ) );
 	}
 
 	public static function listar() {
 		return rest_ensure_response( array_map( array( __CLASS__, 'pessoa' ), get_users( array( 'role' => self::ROLE ) ) ) );
+	}
+
+	/** Clientes que a pessoa pode abrir: 'todos' ou lista de números. */
+	public static function clientes( $user_id ) {
+		$c = get_user_meta( $user_id, self::META_CLI, true );
+		return 'todos' === $c ? 'todos' : array_values( array_map( 'intval', is_array( $c ) ? $c : array() ) );
+	}
+	private static function gravar_clientes( $id, WP_REST_Request $req ) {
+		$c = $req->get_param( 'clientes' );
+		if ( null !== $c ) {
+			update_user_meta( $id, self::META_CLI, 'todos' === $c ? 'todos' : array_values( array_filter( array_map( 'intval', (array) $c ) ) ) );
+		}
 	}
 
 	private static function limpar_acesso( $a ) {
@@ -144,6 +159,7 @@ class RCG_Equipe {
 			return new WP_Error( 'rcg_equipe', $id->get_error_message(), array( 'status' => 400 ) );
 		}
 		self::aplicar( $id, self::limpar_acesso( $req->get_param( 'acesso' ) ) );
+		self::gravar_clientes( $id, $req );
 		return self::listar();
 	}
 
@@ -178,6 +194,7 @@ class RCG_Equipe {
 		if ( null !== $req->get_param( 'acesso' ) ) {
 			self::aplicar( $u->ID, self::limpar_acesso( $req->get_param( 'acesso' ) ) );
 		}
+		self::gravar_clientes( $u->ID, $req );
 		return self::listar();
 	}
 

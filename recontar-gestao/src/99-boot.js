@@ -1,7 +1,7 @@
   /* ================================================================== */
   /* Inicialização                                                       */
   /* ================================================================== */
-  var DATA_KEYS = ['conteudos', 'referencias', 'ganchos', 'pautas', 'datas', 'fontes', 'lancamentos', 'arquivos', 'compromissos', 'controles', 'paginas'];
+  var DATA_KEYS = ['conteudos', 'referencias', 'ganchos', 'pautas', 'datas', 'fontes', 'lancamentos', 'arquivos', 'compromissos', 'controles', 'paginas', 'documentos', 'clientes'];
   var lastSync = 0, syncing = false, dataSig = '';
   function applyData(data) {
     DATA_KEYS.forEach(function (k) { S[k] = arr(data[k]); });

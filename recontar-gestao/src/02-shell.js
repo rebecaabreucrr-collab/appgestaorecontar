@@ -198,7 +198,10 @@
       { k: 'processos/societario', t: 'Societário', i: 'folder' }
     ] }
   ];
-  var SOON = [{ t: 'Clientes', i: 'users' }];
+  MODULOS.splice(2, 0, { k: 'clientes', t: 'Clientes', i: 'users', pages: [{ k: 'clientes', t: 'Clientes', i: 'users' }] });
+  // Área do cliente: só Financeiro e Documentos.
+  if (CLI) MODULOS = [MODULOS[1], { k: 'documentos', t: 'Documentos', i: 'folder', pages: [{ k: 'documentos', t: 'Documentos', i: 'folder' }] }];
+  var SOON = [];
   var ROUTE_PARENT = { conteudo: 'conteudos', estudo: 'biblioteca', referencia: 'biblioteca' };
   // Endereços antigos continuam funcionando.
   var ALIASES = {
@@ -206,6 +209,7 @@
     ganchos: '#/biblioteca?f=ganchos', referencias: '#/biblioteca?f=referencias', estudos: '#/biblioteca?f=referencias',
     metricas: '#/marketing', dna: '#/config?s=dna', compromissos: '#/inicio', datas: '#/agenda'
   };
+  if (CLI) ALIASES = { inicio: CLI.fin ? '#/financeiro' : '#/documentos' };
 
   function parseHash() {
     var h = (location.hash || '').replace(/^#\/?/, '');
@@ -248,6 +252,9 @@
     financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
     'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario' };
   function podeVer(k) {
+    if (CLI) return k === 'documentos' ? CLI.docs : k === 'instalar' ? !LEITURA : !!CLI.fin && PAGE_MOD[k] === 'financeiro';
+    if (k === 'documentos') return false;
+    if (k === 'clientes') return !!CFG.gerente || arr(CFG.acesso).some(function (m) { return m.indexOf('cli:') === 0; });
     if (CFG.acesso === 'tudo' || k === 'inicio' || k === 'instalar') return true;
     if (k === 'config' || k === 'equipe' || k === 'crm-admin') return !!CFG.gerente;
     if (k === 'processos') return arr(CFG.acesso).some(function (m) { return m.indexOf('setor:') === 0; });
@@ -257,20 +264,26 @@
     if (!podeVer(k)) return '';
     return '<a class="nav-item" href="#/' + k + '"' + (active === k ? ' aria-current="page"' : '') + '>' + icon(i) + '<span>' + esc(t) + '</span>' + (extra || '') + '</a>';
   }
+  /** Documentos que o outro lado colocou e ninguém baixou ainda. */
+  function navNovos(k) {
+    var n = k === 'clientes' ? S.clientes.reduce(function (a, c) { return a + num(c.novos); }, 0) : k === 'documentos' ? S.documentos.filter(docNovo).length : 0;
+    return n ? '<span class="count count-novo">' + n + '</span>' : '';
+  }
   function sidebarHTML(active) {
     var html = '<button class="btn btn-ghost btn-icon menu-guardar" data-act="menu-lado" aria-label="Guardar menu" title="Guardar menu (página inteira)">' + icon('back') + '</button>' +
-      '<div class="brand"><div class="brand-mark" role="img" aria-label="Logo"></div><div class="brand-name">' + esc(CFG.marca || 'Recontar') + '<small>' + esc(NOMES.subtitulo) + '</small></div></div>';
+      '<div class="brand"><div class="brand-mark" role="img" aria-label="Logo"></div><div class="brand-name">' + esc(CFG.marca || 'Recontar') + '<small>' + esc(CLI ? CLI.nome : NOMES.subtitulo) + '</small></div></div>';
     html += navItem('inicio', NOMES.inicio, 'home', active);
     html += navItem('agenda', NOMES.agenda, 'calendar', active);
     MODULOS.forEach(function (m) {
-      var itens = m.pages.map(function (p) { return navItem(p.k, p.t, p.i, active, p.k === 'conteudos' ? '<span class="count">' + S.conteudos.length + '</span>' : ''); }).join('');
+      var itens = m.pages.map(function (p) { return navItem(p.k, p.t, p.i, active, p.k === 'conteudos' ? '<span class="count">' + S.conteudos.length + '</span>' : navNovos(p.k)); }).join('');
       if (itens) html += '<div class="nav-label">' + esc(m.t) + '</div>' + itens;
     });
-    html += '<div class="nav-label">Outros módulos</div>';
+    if (SOON.length) html += '<div class="nav-label">Outros módulos</div>';
     SOON.forEach(function (n) { html += '<span class="nav-item nav-soon" title="Em breve">' + icon(n.i) + '<span>' + esc(n.t) + '</span><em>em breve</em></span>'; });
     html += '<div class="spacer"></div>';
     html += navItem('equipe', 'Equipe', 'users', active);
     html += navItem('config', 'Configurações', 'gear', active);
+    if (CLI && !LEITURA) html += navItem('instalar', 'Instalar no celular', 'phone', active);
     html += '<a class="nav-item" href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + '<span>Sair</span></a>';
     return html;
   }
@@ -283,18 +296,18 @@
     return tabs.map(function (t) {
       if (t[0] === '__new') return plusTab();
       if (t[0] === '__more') return '<button class="tab" data-act="more"' + (main.indexOf(active) < 0 ? ' aria-current="page"' : '') + '>' + icon('more') + '<span>Menu</span></button>';
-      return '<a class="tab" href="#/' + t[0] + '"' + (active === t[0] ? ' aria-current="page"' : '') + '>' + icon(t[2]) + '<span>' + t[1] + '</span></a>';
+      return '<a class="tab" href="#/' + t[0] + '"' + (active === t[0] ? ' aria-current="page"' : '') + '>' + icon(t[2]) + '<span>' + t[1] + '</span>' + navNovos(t[0]) + '</a>';
     }).join('');
   }
   function openMore() {
     var tile = function (k, t, i) { return podeVer(k) ? '<a href="#/' + k + '" data-act="close-sheet-nav">' + icon(i) + '<span>' + esc(t) + '</span></a>' : ''; };
-    var html = '<div class="menu-grid" style="margin-bottom:18px">' + tile('inicio', NOMES.inicio, 'home') + tile('agenda', NOMES.agenda, 'calendar') + '</div>' + MODULOS.map(function (m) {
+    var html = (CLI ? '' : '<div class="menu-grid" style="margin-bottom:18px">' + tile('inicio', NOMES.inicio, 'home') + tile('agenda', NOMES.agenda, 'calendar') + '</div>') + MODULOS.map(function (m) {
       var t = m.pages.map(function (p) { return tile(p.k, p.t, p.i); }).join('');
       return t ? '<h3 style="margin:0 0 10px">' + esc(m.t) + '</h3><div class="menu-grid">' + t + '</div>' : '';
     }).join('') +
-      '<h3 style="margin:20px 0 10px">Outros módulos</h3><div class="menu-grid">' + SOON.map(function (n) {
+      (!SOON.length ? '' : '<h3 style="margin:20px 0 10px">Outros módulos</h3><div class="menu-grid">' + SOON.map(function (n) {
         return '<span class="soon-tile" aria-disabled="true">' + icon(n.i) + '<span>' + esc(n.t) + '</span><em>em breve</em></span>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>') +
       '<h3 style="margin:20px 0 10px">App</h3><div class="menu-grid">' + tile('equipe', 'Equipe', 'users') + tile('config', 'Configurações', 'gear') + tile('instalar', 'Instalar', 'phone') +
       '<a href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + '<span>Sair</span></a></div>';
     openSheet('Menu', html);
@@ -345,7 +358,8 @@
     back.hidden = !out.back;
     var c = $('#content');
     c.className = 'content' + (out.wide ? ' wide' : '');
-    c.innerHTML = out.body || '';
+    c.innerHTML = faixaCliente() + (out.body || '');
+    soLeitura($('.topbar .actions')); soLeitura(c);
     if (out.mount) out.mount(c);
     crmHost(out.crm || false);
     $all('.title-input', c).forEach(autoGrow);

@@ -75,6 +75,7 @@
     return gMonth(d.getFullYear(), d.getMonth()).filter(function (e) { return e.data === isoDay && !gHidden(e.cal); });
   }
   function loadAgenda(force) {
+    if (CLI) return Promise.resolve();
     if (force) { gmAt = {}; }
     var n = new Date();
     gMonth(n.getFullYear(), n.getMonth());

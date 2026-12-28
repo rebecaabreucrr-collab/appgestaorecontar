@@ -43,7 +43,8 @@ class RCG_Fin {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 	}
 
-	public static function dir() {
+	/** $sub: pasta própria ("cli-5/fin", "cli-5/doc") para os arquivos de cada cliente. */
+	public static function dir( $sub = '' ) {
 		$up  = wp_upload_dir( null, false );
 		$dir = trailingslashit( $up['basedir'] ) . 'rcg-anexos';
 		if ( ! is_dir( $dir ) ) {
@@ -54,6 +55,12 @@ class RCG_Fin {
 		}
 		if ( ! file_exists( $dir . '/.htaccess' ) ) {
 			file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" ); // phpcs:ignore
+		}
+		if ( $sub ) {
+			$dir .= '/' . $sub;
+			if ( ! is_dir( $dir ) ) {
+				wp_mkdir_p( $dir );
+			}
 		}
 		return $dir;
 	}
@@ -88,6 +95,12 @@ class RCG_Fin {
 	}
 
 	public static function upload( WP_REST_Request $req ) {
+		$r = self::guardar( $req );
+		return is_wp_error( $r ) ? $r : rest_ensure_response( $r );
+	}
+
+	/** Guarda o arquivo enviado e devolve { id, nome, tipo, tam }. */
+	public static function guardar( WP_REST_Request $req, $sub = '' ) {
 		$files = $req->get_file_params();
 		if ( empty( $files['file'] ) || ! empty( $files['file']['error'] ) || empty( $files['file']['tmp_name'] ) ) {
 			return new WP_Error( 'rcg_upload', 'Arquivo não recebido. Tente de novo.', array( 'status' => 400 ) );
@@ -104,31 +117,30 @@ class RCG_Fin {
 		$base = pathinfo( $name, PATHINFO_FILENAME );
 		$base = substr( preg_replace( '/[^a-zA-Z0-9_-]/', '-', remove_accents( $base ) ), 0, 60 );
 		$id   = strtolower( wp_generate_password( 24, false ) ) . '-' . ( $base ? $base : 'arquivo' ) . '.' . $ext;
-		$dest = self::dir() . '/' . $id;
+		$dest = self::dir( $sub ) . '/' . $id;
 		if ( ! @move_uploaded_file( $f['tmp_name'], $dest ) && ! @rename( $f['tmp_name'], $dest ) ) { // phpcs:ignore
 			return new WP_Error( 'rcg_upload', 'Não foi possível guardar o arquivo no servidor.', array( 'status' => 500 ) );
 		}
-		return rest_ensure_response(
-			array(
-				'id'   => $id,
-				'nome' => mb_substr( sanitize_text_field( $f['name'] ), 0, 120 ),
-				'tipo' => self::$types[ $ext ],
-				'tam'  => (int) $f['size'],
-			)
+		return array(
+			'id'   => $id,
+			'nome' => mb_substr( sanitize_text_field( $f['name'] ), 0, 120 ),
+			'tipo' => self::$types[ $ext ],
+			'tam'  => (int) $f['size'],
 		);
 	}
 
-	private static function path( $file ) {
+	public static function path( $file, $sub = '' ) {
 		$file = wp_basename( (string) $file );
 		if ( ! preg_match( '/^[a-z0-9]{24}-[a-zA-Z0-9_-]*\.[a-z0-9]+$/', $file ) ) {
 			return '';
 		}
-		$p = self::dir() . '/' . $file;
+		$p = self::dir( $sub ) . '/' . $file;
 		return file_exists( $p ) ? $p : '';
 	}
 
-	public static function serve( WP_REST_Request $req ) {
-		$p = self::path( $req['file'] );
+	public static function serve( WP_REST_Request $req, $sub = '' ) {
+		$sub = is_string( $sub ) ? $sub : ''; // o WordPress passa outros argumentos ao chamar direto
+		$p   = self::path( $req['file'], $sub );
 		if ( ! $p ) {
 			return new WP_Error( 'rcg_not_found', 'Arquivo não encontrado.', array( 'status' => 404 ) );
 		}
@@ -158,12 +170,12 @@ class RCG_Fin {
 	}
 
 	/** Apaga os arquivos de um lançamento excluído. */
-	public static function delete_files( $item ) {
+	public static function delete_files( $item, $sub = '' ) {
 		if ( ! $item || empty( $item['anexos'] ) || ! is_array( $item['anexos'] ) ) {
 			return;
 		}
 		foreach ( $item['anexos'] as $a ) {
-			$p = self::path( is_array( $a ) && isset( $a['id'] ) ? $a['id'] : '' );
+			$p = self::path( is_array( $a ) && isset( $a['id'] ) ? $a['id'] : '', $sub );
 			if ( $p ) {
 				wp_delete_file( $p );
 			}
@@ -184,7 +196,19 @@ class RCG_Fin {
 		);
 	}
 
+	/** Ligado enquanto se mexe nas configurações da área de um cliente. */
+	public static $cliente = false;
+
 	public static function default_categorias() {
+		$cats = self::categorias_recontar();
+		if ( self::$cliente ) {
+			$cats['receita'] = array( 'Vendas', 'Serviços prestados', 'Mensalidades', 'Outras receitas', 'Rendimentos financeiros' );
+			$cats['fixa'][5] = 'Contabilidade';
+		}
+		return $cats;
+	}
+
+	private static function categorias_recontar() {
 		return array(
 			'receita'      => array( 'Honorários mensais', 'Consultoria', 'Serviços avulsos', 'Abertura de empresa', 'Imposto de Renda (IRPF)', 'Outras receitas', 'Rendimentos financeiros' ),
 			'fixa'         => array( 'Pró-labore', 'Salários e encargos', 'Aluguel / coworking', 'Internet e telefone', 'Softwares e sistemas', 'Contabilidade e certificado digital', 'Energia e água', 'Plano de saúde', 'Tarifas bancárias', 'Seguros', 'Anuidade do conselho' ),

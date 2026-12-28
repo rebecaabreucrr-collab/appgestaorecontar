@@ -4,7 +4,7 @@
   var PAGES = {
     inicio: ['Início', 'home'], agenda: ['Agenda', 'calendar'], marketing: ['Marketing', 'zap'],
     conteudos: ['Conteúdos', 'kanban'], biblioteca: ['Biblioteca', 'bookmark'], financeiro: ['Financeiro', 'money'],
-    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Agendamentos', 'calendar'], compromissos: ['Compromissos', 'kanban'], processos: ['Setores', 'folder'], config: ['Ajustes', 'gear']
+    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Agendamentos', 'calendar'], compromissos: ['Compromissos', 'kanban'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
   };
   var BLOCOS = {
     atalhos: ['Atalhos', 'Botões rápidos: novo conteúdo, novo lançamento, importar extrato'],
@@ -37,6 +37,7 @@
     o.blocos_off = arr(u && u.blocos_off ? u.blocos_off : UI_DEF.blocos_off);
     // Fixos: abas Início, Agenda, +, Financeiro e Menu; cantos arredondados; menu na cor do tema; todos os módulos.
     o.tabs = ['inicio', 'agenda', 'financeiro', 'conteudos']; o.plus = 'escolher'; o.home = 'inicio';
+    if (CLI) { o.tabs = ['financeiro', 'lancamentos', 'documentos', 'investimentos']; o.plus = LEITURA ? 'nenhum' : 'lancamento'; }
     o.cantos = 'redondo'; o.densidade = 'normal'; o.menu = 'claro';
     o.modulos = MOD_ALL.map(function (m) { return m.k; }); o.ocultos = [];
     o.fundo = FUNDO_ANTIGO[o.fundo] || (/^#[0-9a-f]{6}$/i.test(o.fundo || '') ? o.fundo : '#FBF6F8');

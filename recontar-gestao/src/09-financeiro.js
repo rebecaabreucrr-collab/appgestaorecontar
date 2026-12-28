@@ -557,8 +557,8 @@
       row('= Saldo em caixa', o.total, 'total ' + (o.total >= 0 ? 'pos' : 'neg')) + '</tbody></table></div>' +
       (o.nPend ? '<p class="tiny muted" style="margin-top:8px">Não entram no saldo ' + o.nPend + ' lançamento' + (o.nPend > 1 ? 's' : '') + ' em aberto: ' + esc(brl(o.pendRec)) + ' a receber e ' + esc(brl(o.pendPag)) + ' a pagar. Quando receita e despesa do mês dão o mesmo valor, o saldo ainda pode ter dinheiro de meses anteriores, do saldo inicial ou de aportes.</p>' :
         '<p class="tiny muted" style="margin-top:8px">Quando receita e despesa do mês dão o mesmo valor, o saldo ainda pode ter dinheiro de meses anteriores, do saldo inicial ou de aportes.</p>') +
-      '<h3 style="margin:18px 0 6px">Acertar com o banco</h3><p class="small muted" style="margin:0 0 8px">Abra o app do banco e digite o saldo da conta da empresa hoje. O app ajusta o saldo inicial para bater.</p>' +
-      '<div class="btn-row"><input id="saldo-banco" type="text" inputmode="decimal" placeholder="Saldo no banco hoje (R$)" style="flex:1;min-width:160px"><button class="btn btn-primary" data-act="fin-saldo-acertar">Acertar</button></div>';
+      (LEITURA ? '' : '<h3 style="margin:18px 0 6px">Acertar com o banco</h3><p class="small muted" style="margin:0 0 8px">Abra o app do banco e digite o saldo da conta da empresa hoje. O app ajusta o saldo inicial para bater.</p>' +
+      '<div class="btn-row"><input id="saldo-banco" type="text" inputmode="decimal" placeholder="Saldo no banco hoje (R$)" style="flex:1;min-width:160px"><button class="btn btn-primary" data-act="fin-saldo-acertar">Acertar</button></div>');
     openSheet('Como o saldo é calculado', body);
   };
   ACT['fin-saldo-acertar'] = function () {
@@ -727,7 +727,7 @@
     }).join('');
     var html = '<div class="form-grid">' + dd('Tipo', 'fi.tipo', 'tipo', true) +
       '<div class="field"><label for="f-valor">Valor (R$)</label><input id="f-valor" class="money-input" type="text" inputmode="decimal" placeholder="0,00" data-fin="valor" value="' + esc(d.valor ? num(d.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + '"></div>' +
-      '<div class="field full"><label for="f-desc">Descrição</label><input id="f-desc" type="text" data-bind="descricao" placeholder="' + ({ receita: 'Ex.: Honorários de novembro', investimento: 'Ex.: Notebook novo', aporte: 'Ex.: Reforço de caixa', retirada: 'Ex.: Lucro de novembro' }[d.tipo] || 'Ex.: Assinatura do Canva') + '" value="' + esc(d.descricao || '') + '"></div>' +
+      '<div class="field full"><label for="f-desc">Descrição</label><input id="f-desc" type="text" data-bind="descricao" placeholder="' + ({ receita: CLI ? 'Ex.: Venda de novembro' : 'Ex.: Honorários de novembro', investimento: 'Ex.: Notebook novo', aporte: 'Ex.: Reforço de caixa', retirada: 'Ex.: Lucro de novembro' }[d.tipo] || 'Ex.: Assinatura do Canva') + '" value="' + esc(d.descricao || '') + '"></div>' +
       '<div class="field"><label for="f-data">' + (pend ? 'Vencimento' : 'Data') + '</label><input id="f-data" type="date" data-bind="data" value="' + esc(d.data || '') + '"></div>' +
       (d.tipo === 'despesa' ? dd('Fixa ou variável', 'fi.nat', 'natureza', true, '', natureza(d)) : '') +
       dd(quem === 'socio' ? 'Motivo' : 'Categoria', listaCat(d), 'categoria') +
@@ -736,7 +736,7 @@
       dd('Situação', listaStatus(d), 'status', true) +
       (pend ? '' : '<div class="field"><label for="f-pago">' + (recebe ? 'Recebido em' : 'Pago em') + '</label><input id="f-pago" type="date" value="' + esc(d.pago_em || d.data || '') + '"><div class="help">É o dia que vale no regime de caixa.</div></div>') +
       (!d.id ? dd('Repetir', 'fi.rep', '_rep', true, 'Cria os próximos meses como “' + (recebe ? 'a receber' : 'a pagar') + '”.') : '') + extras +
-      '<div class="field full"><span class="field-label">Comprovantes, notas e fotos</span><div class="anexos">' + anexos.map(function (a, i) {
+      '<div class="field full"><span class="field-label">Comprovantes, notas e fotos</span><div class="anexos">' + (LEITURA && !anexos.length ? '<span class="tiny muted">Nenhum comprovante.</span>' : '') + anexos.map(function (a, i) {
         var img = /^image\//.test(a.tipo || '');
         return '<div class="anexo">' + (img ? '<img src="' + esc(anexoUrl(a)) + '" alt="" loading="lazy">' : '<span class="file-ico">' + esc(((a.id || '').split('.').pop() || 'arq').toUpperCase()) + '</span>') +
           '<a href="' + esc(anexoUrl(a)) + '" target="_blank" rel="noopener" class="tiny">' + esc(trunc(a.nome || 'arquivo', 26)) + '</a>' +
@@ -767,7 +767,7 @@
     if (!l.status) l.status = 'pago';
     var foot = (l.id ? '<button class="btn btn-danger" data-act="fin-del" data-id="' + l.id + '" style="margin-right:auto">Excluir</button>' + '<button class="btn" data-act="fin-dup">Duplicar</button>' : '<button class="btn" data-act="close-sheet">Cancelar</button>') +
       '<button class="btn btn-primary" data-act="fin-save">Salvar</button>';
-    openSheet(l.id ? 'Editar lançamento' : 'Novo lançamento', lancForm(), foot, function () { UI.draft = prev; UI.draftKey = prevKey; });
+    openSheet(LEITURA ? 'Lançamento' : l.id ? 'Editar lançamento' : 'Novo lançamento', lancForm(), foot, function () { UI.draft = prev; UI.draftKey = prevKey; });
   }
   function newLanc(over) {
     var F = UI.route && UI.route.name === 'lancamentos' ? UI.lan : null, k = F && F.ano !== 'todos' && /^\d\d$/.test(F.per) ? F.ano + '-' + F.per : '';
@@ -962,6 +962,7 @@
     for (var i = 0; i < FIN_REGRAS.length; i++) {
       if (FIN_REGRAS[i][0].test(t.descricao) && FIN_REGRAS[i][1] === tipo) {
         var cat = FIN_REGRAS[i][2];
+        if (CLI && !['receita', 'fixa', 'variavel'].some(function (g) { return opcoes('fi.cat.' + g).some(function (o) { return o.t === cat; }); })) continue; // categoria que o cliente não usa
         return { tipo: tipo, categoria: cat, natureza: tipo === 'despesa' ? (finCfg().categorias.fixa.indexOf(cat) >= 0 ? 'fixa' : 'variavel') : '' };
       }
     }
@@ -1134,7 +1135,7 @@
       '.sub td{font-weight:700;background:#F3EDF1}.fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.fotos figure{margin:0;break-inside:avoid;border:1px solid #E7DFE4;border-radius:8px;padding:8px}.fotos img{width:100%;max-height:420px;object-fit:contain}.fotos figcaption{font-size:11px;margin-top:4px}' +
       '.bar{position:sticky;top:0;background:#fff;padding:8px 0 12px;display:flex;gap:8px}.bar button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#04316A;color:#fff}@media print{.bar{display:none}body{margin:0}}</style></head><body>' +
       '<div class="bar"><button onclick="window.print()">Imprimir / Salvar PDF</button><button onclick="window.close()" style="background:#fff;color:#13213D">Fechar</button></div>' +
-      '<div class="top"><div><h1>' + esc(CFG.marca || 'Financeiro') + ' — Relatório financeiro</h1><div class="muted">' + esc(label) + '</div></div><div class="muted">Gerado em ' + fmtDate(todayISO()) + '</div></div>' +
+      '<div class="top"><div><h1>' + esc(CLI ? CLI.nome : CFG.marca || 'Financeiro') + ' — Relatório financeiro</h1><div class="muted">' + esc(label) + '</div></div><div class="muted">Gerado em ' + fmtDate(todayISO()) + '</div></div>' +
       '<h2>Resumo</h2><div class="kp"><div>Receitas<b class="in">' + esc(brl(t.receita)) + '</b></div><div>Despesas<b class="out">' + esc(brl(t.despesa)) + '</b></div><div>' + (t.lucro >= 0 ? 'Lucro' : 'Prejuízo') + '<b>' + esc(brl(t.lucro)) + '</b><small>margem ' + fmtPct(t.margem) + '</small></div><div>Saldo em caixa<b>' + esc(brl(saldoFim)) + '</b><small>início: ' + esc(brl(saldoIni)) + '</small></div>' +
       '<div>Despesas fixas<b>' + esc(brl(t.fixa)) + '</b></div><div>Despesas variáveis<b>' + esc(brl(t.variavel)) + '</b></div><div>Investimentos<b>' + esc(brl(t.investimento)) + '</b></div><div>Capital social<b>' + esc(brl(f.capital_social)) + '</b></div></div>' +
       '<h2>DRE simplificada</h2>' + dreTable(t).replace('class="table-wrap dre"', '') +

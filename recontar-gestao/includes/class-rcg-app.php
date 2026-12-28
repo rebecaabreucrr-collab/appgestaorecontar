@@ -122,6 +122,12 @@ class RCG_App {
 			case 'google':
 				RCG_Google_OAuth::route();
 				break;
+			case 'cliente':
+			case 'cliente-sw':
+			case 'cliente-manifest':
+			case 'cliente-google':
+				RCG_Cliente_App::rota( $what );
+				break;
 			default:
 				self::serve_app();
 		}
@@ -133,7 +139,7 @@ class RCG_App {
 		wp_send_json_success( array( 'nonce' => wp_create_nonce( 'wp_rest' ) ) );
 	}
 
-	private static function icon( $name ) {
+	public static function icon( $name ) {
 		return RCG_URL . 'assets/icons/' . $name . '?v=' . RCG_VERSION;
 	}
 
@@ -186,7 +192,7 @@ class RCG_App {
 	/* Página do app / login                                               */
 	/* ------------------------------------------------------------------ */
 
-	private static function head( $title ) {
+	public static function head( $title, $manifest = '' ) {
 		$s   = RCG_DB::get_settings();
 		$cor = esc_attr( $s['cor'] );
 		?>
@@ -203,7 +209,7 @@ class RCG_App {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="<?php echo esc_attr( $s['marca'] ); ?>">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="<?php echo esc_url( self::url( 'manifest' ) ); ?>">
+<link rel="manifest" href="<?php echo esc_url( $manifest ? $manifest : self::url( 'manifest' ) ); ?>">
 <link rel="icon" type="image/png" sizes="192x192" href="<?php echo esc_url( self::icon( 'icon-192.png' ) ); ?>">
 <link rel="apple-touch-icon" href="<?php echo esc_url( self::icon( 'icon-180.png' ) ); ?>">
 <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="<?php echo esc_url( self::icon( 'splash-1290x2796.png' ) ); ?>">
@@ -221,6 +227,10 @@ class RCG_App {
 		if ( ! is_user_logged_in() ) {
 			self::serve_login();
 			return;
+		}
+		if ( RCG_Clientes::meu() ) {
+			wp_safe_redirect( RCG_Cliente_App::url() ); // cliente tem o próprio app
+			exit;
 		}
 		if ( ! RCG_REST::can_manage() ) {
 			self::serve_login( 'Seu usuário não tem permissão para usar o aplicativo. Peça a um administrador.' );
@@ -251,6 +261,10 @@ class RCG_App {
 		);
 
 		self::head( $s['marca'] . ' · Gestão' );
+		self::corpo( $cfg );
+	}
+
+	public static function corpo( $cfg ) {
 		?>
 <body>
 <div id="app" aria-live="polite"><div class="boot"><div class="boot-logo"></div><p>Carregando…</p></div></div>
@@ -269,25 +283,14 @@ class RCG_App {
 	private static function serve_login( $message = '' ) {
 		$error = '';
 		if ( ! is_user_logged_in() && 'POST' === $_SERVER['REQUEST_METHOD'] && isset( $_POST['rcg_login_nonce'] ) ) { // phpcs:ignore
-			if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['rcg_login_nonce'] ) ), 'rcg_login' ) ) { // phpcs:ignore
-				$error = 'A página expirou. Tente novamente.';
+			$user = RCG_Cliente_App::entrar();
+			if ( is_string( $user ) ) {
+				$error = $user;
 			} else {
-				$user = wp_signon(
-					array(
-						'user_login'    => isset( $_POST['log'] ) ? sanitize_user( wp_unslash( $_POST['log'] ) ) : '', // phpcs:ignore
-						'user_password' => isset( $_POST['pwd'] ) ? wp_unslash( $_POST['pwd'] ) : '', // phpcs:ignore
-						'remember'      => true,
-					),
-					is_ssl()
-				);
-				if ( is_wp_error( $user ) ) {
-					$error = 'Usuário ou senha incorretos.';
-				} else {
-					$hash = isset( $_POST['rcg_hash'] ) ? sanitize_text_field( wp_unslash( $_POST['rcg_hash'] ) ) : ''; // phpcs:ignore
-					$hash = preg_match( '#^\#/[A-Za-z0-9/_?=&%.,-]{0,200}$#', $hash ) ? $hash : '';
-					wp_safe_redirect( self::url( 'app' ) . $hash );
-					exit;
-				}
+				$hash = isset( $_POST['rcg_hash'] ) ? sanitize_text_field( wp_unslash( $_POST['rcg_hash'] ) ) : ''; // phpcs:ignore
+				$hash = preg_match( '#^\#/[A-Za-z0-9/_?=&%.,-]{0,200}$#', $hash ) ? $hash : '';
+				wp_safe_redirect( self::url( 'app' ) . $hash );
+				exit;
 			}
 		}
 
@@ -305,6 +308,7 @@ class RCG_App {
 		<?php if ( $error ) : ?>
 			<p class="login-msg" role="alert"><?php echo esc_html( $error ); ?></p>
 		<?php endif; ?>
+		<?php echo RCG_Cliente_App::botao_google( 'gestao' ); // phpcs:ignore ?>
 		<form method="post" action="<?php echo esc_url( self::url( 'app' ) ); ?>">
 			<label>Usuário ou e-mail<input name="log" type="text" autocomplete="username" autocapitalize="off" required></label>
 			<label>Senha<input name="pwd" type="password" autocomplete="current-password" required></label>
@@ -370,6 +374,7 @@ class RCG_App {
 			RCG_DB::seed();
 		}
 		self::add_rewrite_rules();
+		RCG_Cliente_App::regras();
 		flush_rewrite_rules();
 		wp_safe_redirect( admin_url( 'admin.php?page=recontar-gestao&saved=1' ) );
 		exit;

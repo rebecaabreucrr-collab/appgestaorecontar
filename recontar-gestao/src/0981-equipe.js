@@ -21,8 +21,9 @@
     };
   };
   ACT['eq-abrir'] = function (el) {
-    var id = +el.getAttribute('data-id'), p = id ? (UI.equipe || []).filter(function (x) { return x.id === id; })[0] : { nome: '', usuario: '', email: '', acesso: [] };
+    var id = +el.getAttribute('data-id'), p = id ? (UI.equipe || []).filter(function (x) { return x.id === id; })[0] : { nome: '', usuario: '', email: '', acesso: [], clientes: [] };
     if (!p) return;
+    var todos = p.clientes === 'todos', usaCli = p.acesso.some(function (k) { return k.indexOf('cli:') === 0; });
     var M = CFG.modulosAcesso || {};
     openSheet(id ? p.nome : 'Novo responsável', '<div class="form-grid">' +
       '<label class="field"><span class="field-label">Nome</span><input id="eq-nome" type="text" value="' + esc(p.nome) + '"></label>' +
@@ -31,13 +32,22 @@
       '<label class="field"><span class="field-label">' + (id ? 'Nova senha (deixe em branco para manter)' : 'Senha') + '</span><input id="eq-senha" type="password" autocomplete="new-password" placeholder="Pelo menos 8 caracteres"></label>' +
       '<div class="field full"><span class="field-label">O que pode ver</span><div class="eq-acesso">' + Object.keys(M).map(function (k) {
         return '<label class="order-on"><input type="checkbox" data-eq-acesso value="' + esc(k) + '"' + (p.acesso.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(M[k]) + '</span></label>';
-      }).join('') + '</div><span class="tiny muted">Configurações e Equipe ficam só com você.</span></div></div>',
+      }).join('') + '</div><span class="tiny muted">Configurações, Equipe e o cadastro de clientes ficam só com você.</span></div>' +
+      '<div class="field full" id="eq-clis"' + (usaCli ? '' : ' hidden') + '><span class="field-label">Quais clientes pode abrir</span><div class="eq-acesso"><label class="order-on"><input type="checkbox" id="eq-todos"' + (todos ? ' checked' : '') + '><span>Todos, inclusive os próximos</span></label>' + S.clientes.map(function (c) {
+        return '<label class="order-on eq-um"' + (todos ? ' hidden' : '') + '><input type="checkbox" data-eq-cli value="' + c.id + '"' + (!todos && arr(p.clientes).indexOf(c.id) >= 0 ? ' checked' : '') + '><span>' + esc(c.nome) + '</span></label>';
+      }).join('') + '</div></div></div>',
       (id ? '<button class="btn btn-danger" data-act="eq-excluir" data-id="' + id + '" style="margin-right:auto">Excluir</button>' : '') +
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="eq-salvar" data-id="' + (id || '') + '">Salvar</button>');
   };
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches || !e.target.matches('[data-eq-acesso],#eq-todos')) return;
+    $('#eq-clis').hidden = !$all('[data-eq-acesso]:checked').some(function (c) { return c.value.indexOf('cli:') === 0; });
+    $all('.eq-um').forEach(function (l) { l.hidden = $('#eq-todos').checked; });
+  });
   ACT['eq-salvar'] = function (el) {
     var id = el.getAttribute('data-id');
-    var d = { nome: $('#eq-nome').value.trim(), email: $('#eq-email').value.trim(), senha: $('#eq-senha').value, acesso: $all('[data-eq-acesso]:checked').map(function (c) { return c.value; }) };
+    var d = { nome: $('#eq-nome').value.trim(), email: $('#eq-email').value.trim(), senha: $('#eq-senha').value, acesso: $all('[data-eq-acesso]:checked').map(function (c) { return c.value; }), clientes: $('#eq-todos').checked ? 'todos' : $all('[data-eq-cli]:checked').map(function (c) { return +c.value; }) };
+    if (d.acesso.some(function (k) { return k.indexOf('cli:') === 0; }) && d.clientes !== 'todos' && !d.clientes.length) { toast('Escolha quais clientes esta pessoa pode abrir.', true); return; }
     if (!id) d.usuario = $('#eq-usuario').value.trim();
     if (!d.nome) { toast('Escreva o nome.', true); return; }
     el.disabled = true;

@@ -252,6 +252,7 @@ class RCG_REST {
 		$data['version']  = RCG_VERSION;
 		$data['agora']    = current_time( 'Y-m-d H:i' ); // para conferir o fuso horário do WordPress
 		$data['google']   = RCG_Google::status();
+		$data['clientes'] = RCG_Clientes::lista();
 		$response         = rest_ensure_response( $data );
 		$response->header( 'Cache-Control', 'no-store' );
 		return $response;
@@ -443,12 +444,18 @@ class RCG_REST {
 	private static function lista_ok( $id ) {
 		$k = preg_replace( '/^x\./', '', (string) $id );
 		$k = explode( '.', $k )[0];
+		if ( RCG_Fin::$cliente ) {
+			return in_array( $k, array( 'fi', 'lancamentos', 'aportes', 'investimentos', 'doc', 'documentos' ), true );
+		}
 		$k = strtr( $k, array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos' ) );
 		return self::pode_ent( $k );
 	}
 
 	/** O que a pessoa logada pode mudar em custom_patch: só as listas e colunas das partes liberadas para ela. */
 	private static function patch_permitido( $grupo, $chave ) {
+		if ( RCG_Fin::$cliente ) {
+			return in_array( $grupo, array( 'opcoes', 'tabelas' ), true ) && self::lista_ok( $chave );
+		}
 		if ( RCG_Equipe::gerente() ) {
 			return true;
 		}
@@ -535,6 +542,20 @@ class RCG_REST {
 			// A equipe só cria opções e colunas das partes dela; o resto é da gerente.
 			$p = array_intersect_key( $p, array_flip( array( 'custom_patch', 'custom_base', 'listas_patch', 'listas_base' ) ) );
 		}
+		$cur = self::aplicar_settings( $p, $cur );
+		update_option( 'rcg_settings', $cur );
+		return $cur;
+	}
+
+	/** Mesma gravação, nas configurações da área de um cliente (saldo, categorias, nomes, colunas). */
+	public static function settings_cliente( $p, $cur ) {
+		RCG_Fin::$cliente = true;
+		$cur = self::aplicar_settings( array_intersect_key( $p, array_flip( array( 'custom_patch', 'custom_base', 'fin' ) ) ), $cur );
+		RCG_Fin::$cliente = false;
+		return $cur;
+	}
+
+	private static function aplicar_settings( $p, $cur ) {
 
 		if ( isset( $p['marca'] ) ) {
 			$cur['marca'] = sanitize_text_field( $p['marca'] );
@@ -667,9 +688,7 @@ class RCG_REST {
 			}
 			$cur['mix'] = $mix;
 		}
-		$cur = self::espelhar_fin( $cur, $p );
-		update_option( 'rcg_settings', $cur );
-		return $cur;
+		return self::espelhar_fin( $cur, $p );
 	}
 
 	/**

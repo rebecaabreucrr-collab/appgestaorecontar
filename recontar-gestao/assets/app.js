@@ -3,7 +3,8 @@
   'use strict';
 
   var CFG = window.RCG || {};
-  var S = { compromissos: [], controles: [], paginas: [], arquivos: [], lancamentos: [], conteudos: [], referencias: [], ganchos: [], pautas: [], datas: [], dna: [], settings: {}, agenda: [], gcal: null, loaded: false };
+  var CLI = CFG.cliente || null, LEITURA = !!(CLI && CLI.leitura); // área do cliente; LEITURA = a contabilidade olhando
+  var S = { documentos: [], clientes: [], compromissos: [], controles: [], paginas: [], arquivos: [], lancamentos: [], conteudos: [], referencias: [], ganchos: [], pautas: [], datas: [], dna: [], settings: {}, agenda: [], gcal: null, loaded: false };
   var UI = {
     route: null, draft: null, draftKey: null, dirty: false,
     calMonth: null, calSel: null, showAllPosted: false,
@@ -258,6 +259,7 @@
       '<div class="sheet-body">' + body + '</div>' + (foot ? '<div class="sheet-foot">' + foot + '</div>' : '') + '</div>';
     ov.addEventListener('click', function (e) { if (e.target === ov) closeSheet(); });
     document.body.appendChild(ov);
+    soLeitura(ov);
     document.body.style.overflow = 'hidden';
     sheetOnClose = onClose || null;
     var first = $('.sheet-body input, .sheet-body textarea, .sheet-body select', ov);
@@ -498,7 +500,10 @@
       { k: 'processos/societario', t: 'Societário', i: 'folder' }
     ] }
   ];
-  var SOON = [{ t: 'Clientes', i: 'users' }];
+  MODULOS.splice(2, 0, { k: 'clientes', t: 'Clientes', i: 'users', pages: [{ k: 'clientes', t: 'Clientes', i: 'users' }] });
+  // Área do cliente: só Financeiro e Documentos.
+  if (CLI) MODULOS = [MODULOS[1], { k: 'documentos', t: 'Documentos', i: 'folder', pages: [{ k: 'documentos', t: 'Documentos', i: 'folder' }] }];
+  var SOON = [];
   var ROUTE_PARENT = { conteudo: 'conteudos', estudo: 'biblioteca', referencia: 'biblioteca' };
   // Endereços antigos continuam funcionando.
   var ALIASES = {
@@ -506,6 +511,7 @@
     ganchos: '#/biblioteca?f=ganchos', referencias: '#/biblioteca?f=referencias', estudos: '#/biblioteca?f=referencias',
     metricas: '#/marketing', dna: '#/config?s=dna', compromissos: '#/inicio', datas: '#/agenda'
   };
+  if (CLI) ALIASES = { inicio: CLI.fin ? '#/financeiro' : '#/documentos' };
 
   function parseHash() {
     var h = (location.hash || '').replace(/^#\/?/, '');
@@ -548,6 +554,9 @@
     financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
     'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario' };
   function podeVer(k) {
+    if (CLI) return k === 'documentos' ? CLI.docs : k === 'instalar' ? !LEITURA : !!CLI.fin && PAGE_MOD[k] === 'financeiro';
+    if (k === 'documentos') return false;
+    if (k === 'clientes') return !!CFG.gerente || arr(CFG.acesso).some(function (m) { return m.indexOf('cli:') === 0; });
     if (CFG.acesso === 'tudo' || k === 'inicio' || k === 'instalar') return true;
     if (k === 'config' || k === 'equipe' || k === 'crm-admin') return !!CFG.gerente;
     if (k === 'processos') return arr(CFG.acesso).some(function (m) { return m.indexOf('setor:') === 0; });
@@ -557,20 +566,26 @@
     if (!podeVer(k)) return '';
     return '<a class="nav-item" href="#/' + k + '"' + (active === k ? ' aria-current="page"' : '') + '>' + icon(i) + '<span>' + esc(t) + '</span>' + (extra || '') + '</a>';
   }
+  /** Documentos que o outro lado colocou e ninguém baixou ainda. */
+  function navNovos(k) {
+    var n = k === 'clientes' ? S.clientes.reduce(function (a, c) { return a + num(c.novos); }, 0) : k === 'documentos' ? S.documentos.filter(docNovo).length : 0;
+    return n ? '<span class="count count-novo">' + n + '</span>' : '';
+  }
   function sidebarHTML(active) {
     var html = '<button class="btn btn-ghost btn-icon menu-guardar" data-act="menu-lado" aria-label="Guardar menu" title="Guardar menu (página inteira)">' + icon('back') + '</button>' +
-      '<div class="brand"><div class="brand-mark" role="img" aria-label="Logo"></div><div class="brand-name">' + esc(CFG.marca || 'Recontar') + '<small>' + esc(NOMES.subtitulo) + '</small></div></div>';
+      '<div class="brand"><div class="brand-mark" role="img" aria-label="Logo"></div><div class="brand-name">' + esc(CFG.marca || 'Recontar') + '<small>' + esc(CLI ? CLI.nome : NOMES.subtitulo) + '</small></div></div>';
     html += navItem('inicio', NOMES.inicio, 'home', active);
     html += navItem('agenda', NOMES.agenda, 'calendar', active);
     MODULOS.forEach(function (m) {
-      var itens = m.pages.map(function (p) { return navItem(p.k, p.t, p.i, active, p.k === 'conteudos' ? '<span class="count">' + S.conteudos.length + '</span>' : ''); }).join('');
+      var itens = m.pages.map(function (p) { return navItem(p.k, p.t, p.i, active, p.k === 'conteudos' ? '<span class="count">' + S.conteudos.length + '</span>' : navNovos(p.k)); }).join('');
       if (itens) html += '<div class="nav-label">' + esc(m.t) + '</div>' + itens;
     });
-    html += '<div class="nav-label">Outros módulos</div>';
+    if (SOON.length) html += '<div class="nav-label">Outros módulos</div>';
     SOON.forEach(function (n) { html += '<span class="nav-item nav-soon" title="Em breve">' + icon(n.i) + '<span>' + esc(n.t) + '</span><em>em breve</em></span>'; });
     html += '<div class="spacer"></div>';
     html += navItem('equipe', 'Equipe', 'users', active);
     html += navItem('config', 'Configurações', 'gear', active);
+    if (CLI && !LEITURA) html += navItem('instalar', 'Instalar no celular', 'phone', active);
     html += '<a class="nav-item" href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + '<span>Sair</span></a>';
     return html;
   }
@@ -583,18 +598,18 @@
     return tabs.map(function (t) {
       if (t[0] === '__new') return plusTab();
       if (t[0] === '__more') return '<button class="tab" data-act="more"' + (main.indexOf(active) < 0 ? ' aria-current="page"' : '') + '>' + icon('more') + '<span>Menu</span></button>';
-      return '<a class="tab" href="#/' + t[0] + '"' + (active === t[0] ? ' aria-current="page"' : '') + '>' + icon(t[2]) + '<span>' + t[1] + '</span></a>';
+      return '<a class="tab" href="#/' + t[0] + '"' + (active === t[0] ? ' aria-current="page"' : '') + '>' + icon(t[2]) + '<span>' + t[1] + '</span>' + navNovos(t[0]) + '</a>';
     }).join('');
   }
   function openMore() {
     var tile = function (k, t, i) { return podeVer(k) ? '<a href="#/' + k + '" data-act="close-sheet-nav">' + icon(i) + '<span>' + esc(t) + '</span></a>' : ''; };
-    var html = '<div class="menu-grid" style="margin-bottom:18px">' + tile('inicio', NOMES.inicio, 'home') + tile('agenda', NOMES.agenda, 'calendar') + '</div>' + MODULOS.map(function (m) {
+    var html = (CLI ? '' : '<div class="menu-grid" style="margin-bottom:18px">' + tile('inicio', NOMES.inicio, 'home') + tile('agenda', NOMES.agenda, 'calendar') + '</div>') + MODULOS.map(function (m) {
       var t = m.pages.map(function (p) { return tile(p.k, p.t, p.i); }).join('');
       return t ? '<h3 style="margin:0 0 10px">' + esc(m.t) + '</h3><div class="menu-grid">' + t + '</div>' : '';
     }).join('') +
-      '<h3 style="margin:20px 0 10px">Outros módulos</h3><div class="menu-grid">' + SOON.map(function (n) {
+      (!SOON.length ? '' : '<h3 style="margin:20px 0 10px">Outros módulos</h3><div class="menu-grid">' + SOON.map(function (n) {
         return '<span class="soon-tile" aria-disabled="true">' + icon(n.i) + '<span>' + esc(n.t) + '</span><em>em breve</em></span>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>') +
       '<h3 style="margin:20px 0 10px">App</h3><div class="menu-grid">' + tile('equipe', 'Equipe', 'users') + tile('config', 'Configurações', 'gear') + tile('instalar', 'Instalar', 'phone') +
       '<a href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + '<span>Sair</span></a></div>';
     openSheet('Menu', html);
@@ -645,7 +660,8 @@
     back.hidden = !out.back;
     var c = $('#content');
     c.className = 'content' + (out.wide ? ' wide' : '');
-    c.innerHTML = out.body || '';
+    c.innerHTML = faixaCliente() + (out.body || '');
+    soLeitura($('.topbar .actions')); soLeitura(c);
     if (out.mount) out.mount(c);
     crmHost(out.crm || false);
     $all('.title-input', c).forEach(autoGrow);
@@ -2659,6 +2675,7 @@
     return gMonth(d.getFullYear(), d.getMonth()).filter(function (e) { return e.data === isoDay && !gHidden(e.cal); });
   }
   function loadAgenda(force) {
+    if (CLI) return Promise.resolve();
     if (force) { gmAt = {}; }
     var n = new Date();
     gMonth(n.getFullYear(), n.getMonth());
@@ -3771,8 +3788,8 @@
       row('= Saldo em caixa', o.total, 'total ' + (o.total >= 0 ? 'pos' : 'neg')) + '</tbody></table></div>' +
       (o.nPend ? '<p class="tiny muted" style="margin-top:8px">Não entram no saldo ' + o.nPend + ' lançamento' + (o.nPend > 1 ? 's' : '') + ' em aberto: ' + esc(brl(o.pendRec)) + ' a receber e ' + esc(brl(o.pendPag)) + ' a pagar. Quando receita e despesa do mês dão o mesmo valor, o saldo ainda pode ter dinheiro de meses anteriores, do saldo inicial ou de aportes.</p>' :
         '<p class="tiny muted" style="margin-top:8px">Quando receita e despesa do mês dão o mesmo valor, o saldo ainda pode ter dinheiro de meses anteriores, do saldo inicial ou de aportes.</p>') +
-      '<h3 style="margin:18px 0 6px">Acertar com o banco</h3><p class="small muted" style="margin:0 0 8px">Abra o app do banco e digite o saldo da conta da empresa hoje. O app ajusta o saldo inicial para bater.</p>' +
-      '<div class="btn-row"><input id="saldo-banco" type="text" inputmode="decimal" placeholder="Saldo no banco hoje (R$)" style="flex:1;min-width:160px"><button class="btn btn-primary" data-act="fin-saldo-acertar">Acertar</button></div>';
+      (LEITURA ? '' : '<h3 style="margin:18px 0 6px">Acertar com o banco</h3><p class="small muted" style="margin:0 0 8px">Abra o app do banco e digite o saldo da conta da empresa hoje. O app ajusta o saldo inicial para bater.</p>' +
+      '<div class="btn-row"><input id="saldo-banco" type="text" inputmode="decimal" placeholder="Saldo no banco hoje (R$)" style="flex:1;min-width:160px"><button class="btn btn-primary" data-act="fin-saldo-acertar">Acertar</button></div>');
     openSheet('Como o saldo é calculado', body);
   };
   ACT['fin-saldo-acertar'] = function () {
@@ -3941,7 +3958,7 @@
     }).join('');
     var html = '<div class="form-grid">' + dd('Tipo', 'fi.tipo', 'tipo', true) +
       '<div class="field"><label for="f-valor">Valor (R$)</label><input id="f-valor" class="money-input" type="text" inputmode="decimal" placeholder="0,00" data-fin="valor" value="' + esc(d.valor ? num(d.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + '"></div>' +
-      '<div class="field full"><label for="f-desc">Descrição</label><input id="f-desc" type="text" data-bind="descricao" placeholder="' + ({ receita: 'Ex.: Honorários de novembro', investimento: 'Ex.: Notebook novo', aporte: 'Ex.: Reforço de caixa', retirada: 'Ex.: Lucro de novembro' }[d.tipo] || 'Ex.: Assinatura do Canva') + '" value="' + esc(d.descricao || '') + '"></div>' +
+      '<div class="field full"><label for="f-desc">Descrição</label><input id="f-desc" type="text" data-bind="descricao" placeholder="' + ({ receita: CLI ? 'Ex.: Venda de novembro' : 'Ex.: Honorários de novembro', investimento: 'Ex.: Notebook novo', aporte: 'Ex.: Reforço de caixa', retirada: 'Ex.: Lucro de novembro' }[d.tipo] || 'Ex.: Assinatura do Canva') + '" value="' + esc(d.descricao || '') + '"></div>' +
       '<div class="field"><label for="f-data">' + (pend ? 'Vencimento' : 'Data') + '</label><input id="f-data" type="date" data-bind="data" value="' + esc(d.data || '') + '"></div>' +
       (d.tipo === 'despesa' ? dd('Fixa ou variável', 'fi.nat', 'natureza', true, '', natureza(d)) : '') +
       dd(quem === 'socio' ? 'Motivo' : 'Categoria', listaCat(d), 'categoria') +
@@ -3950,7 +3967,7 @@
       dd('Situação', listaStatus(d), 'status', true) +
       (pend ? '' : '<div class="field"><label for="f-pago">' + (recebe ? 'Recebido em' : 'Pago em') + '</label><input id="f-pago" type="date" value="' + esc(d.pago_em || d.data || '') + '"><div class="help">É o dia que vale no regime de caixa.</div></div>') +
       (!d.id ? dd('Repetir', 'fi.rep', '_rep', true, 'Cria os próximos meses como “' + (recebe ? 'a receber' : 'a pagar') + '”.') : '') + extras +
-      '<div class="field full"><span class="field-label">Comprovantes, notas e fotos</span><div class="anexos">' + anexos.map(function (a, i) {
+      '<div class="field full"><span class="field-label">Comprovantes, notas e fotos</span><div class="anexos">' + (LEITURA && !anexos.length ? '<span class="tiny muted">Nenhum comprovante.</span>' : '') + anexos.map(function (a, i) {
         var img = /^image\//.test(a.tipo || '');
         return '<div class="anexo">' + (img ? '<img src="' + esc(anexoUrl(a)) + '" alt="" loading="lazy">' : '<span class="file-ico">' + esc(((a.id || '').split('.').pop() || 'arq').toUpperCase()) + '</span>') +
           '<a href="' + esc(anexoUrl(a)) + '" target="_blank" rel="noopener" class="tiny">' + esc(trunc(a.nome || 'arquivo', 26)) + '</a>' +
@@ -3981,7 +3998,7 @@
     if (!l.status) l.status = 'pago';
     var foot = (l.id ? '<button class="btn btn-danger" data-act="fin-del" data-id="' + l.id + '" style="margin-right:auto">Excluir</button>' + '<button class="btn" data-act="fin-dup">Duplicar</button>' : '<button class="btn" data-act="close-sheet">Cancelar</button>') +
       '<button class="btn btn-primary" data-act="fin-save">Salvar</button>';
-    openSheet(l.id ? 'Editar lançamento' : 'Novo lançamento', lancForm(), foot, function () { UI.draft = prev; UI.draftKey = prevKey; });
+    openSheet(LEITURA ? 'Lançamento' : l.id ? 'Editar lançamento' : 'Novo lançamento', lancForm(), foot, function () { UI.draft = prev; UI.draftKey = prevKey; });
   }
   function newLanc(over) {
     var F = UI.route && UI.route.name === 'lancamentos' ? UI.lan : null, k = F && F.ano !== 'todos' && /^\d\d$/.test(F.per) ? F.ano + '-' + F.per : '';
@@ -4176,6 +4193,7 @@
     for (var i = 0; i < FIN_REGRAS.length; i++) {
       if (FIN_REGRAS[i][0].test(t.descricao) && FIN_REGRAS[i][1] === tipo) {
         var cat = FIN_REGRAS[i][2];
+        if (CLI && !['receita', 'fixa', 'variavel'].some(function (g) { return opcoes('fi.cat.' + g).some(function (o) { return o.t === cat; }); })) continue; // categoria que o cliente não usa
         return { tipo: tipo, categoria: cat, natureza: tipo === 'despesa' ? (finCfg().categorias.fixa.indexOf(cat) >= 0 ? 'fixa' : 'variavel') : '' };
       }
     }
@@ -4348,7 +4366,7 @@
       '.sub td{font-weight:700;background:#F3EDF1}.fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.fotos figure{margin:0;break-inside:avoid;border:1px solid #E7DFE4;border-radius:8px;padding:8px}.fotos img{width:100%;max-height:420px;object-fit:contain}.fotos figcaption{font-size:11px;margin-top:4px}' +
       '.bar{position:sticky;top:0;background:#fff;padding:8px 0 12px;display:flex;gap:8px}.bar button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#04316A;color:#fff}@media print{.bar{display:none}body{margin:0}}</style></head><body>' +
       '<div class="bar"><button onclick="window.print()">Imprimir / Salvar PDF</button><button onclick="window.close()" style="background:#fff;color:#13213D">Fechar</button></div>' +
-      '<div class="top"><div><h1>' + esc(CFG.marca || 'Financeiro') + ' — Relatório financeiro</h1><div class="muted">' + esc(label) + '</div></div><div class="muted">Gerado em ' + fmtDate(todayISO()) + '</div></div>' +
+      '<div class="top"><div><h1>' + esc(CLI ? CLI.nome : CFG.marca || 'Financeiro') + ' — Relatório financeiro</h1><div class="muted">' + esc(label) + '</div></div><div class="muted">Gerado em ' + fmtDate(todayISO()) + '</div></div>' +
       '<h2>Resumo</h2><div class="kp"><div>Receitas<b class="in">' + esc(brl(t.receita)) + '</b></div><div>Despesas<b class="out">' + esc(brl(t.despesa)) + '</b></div><div>' + (t.lucro >= 0 ? 'Lucro' : 'Prejuízo') + '<b>' + esc(brl(t.lucro)) + '</b><small>margem ' + fmtPct(t.margem) + '</small></div><div>Saldo em caixa<b>' + esc(brl(saldoFim)) + '</b><small>início: ' + esc(brl(saldoIni)) + '</small></div>' +
       '<div>Despesas fixas<b>' + esc(brl(t.fixa)) + '</b></div><div>Despesas variáveis<b>' + esc(brl(t.variavel)) + '</b></div><div>Investimentos<b>' + esc(brl(t.investimento)) + '</b></div><div>Capital social<b>' + esc(brl(f.capital_social)) + '</b></div></div>' +
       '<h2>DRE simplificada</h2>' + dreTable(t).replace('class="table-wrap dre"', '') +
@@ -4555,7 +4573,7 @@
     ddFechar();
     var el = document.createElement('div');
     el.className = 'dd-pop';
-    var fixa = OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa;
+    var fixa = LEITURA || (OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa);
     el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
       (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
@@ -5314,7 +5332,7 @@
   var PAGES = {
     inicio: ['Início', 'home'], agenda: ['Agenda', 'calendar'], marketing: ['Marketing', 'zap'],
     conteudos: ['Conteúdos', 'kanban'], biblioteca: ['Biblioteca', 'bookmark'], financeiro: ['Financeiro', 'money'],
-    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Agendamentos', 'calendar'], compromissos: ['Compromissos', 'kanban'], processos: ['Setores', 'folder'], config: ['Ajustes', 'gear']
+    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Agendamentos', 'calendar'], compromissos: ['Compromissos', 'kanban'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
   };
   var BLOCOS = {
     atalhos: ['Atalhos', 'Botões rápidos: novo conteúdo, novo lançamento, importar extrato'],
@@ -5347,6 +5365,7 @@
     o.blocos_off = arr(u && u.blocos_off ? u.blocos_off : UI_DEF.blocos_off);
     // Fixos: abas Início, Agenda, +, Financeiro e Menu; cantos arredondados; menu na cor do tema; todos os módulos.
     o.tabs = ['inicio', 'agenda', 'financeiro', 'conteudos']; o.plus = 'escolher'; o.home = 'inicio';
+    if (CLI) { o.tabs = ['financeiro', 'lancamentos', 'documentos', 'investimentos']; o.plus = LEITURA ? 'nenhum' : 'lancamento'; }
     o.cantos = 'redondo'; o.densidade = 'normal'; o.menu = 'claro';
     o.modulos = MOD_ALL.map(function (m) { return m.k; }); o.ocultos = [];
     o.fundo = FUNDO_ANTIGO[o.fundo] || (/^#[0-9a-f]{6}$/i.test(o.fundo || '') ? o.fundo : '#FBF6F8');
@@ -6231,8 +6250,9 @@
     };
   };
   ACT['eq-abrir'] = function (el) {
-    var id = +el.getAttribute('data-id'), p = id ? (UI.equipe || []).filter(function (x) { return x.id === id; })[0] : { nome: '', usuario: '', email: '', acesso: [] };
+    var id = +el.getAttribute('data-id'), p = id ? (UI.equipe || []).filter(function (x) { return x.id === id; })[0] : { nome: '', usuario: '', email: '', acesso: [], clientes: [] };
     if (!p) return;
+    var todos = p.clientes === 'todos', usaCli = p.acesso.some(function (k) { return k.indexOf('cli:') === 0; });
     var M = CFG.modulosAcesso || {};
     openSheet(id ? p.nome : 'Novo responsável', '<div class="form-grid">' +
       '<label class="field"><span class="field-label">Nome</span><input id="eq-nome" type="text" value="' + esc(p.nome) + '"></label>' +
@@ -6241,13 +6261,22 @@
       '<label class="field"><span class="field-label">' + (id ? 'Nova senha (deixe em branco para manter)' : 'Senha') + '</span><input id="eq-senha" type="password" autocomplete="new-password" placeholder="Pelo menos 8 caracteres"></label>' +
       '<div class="field full"><span class="field-label">O que pode ver</span><div class="eq-acesso">' + Object.keys(M).map(function (k) {
         return '<label class="order-on"><input type="checkbox" data-eq-acesso value="' + esc(k) + '"' + (p.acesso.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(M[k]) + '</span></label>';
-      }).join('') + '</div><span class="tiny muted">Configurações e Equipe ficam só com você.</span></div></div>',
+      }).join('') + '</div><span class="tiny muted">Configurações, Equipe e o cadastro de clientes ficam só com você.</span></div>' +
+      '<div class="field full" id="eq-clis"' + (usaCli ? '' : ' hidden') + '><span class="field-label">Quais clientes pode abrir</span><div class="eq-acesso"><label class="order-on"><input type="checkbox" id="eq-todos"' + (todos ? ' checked' : '') + '><span>Todos, inclusive os próximos</span></label>' + S.clientes.map(function (c) {
+        return '<label class="order-on eq-um"' + (todos ? ' hidden' : '') + '><input type="checkbox" data-eq-cli value="' + c.id + '"' + (!todos && arr(p.clientes).indexOf(c.id) >= 0 ? ' checked' : '') + '><span>' + esc(c.nome) + '</span></label>';
+      }).join('') + '</div></div></div>',
       (id ? '<button class="btn btn-danger" data-act="eq-excluir" data-id="' + id + '" style="margin-right:auto">Excluir</button>' : '') +
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="eq-salvar" data-id="' + (id || '') + '">Salvar</button>');
   };
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches || !e.target.matches('[data-eq-acesso],#eq-todos')) return;
+    $('#eq-clis').hidden = !$all('[data-eq-acesso]:checked').some(function (c) { return c.value.indexOf('cli:') === 0; });
+    $all('.eq-um').forEach(function (l) { l.hidden = $('#eq-todos').checked; });
+  });
   ACT['eq-salvar'] = function (el) {
     var id = el.getAttribute('data-id');
-    var d = { nome: $('#eq-nome').value.trim(), email: $('#eq-email').value.trim(), senha: $('#eq-senha').value, acesso: $all('[data-eq-acesso]:checked').map(function (c) { return c.value; }) };
+    var d = { nome: $('#eq-nome').value.trim(), email: $('#eq-email').value.trim(), senha: $('#eq-senha').value, acesso: $all('[data-eq-acesso]:checked').map(function (c) { return c.value; }), clientes: $('#eq-todos').checked ? 'todos' : $all('[data-eq-cli]:checked').map(function (c) { return +c.value; }) };
+    if (d.acesso.some(function (k) { return k.indexOf('cli:') === 0; }) && d.clientes !== 'todos' && !d.clientes.length) { toast('Escolha quais clientes esta pessoa pode abrir.', true); return; }
     if (!id) d.usuario = $('#eq-usuario').value.trim();
     if (!d.nome) { toast('Escreva o nome.', true); return; }
     el.disabled = true;
@@ -6261,9 +6290,214 @@
     api('DELETE', 'equipe/' + el.getAttribute('data-id')).then(function (l) { UI.equipe = l; closeSheet(); toast('Responsável excluído.'); renderView(); }, fail);
   };
   /* ================================================================== */
+  /* Área dos clientes                                                    */
+  /* CLI: o app aberto para um cliente (por ele mesmo ou em visualização). */
+  /* LEITURA: a contabilidade olhando. O servidor também recusa gravar.    */
+  /* ================================================================== */
+  OPC_PADRAO['doc.categoria'] = [{ t: 'Guias e impostos', c: 'orange' }, { t: 'Notas fiscais', c: 'green' }, { t: 'Extratos', c: 'blue' }, { t: 'Folha de pagamento', c: 'pink' }, { t: 'Contratos e certidões', c: 'purple' }, { t: 'Declarações', c: 'yellow' }, { t: 'Outros', c: 'gray' }];
+  UI.docs = { busca: '', ano: 'todos', cat: '', lado: '' };
+  listaFixa('doc.ano', function () { var o = {}; arr(S.documentos).forEach(function (d) { o[docAno(d)] = 1; }); return [['todos', 'Todos']].concat(Object.keys(o).filter(Boolean).sort().reverse().map(function (y) { return [y, y]; })); });
+  listaFixa('doc.catf', function () { var t = {}, out = []; opcoes('doc.categoria').map(function (o) { return o.t; }).concat(arr(S.documentos).map(function (d) { return d.categoria; })).forEach(function (x) { if (x && !t[x]) { t[x] = 1; out.push([x, x]); } }); return out; });
+  listaFixa('doc.lado', function () { return [['cliente', CLI && !LEITURA ? 'Você' : 'Cliente'], ['recontar', 'Contabilidade']]; });
+  listaFixa('doc.mes', function () { var k = ymAdd(ym(new Date()), 1), out = []; for (var i = 0; i < 36; i++) { out.push([k, ymLabel(k, true)]); k = ymAdd(k, -1); } return out; });
+  listaFixa('cli.troca', function () { return CLI ? arr(CLI.todos).map(function (x) { return [x[0], x[1]]; }) : []; });
+  if (CLI) UI.cli = { id: String(CLI.id) };
+  FILTRO_MUDOU.cli = function (k, v) { var x = arr(CLI.todos).filter(function (c) { return c[0] === v; })[0]; if (x) location.href = x[2] + (location.hash || ''); };
+
+  /** Faixa no alto de todas as telas quando a contabilidade está olhando. */
+  function faixaCliente() {
+    return !LEITURA ? '' : '<div class="cli-faixa"><div class="cli-quem">' + ddFiltro('cli.troca', 'Cliente', 'cli', 'id') + '<span class="tiny">Somente visualização: o financeiro só o cliente altera.</span></div><a class="btn btn-sm" href="' + esc(CLI.voltar) + '">' + icon('back') + 'Voltar ao Gestão</a></div>';
+  }
+  /** Tira da tela o que grava. Quem garante é o servidor; aqui é para não aparecer botão que não funciona. */
+  function soLeitura(raiz) {
+    if (!LEITURA || !raiz) return;
+    $all('[data-act="fin-new"],[data-act="fin-import"],[data-act="fin-cfg"],[data-act="fin-save"],[data-act="fin-del"],[data-act="fin-dup"],[data-act="fin-anexo-del"],.ctl-col-add,label.btn > input[data-fin-file]', raiz).forEach(function (b) { (b.closest('label.btn') || b).remove(); });
+    $all('[data-act="tc-col"]', raiz).forEach(function (b) { var s = document.createElement('span'); s.textContent = b.textContent; s.className = 'th-fixo'; b.replaceWith(s); });
+    $all('[data-sort]', raiz).forEach(function (b) { b.removeAttribute('data-sort'); });
+    $all('.dd[data-ent],.dd[data-draft]:not([data-livre])', raiz).forEach(function (b) { var s = document.createElement('span'); s.className = 'dd dd-travado'; s.innerHTML = b.innerHTML; b.replaceWith(s); }); // texto, para o toque abrir a linha
+    if (UI.draftKey === '~lanc') $all('.sheet-body input,.sheet-body textarea', raiz).forEach(function (i) { i.disabled = true; });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Documentos: os dois lados colocam e baixam; cada um só altera o seu  */
+  /* ------------------------------------------------------------------ */
+  function docAno(d) { return (d.competencia || d.created_at || '').slice(0, 4); }
+  function docMeu(d) { return d.origem === CLI.lado; }
+  function docNovo(d) { return !d.visto && !docMeu(d); }
+  function docUrl(d, baixar) { var u = CFG.api + 'documentos/' + d.id + '/arquivo'; return u + (u.indexOf('?') >= 0 ? '&' : '?') + '_wpnonce=' + encodeURIComponent(CFG.nonce) + (baixar ? '&baixar=1' : ''); }
+  function docTam(n) { n = num(n); return n >= 1048576 ? (n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function docDe(d) { return chip(d.origem === 'recontar' ? 'Contabilidade' : LEITURA ? 'Cliente' : 'Você', d.origem === 'recontar' ? 'blue' : 'green'); }
+  var DOC_TAB = [{ k: 'nome', t: 'Documento' }, { k: 'categoria', t: 'Categoria' }, { k: 'competencia', t: 'Mês de referência' }, { k: 'origem', t: 'Enviado por' }, { k: 'data', t: 'Enviado em' }, { k: 'baixar', t: 'Arquivo' }];
+  var DOC_CEL = {
+    nome: function (d) { return '<td class="lt-desc">' + esc(d.nome) + (docNovo(d) ? ' ' + chip('Novo', 'pink') : '') + '</td>'; },
+    categoria: function (d) { return '<td>' + (docMeu(d) && !LEITURA ? ddBtn('doc.categoria', d.categoria, false, 'data-ent="documentos" data-id="' + d.id + '" data-k="categoria"') : d.categoria ? chip(d.categoria, opcCor('doc.categoria', d.categoria), true) : '—') + '</td>'; },
+    competencia: function (d) { return '<td>' + (d.competencia ? esc(ymLabel(d.competencia)) : '—') + '</td>'; },
+    origem: function (d) { return '<td>' + docDe(d) + '</td>'; },
+    data: function (d) { return '<td>' + fmtDate((d.created_at || '').slice(0, 10)) + '</td>'; },
+    baixar: function (d) { return '<td><button class="btn btn-sm" data-act="doc-baixar" data-id="' + d.id + '">' + icon('download') + 'Baixar</button></td>'; }
+  };
+  VIEWS.documentos = function () {
+    var F = UI.docs, q = slugify(F.busca), todos = arr(S.documentos);
+    var list = todos.filter(function (d) {
+      return (F.ano === 'todos' || docAno(d) === F.ano) && (!F.cat || d.categoria === F.cat) && (!F.lado || d.origem === F.lado) && (!q || slugify([d.nome, d.categoria, d.observacoes, d.autor].join(' ')).indexOf(q) >= 0);
+    });
+    var cols = tabCols('documentos', DOC_TAB);
+    var body = finFiltros('<input class="search" type="search" placeholder="Buscar documento…" data-filter="docs.busca" value="' + esc(F.busca) + '">', ddFiltro('doc.ano', 'Ano', 'docs', 'ano') + ddFiltro('doc.catf', 'Categoria', 'docs', 'cat', 'Todas') + ddFiltro('doc.lado', 'Enviado por', 'docs', 'lado', 'Todos')) +
+      (list.length ? '<div class="table-wrap cp-table fin-table doc-table"><table><thead><tr data-sort="tab:documentos" data-sort-axis="x">' + tabHead('documentos', cols) + '</tr></thead><tbody>' + list.map(function (d) {
+        return '<tr data-act="doc-abrir" data-id="' + d.id + '">' + cols.map(function (c) { return c.extra ? tabExtra('documentos', d, c) : DOC_CEL[c.k](d); }).join('') + '<td></td></tr>';
+      }).join('') + '</tbody></table></div>' :
+        '<div class="empty card"><p>' + (todos.length ? 'Nenhum documento com esses filtros.' : LEITURA ? 'Nenhum documento ainda. Coloque aqui guias, certidões e o que o cliente precisar baixar.' : 'Nenhum documento ainda. Envie notas, extratos e contratos; o que a contabilidade colocar também aparece aqui.') + '</p></div>');
+    return { title: 'Documentos', body: body, wide: true, actions: '<button class="btn btn-primary" data-act="doc-novo">' + icon('upload') + '<span class="hide-mobile">Colocar documento</span></button>' };
+  };
+  function docCampos(d) {
+    var dd = function (rot, lista, k) { return '<div class="field"><span class="field-label">' + rot + '</span>' + ddBtn(lista, d[k], false, 'data-draft="' + k + '" data-livre="1"') + '</div>'; };
+    return dd('Categoria', 'doc.categoria', 'categoria') + dd('Mês de referência', 'doc.mes', 'competencia') +
+      '<div class="field full"><label for="doc-obs">Observações</label><textarea id="doc-obs" rows="2" data-bind="observacoes">' + esc(d.observacoes || '') + '</textarea></div>';
+  }
+  function docSheet(titulo, d, html, foot) {
+    var prev = UI.draft, prevKey = UI.draftKey;
+    UI.draft = d; UI.draftKey = '~doc';
+    openSheet(titulo, html, foot, function () { UI.draft = prev; UI.draftKey = prevKey; });
+  }
+  ACT['doc-novo'] = function () {
+    var d = { categoria: '', competencia: ym(new Date()), observacoes: '', _files: [] };
+    docSheet('Colocar documento', d, '<div class="form-grid"><div class="field full"><label class="drop"><input type="file" multiple data-doc-file hidden>' + icon('upload') + '<b id="doc-esc">Escolher arquivos</b><span class="tiny muted">PDF, foto, Excel, Word, XML, OFX ou ZIP, até 64 MB cada</span></label></div>' + docCampos(d) + '</div>',
+      '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="doc-enviar">Enviar</button>');
+  };
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el.hasAttribute || !el.hasAttribute('data-doc-file') || UI.draftKey !== '~doc') return;
+    UI.draft._files = Array.prototype.slice.call(el.files || []);
+    $('#doc-esc').textContent = UI.draft._files.length ? UI.draft._files.map(function (f) { return f.name; }).join(', ') : 'Escolher arquivos';
+  });
+  function docUpload(f, d, denovo) {
+    var fd = new FormData(); fd.append('file', f, f.name);
+    ['categoria', 'competencia', 'observacoes'].forEach(function (k) { fd.append(k, d[k] || ''); });
+    return fetch(CFG.api + 'documentos', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-WP-Nonce': CFG.nonce } }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if ((r.status === 401 || r.status === 403) && !denovo) return refreshNonce().then(function () { return docUpload(f, d, true); });
+        if (!r.ok) throw new Error(j.message || 'Não foi possível enviar ' + f.name + '. O arquivo pode ser grande demais para a hospedagem.');
+        return j;
+      });
+    });
+  }
+  ACT['doc-enviar'] = function (el) {
+    var d = UI.draft, fs = arr(d._files), n = 0;
+    if (!fs.length) { toast('Escolha o arquivo.', true); return; }
+    el.disabled = true; el.textContent = 'Enviando…';
+    fs.reduce(function (p, f) { return p.then(function () { return docUpload(f, d).then(function (x) { n++; S.documentos.unshift(x); }); }); }, Promise.resolve()).then(function () {
+      closeSheet(); toast(n > 1 ? n + ' documentos enviados.' : 'Documento enviado.'); renderView();
+    }, function (e) { d._files = fs.slice(n); el.disabled = false; el.textContent = 'Enviar'; fail(e); });
+  };
+  ACT['doc-baixar'] = function (el) {
+    var d = byId(S.documentos, el.getAttribute('data-id')); if (!d) return;
+    var a = document.createElement('a'); a.href = docUrl(d, true); a.download = (d.arquivo || {}).nome || ''; document.body.appendChild(a); a.click(); a.remove();
+    if (docNovo(d)) { d.visto = true; setTimeout(function () { if (!busy()) render(false); }, 300); }
+  };
+  ACT['doc-abrir'] = function (el) {
+    var d = byId(S.documentos, el.getAttribute('data-id')); if (!d) return;
+    var meu = docMeu(d), a = d.arquivo || {}, ver = /^image\/|pdf$/.test(a.tipo || '');
+    var info = '<div class="chips" style="margin-bottom:14px">' + docDe(d) + (d.autor ? chip(d.autor, 'gray') : '') + chip(fmtDate((d.created_at || '').slice(0, 10)), 'gray') + chip(docTam(a.tam), 'gray') + '</div>' +
+      '<div class="btn-row" style="margin-bottom:16px"><button class="btn btn-primary" data-act="doc-baixar" data-id="' + d.id + '">' + icon('download') + 'Baixar</button>' + (ver ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(docUrl(d)) + '">Ver</a>' : '') + '</div>';
+    if (!meu) {
+      openSheet(d.nome, info + '<dl class="doc-info"><dt>Categoria</dt><dd>' + esc(d.categoria || '—') + '</dd><dt>Mês de referência</dt><dd>' + (d.competencia ? esc(ymLabel(d.competencia, true)) : '—') + '</dd><dt>Observações</dt><dd>' + esc(d.observacoes || '—') + '</dd></dl>');
+      return;
+    }
+    docSheet('Documento', clone(d), info + '<div class="form-grid"><div class="field full"><label for="doc-nome">Nome</label><input id="doc-nome" type="text" data-bind="nome" value="' + esc(d.nome) + '"></div>' + docCampos(d) + '</div>',
+      '<button class="btn btn-danger" data-act="doc-del" data-id="' + d.id + '" style="margin-right:auto">Excluir</button><button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="doc-salvar">Salvar</button>');
+  };
+  ACT['doc-salvar'] = function () {
+    var d = UI.draft;
+    api('PUT', 'documentos/' + d.id, { nome: d.nome, categoria: d.categoria, competencia: d.competencia, observacoes: d.observacoes }).then(function (s) { Object.assign(byId(S.documentos, d.id), s); closeSheet(); toast('Documento salvo.'); renderView(); }, fail);
+  };
+  ACT['doc-del'] = function (el) {
+    if (!confirm('Excluir este documento? O arquivo é apagado para os dois lados.')) return;
+    deleteItem('documentos', el.getAttribute('data-id')).then(function () { closeSheet(); toast('Documento excluído.'); renderView(); }, fail);
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Gestão > Clientes: cadastro, convite e entrada para visualizar       */
+  /* ------------------------------------------------------------------ */
+  var CLI_TAB = [{ k: 'nome', t: 'Empresa' }, { k: 'pessoa', t: 'Responsável' }, { k: 'email', t: 'E-mail' }, { k: 'status', t: 'Acesso' }, { k: 'acesso', t: 'Último acesso' }, { k: 'novos', t: 'Documentos novos' }, { k: 'abrir', t: 'Área' }];
+  var CLI_COR = { Ativo: 'green', Convidado: 'orange', Bloqueado: 'red' };
+  UI.clis = { busca: '', status: '' };
+  listaFixa('cli.status', [['Ativo', 'Ativo'], ['Convidado', 'Convidado'], ['Bloqueado', 'Bloqueado']]);
+  var CLI_CEL = {
+    nome: function (c) { return '<td class="lt-desc">' + esc(c.nome) + '</td>'; },
+    pessoa: function (c) { return '<td>' + esc(c.pessoa || '—') + '</td>'; },
+    email: function (c) { return '<td>' + esc(c.email || '—') + '</td>'; },
+    status: function (c) { return '<td>' + chip(c.status, CLI_COR[c.status], true) + '</td>'; },
+    acesso: function (c) { return '<td>' + (c.acesso ? fmtDate(c.acesso.slice(0, 10)) + ' ' + esc(c.acesso.slice(11, 16)) : '—') + '</td>'; },
+    novos: function (c) { return '<td>' + (c.novos ? chip(String(c.novos), 'pink') : '—') + '</td>'; },
+    abrir: function (c) { return '<td><a class="btn btn-sm" href="' + esc(c.url) + '" data-act="cli-ver">Ver área</a></td>'; }
+  };
+  VIEWS.clientes = function () {
+    var g = CFG.gerente, F = UI.clis, q = slugify(F.busca), todos = arr(S.clientes);
+    var list = todos.filter(function (c) { return (!F.status || c.status === F.status) && (!q || slugify([c.nome, c.pessoa, c.email].join(' ')).indexOf(q) >= 0); });
+    var def = CLI_TAB.filter(function (c) { return g || c.k !== 'email'; }), cols = g ? tabCols('clientes', def) : def;
+    var body = (todos.length ? finFiltros('<input class="search" type="search" placeholder="Buscar cliente…" data-filter="clis.busca" value="' + esc(F.busca) + '">', ddFiltro('cli.status', 'Acesso', 'clis', 'status', 'Todos')) : '') +
+      (list.length ? '<div class="table-wrap cp-table fin-table"><table><thead><tr' + (g ? ' data-sort="tab:clientes" data-sort-axis="x">' + tabHead('clientes', cols) : '>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('')) + '</tr></thead><tbody>' + list.map(function (c) {
+        return '<tr' + (g ? ' data-act="cli-abrir" data-id="' + c.id + '"' : '') + '>' + cols.map(function (k) { return k.extra ? tabExtra('clientes', c, k) : CLI_CEL[k.k](c); }).join('') + (g ? '<td></td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty card"><p>' + (todos.length ? 'Nenhum cliente com esses filtros.' : g ? 'Nenhum cliente ainda. Toque em <b>Novo cliente</b>, informe o e-mail dele e envie o link de acesso.' : 'Nenhum cliente foi liberado para você. Fale com a gerente.') + '</p></div>');
+    return { title: 'Clientes', body: body, wide: true, actions: g ? '<button class="btn" data-act="cli-config" aria-label="Configurar">' + icon('gear') + '<span class="hide-mobile">Configurar</span></button><button class="btn btn-primary" data-act="cli-abrir">' + icon('plus') + '<span class="hide-mobile">Novo cliente</span></button>' : '' };
+  };
+  ACT['cli-ver'] = function (el) { location.href = el.getAttribute('href'); };
+  ACT['cli-abrir'] = function (el) {
+    var id = +el.getAttribute('data-id'), c = id ? byId(S.clientes, id) : { nome: '', pessoa: '', email: '' }; if (!c) return;
+    var blo = c.status === 'Bloqueado';
+    openSheet(id ? c.nome : 'Novo cliente', (id ? '<div class="btn-row" style="margin-bottom:16px"><a class="btn btn-primary" href="' + esc(c.url) + '" data-act="cli-ver">Ver área</a>' + (blo ? '' : '<button class="btn" data-act="cli-convite" data-id="' + id + '">' + icon('share') + 'Gerar link de acesso</button>') +
+      '<button class="btn' + (blo ? '' : ' btn-danger') + '" data-act="cli-bloquear" data-id="' + id + '" data-v="' + (blo ? 1 : 0) + '">' + (blo ? 'Desbloquear' : 'Bloquear acesso') + '</button></div>' : '') +
+      '<div class="form-grid"><div class="field full"><label for="cli-nome">Nome da empresa</label><input id="cli-nome" type="text" value="' + esc(c.nome) + '"></div>' +
+      '<div class="field"><label for="cli-pessoa">Responsável</label><input id="cli-pessoa" type="text" value="' + esc(c.pessoa) + '"></div>' +
+      '<div class="field"><label for="cli-email">E-mail para entrar</label><input id="cli-email" type="text" inputmode="email" autocomplete="off" value="' + esc(c.email || '') + '"><div class="help">Se ele for entrar com o Google, coloque o Gmail dele.</div></div></div>' +
+      (id ? '' : '<p class="tiny muted" style="margin-top:12px">Ao salvar aparece um link. O cliente abre e cria a própria senha; você não fica sabendo qual é.</p>'),
+      (id ? '<button class="btn btn-ghost" data-act="cli-excluir" data-id="' + id + '" style="margin-right:auto">Excluir cadastro</button>' : '') + '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="cli-salvar" data-id="' + (id || '') + '">Salvar</button>');
+  };
+  function cliGuardar(c) { var i = arr(S.clientes).map(function (x) { return x.id; }).indexOf(c.id); if (i >= 0) S.clientes[i] = c; else S.clientes.push(c); }
+  function cliLink(c, link) {
+    var txt = 'Olá' + (c.pessoa ? ', ' + c.pessoa : '') + '! Este é o seu acesso à área do cliente da ' + (CFG.marca || 'contabilidade') + '. Abra o link e crie a sua senha (vale 7 dias): ' + link;
+    openSheet('Link de acesso', '<p>Envie este link para <b>' + esc(c.pessoa || c.nome) + '</b>. Ele vale 7 dias e serve uma vez.</p><div class="kbd cli-link">' + esc(link) + '</div>' +
+      '<div class="btn-row" style="margin-top:14px"><button class="btn btn-primary" data-act="copy" data-text="' + esc(link) + '">' + icon('copy') + 'Copiar link</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Enviar pelo WhatsApp</a></div>' +
+      '<p class="tiny muted" style="margin-top:14px">Quem tiver o link consegue criar a senha: envie só para o cliente. Se ele esquecer a senha, gere outro link.</p>');
+  }
+  ACT['cli-salvar'] = function (el) {
+    var id = el.getAttribute('data-id'), d = { nome: $('#cli-nome').value.trim(), pessoa: $('#cli-pessoa').value.trim(), email: $('#cli-email').value.trim() };
+    if (!d.nome) { toast('Escreva o nome da empresa.', true); return; }
+    el.disabled = true;
+    api('POST', id ? 'clientes/' + id : 'clientes', d).then(function (r) {
+      var c = id ? r : r.cliente; cliGuardar(c); closeSheet(); renderView();
+      if (id) toast('Cliente salvo.'); else cliLink(c, r.convite);
+    }, function (e) { el.disabled = false; fail(e); });
+  };
+  ACT['cli-convite'] = function (el) {
+    var c = byId(S.clientes, el.getAttribute('data-id'));
+    api('POST', 'clientes/' + c.id + '/convite').then(function (r) { cliLink(c, r.convite); }, fail);
+  };
+  ACT['cli-bloquear'] = function (el) {
+    var on = el.getAttribute('data-v') === '1';
+    if (!on && !confirm('Bloquear o acesso deste cliente? Ele sai na hora de todos os aparelhos. Os dados continuam guardados.')) return;
+    api('POST', 'clientes/' + el.getAttribute('data-id'), { ativo: on }).then(function (c) { cliGuardar(c); closeSheet(); toast(on ? 'Acesso liberado.' : 'Acesso bloqueado.'); renderView(); }, fail);
+  };
+  ACT['cli-excluir'] = function (el) {
+    if (!confirm('Excluir este cadastro? Só funciona se o cliente ainda não tiver lançamentos nem documentos.')) return;
+    deleteItem('clientes', el.getAttribute('data-id')).then(function () { closeSheet(); toast('Cadastro excluído.'); renderView(); }, fail);
+  };
+  ACT['cli-config'] = function () {
+    api('GET', 'clientes-config').then(function (k) {
+      openSheet('Configurar área dos clientes', '<h3 style="margin:0 0 6px">Endereço para os clientes</h3><div class="btn-row"><span class="kbd cli-link">' + esc(k.endereco) + '</span><button class="btn btn-sm" data-act="copy" data-text="' + esc(k.endereco) + '">' + icon('copy') + 'Copiar</button></div>' +
+        '<h3 style="margin:22px 0 6px">Entrar com o Google</h3><label class="order-on"><input type="checkbox" id="cc-google"' + (k.google ? ' checked' : '') + '><span>Mostrar o botão “Entrar com o Google” para clientes e equipe</span></label>' +
+        '<details class="alt-method" style="margin-top:8px"' + (k.google ? '' : ' open') + '><summary>Como preparar (uma vez, grátis)</summary><ol class="small" style="padding-left:18px"><li>Abra <b>console.cloud.google.com</b>, no mesmo projeto do Google Agenda se você já criou um.</li><li>Em <b>APIs e serviços &gt; Credenciais</b>, abra o ID do cliente OAuth do tipo Aplicativo da Web (ou crie um).</li><li>Em <b>URIs de redirecionamento autorizados</b>, acrescente este endereço, sem tirar o que já estiver lá:<br><span class="kbd cli-link">' + esc(k.google_uri) + '</span> <button class="btn btn-sm" data-act="copy" data-text="' + esc(k.google_uri) + '">Copiar</button></li><li>Em <b>Público-alvo</b>, escolha Externo e toque em <b>Publicar aplicativo</b>. Sem isso, só entram os e-mails de teste.</li><li>' + (k.tem_chave ? 'O ID e a chave já estão salvos aqui. Só preencha abaixo se tiver criado outros.' : 'Copie o ID do cliente e a chave secreta para os campos abaixo.') + '</li></ol>' +
+        '<div class="form-grid"><div class="field"><label for="cc-id">ID do cliente</label><input id="cc-id" type="text" autocomplete="off" value="' + esc(k.google_id) + '"></div><div class="field"><label for="cc-ch">Chave secreta</label><input id="cc-ch" type="password" autocomplete="new-password" placeholder="' + (k.tem_chave ? 'Já salva' : '') + '"></div></div></details>' +
+        '<h3 style="margin:22px 0 6px">Termo de uso e privacidade</h3><p class="tiny muted" style="margin:0 0 8px">O cliente aceita no primeiro acesso. Leia e ajuste ao seu contrato; se você mudar o texto, todos aceitam de novo.</p><textarea id="cc-termo" rows="10">' + esc(k.termo) + '</textarea>',
+        '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="cli-config-salvar">Salvar</button>');
+    }, fail);
+  };
+  ACT['cli-config-salvar'] = function () {
+    api('POST', 'clientes-config', { termo: $('#cc-termo').value, google_id: $('#cc-id').value.trim(), google_chave: $('#cc-ch').value.trim(), google: $('#cc-google').checked }).then(function () { closeSheet(); toast('Configuração salva.'); }, fail);
+  };
+  /* ================================================================== */
   /* Inicialização                                                       */
   /* ================================================================== */
-  var DATA_KEYS = ['conteudos', 'referencias', 'ganchos', 'pautas', 'datas', 'fontes', 'lancamentos', 'arquivos', 'compromissos', 'controles', 'paginas'];
+  var DATA_KEYS = ['conteudos', 'referencias', 'ganchos', 'pautas', 'datas', 'fontes', 'lancamentos', 'arquivos', 'compromissos', 'controles', 'paginas', 'documentos', 'clientes'];
   var lastSync = 0, syncing = false, dataSig = '';
   function applyData(data) {
     DATA_KEYS.forEach(function (k) { S[k] = arr(data[k]); });

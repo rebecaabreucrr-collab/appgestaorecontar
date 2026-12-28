@@ -19,7 +19,7 @@ class RCG_Google_OAuth {
 	/* Endereços (filtráveis para testes)                                  */
 	/* ------------------------------------------------------------------ */
 
-	private static function auth_url() {
+	public static function auth_url() {
 		return apply_filters( 'rcg_google_auth_url', 'https://accounts.google.com/o/oauth2/v2/auth' );
 	}
 	private static function token_url() {
@@ -165,7 +165,7 @@ class RCG_Google_OAuth {
 	/* Tokens                                                              */
 	/* ------------------------------------------------------------------ */
 
-	private static function token_request( $params ) {
+	public static function token_request( $params ) {
 		$c   = self::client();
 		$res = wp_remote_post(
 			self::token_url(),

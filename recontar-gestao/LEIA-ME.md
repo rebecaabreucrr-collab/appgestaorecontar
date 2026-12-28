@@ -267,3 +267,17 @@ Compromisso tem o campo "Como fazer / observações". Conteúdo abre numa janela
 
 ## Equipe
 Menu Equipe (só a gerente): cadastrar responsável com nome, usuário, e-mail e senha e marcar o que cada um pode ver. Cada pessoa entra com o próprio login e só vê e grava o que foi liberado.
+
+## Área dos clientes
+Endereço: `seusite/cliente` (se o site já tiver uma página com esse nome, o app usa `/app-cliente`; o endereço certo aparece em Clientes > Configurar). Cada cliente instala no celular como um aplicativo.
+- **Convidar**: Clientes > Novo cliente, com nome e e-mail. Aparece um link (vale 7 dias, serve uma vez) para copiar ou mandar pelo WhatsApp. O cliente cria a própria senha e aceita o termo. Esqueceu a senha: gere outro link.
+- **O cliente** lança, importa extrato e altera o próprio Financeiro, e envia e baixa documentos. Não vê o Gestão nem outros clientes.
+- **A gerente** abre "Ver área": vê tudo, exporta em PDF ou planilha, baixa e coloca documentos. Não altera o financeiro: o servidor recusa. Cada lado só altera ou apaga os documentos que colocou.
+- **A equipe**: em Equipe, marque "Clientes: ver o financeiro", "Clientes: baixar e colocar documentos" ou os dois, e escolha quais clientes.
+- **Bloquear** tira o acesso na hora e guarda os dados. Excluir só funciona em cadastro sem lançamentos nem documentos.
+- **Entrar com o Google** (grátis, opcional): passo a passo em Clientes > Configurar. Só entra e-mail já cadastrado. A gerente entra sempre com senha.
+- **Termo de uso e privacidade**: é um modelo; leia e ajuste antes de convidar o primeiro cliente.
+- **Backup**: os dados dos clientes não entram no backup do app; mantenha ligado o backup da hospedagem.
+- Quem administra o site e a hospedagem tem acesso técnico ao banco de dados. O "nunca edita" vale para o aplicativo.
+
+Teste da separação entre clientes (só em site de teste): `WP=/caminho php tests/clientes.php`.

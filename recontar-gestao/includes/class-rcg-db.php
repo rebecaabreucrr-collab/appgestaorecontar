@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.26.0';
+	const DB_VERSION = '1.27.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -152,6 +152,45 @@ class RCG_DB {
 		);
 	}
 
+	/**
+	 * Área dos clientes: tabelas à parte. Ficam fora de entities() de propósito, para nunca
+	 * passarem pelas rotas gerais do app, pelo backup nem pela restauração.
+	 */
+	public static function internas() {
+		return array(
+			'clientes'        => array(
+				'nome'      => 'text',
+				'pessoa'    => 'text',
+				'email'     => 'text',
+				'user_id'   => 'int',
+				'ativo'     => 'bool',
+				'convite'   => 'text',
+				'aceite'    => 'text',
+				'acesso_em' => 'text',
+				'config'    => 'md',
+				'extras'    => 'json',
+			),
+			'cli_lancamentos' => array_merge( array( 'cliente_id' => 'int' ), self::entities()['lancamentos'] ),
+			'cli_documentos'  => array(
+				'cliente_id'  => 'int',
+				'nome'        => 'text',
+				'categoria'   => 'text',
+				'competencia' => 'text',
+				'observacoes' => 'longtext',
+				'origem'      => 'text',
+				'autor'       => 'text',
+				'arquivo'     => 'json',
+				'visto'       => 'bool',
+				'extras'      => 'json',
+			),
+		);
+	}
+
+	private static function fields( $entity ) {
+		$e = self::entities();
+		return isset( $e[ $entity ] ) ? $e[ $entity ] : self::internas()[ $entity ];
+	}
+
 	public static function table( $entity ) {
 		global $wpdb;
 		return $wpdb->prefix . 'rcg_' . $entity;
@@ -179,7 +218,7 @@ class RCG_DB {
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		$charset = $wpdb->get_charset_collate();
 
-		foreach ( self::entities() as $entity => $fields ) {
+		foreach ( array_merge( self::entities(), self::internas() ) as $entity => $fields ) {
 			$table = self::table( $entity );
 			$cols  = "id bigint(20) unsigned NOT NULL AUTO_INCREMENT,\n";
 			foreach ( $fields as $name => $type ) {
@@ -187,7 +226,7 @@ class RCG_DB {
 			}
 			$cols .= "created_at datetime NULL DEFAULT NULL,\n";
 			$cols .= "updated_at datetime NULL DEFAULT NULL,\n";
-			$cols .= "PRIMARY KEY  (id)\n";
+			$cols .= 'PRIMARY KEY  (id)' . ( isset( $fields['cliente_id'] ) ? ",\nKEY cliente_id (cliente_id)" : '' ) . "\n";
 			dbDelta( "CREATE TABLE {$table} (\n{$cols}) {$charset};" );
 		}
 		update_option( 'rcg_db_version', self::DB_VERSION );
@@ -210,6 +249,7 @@ class RCG_DB {
 		self::seed();
 
 		RCG_App::add_rewrite_rules();
+		RCG_Cliente_App::regras();
 		flush_rewrite_rules();
 	}
 
@@ -565,7 +605,7 @@ class RCG_DB {
 	}
 
 	public static function prepare( $entity, $data, $partial = false ) {
-		$fields = self::entities()[ $entity ];
+		$fields = self::fields( $entity );
 		$row    = array();
 		foreach ( $fields as $name => $type ) {
 			if ( array_key_exists( $name, $data ) ) {
@@ -584,7 +624,7 @@ class RCG_DB {
 		if ( ! $row ) {
 			return null;
 		}
-		$fields    = self::entities()[ $entity ];
+		$fields    = self::fields( $entity );
 		$out       = array( 'id' => (int) $row['id'] );
 		foreach ( $fields as $name => $type ) {
 			$v = isset( $row[ $name ] ) ? $row[ $name ] : null;
@@ -621,6 +661,14 @@ class RCG_DB {
 			},
 			$rows ? $rows : array()
 		);
+	}
+
+	/** Linhas de um cliente só (tabelas cli_*). */
+	public static function do_cliente( $entity, $cid ) {
+		global $wpdb;
+		$table = self::table( $entity );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE cliente_id = %d ORDER BY id DESC", $cid ), ARRAY_A ); // phpcs:ignore
+		return array_map( function ( $r ) use ( $entity ) { return RCG_DB::format_row( $entity, $r ); }, $rows ? $rows : array() );
 	}
 
 	public static function get( $entity, $id ) {
