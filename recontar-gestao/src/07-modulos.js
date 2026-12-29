@@ -218,9 +218,8 @@
         ui: clone(normUI(st.ui)),
         c: normCustom(st.custom),
         dna: clone(S.dna),
-        tags: (function () { var fc = finCfg().categorias; return { perfis: PERFIS.slice(), plataformas: PLATAFORMAS.slice(), formatos: FORMATOS.slice(), linhas: LINHAS.slice(), objetivos: OBJETIVOS.slice(), hashtags: hashtagList(),
-          fin_receita: fc.receita.slice(), fin_fixa: fc.fixa.slice(), fin_variavel: fc.variavel.slice(), fin_investimento: fc.investimento.slice(), fin_socio: fc.socio.slice(), tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice(), formas: opcoes('fi.forma').map(function (o) { return o.t; }) }; })(), ren: [],
-        lt: { perfis: listToText(PERFIS), plataformas: listToText(PLATAFORMAS), formatos: listToText(FORMATOS), linhas: listToText(LINHAS), objetivos: listToText(OBJETIVOS), hashtags: hashtagList().join(' ') },
+        tags: { perfis: PERFIS.slice(), plataformas: PLATAFORMAS.slice(), formatos: FORMATOS.slice(), linhas: LINHAS.slice(), objetivos: OBJETIVOS.slice(), hashtags: hashtagList(),
+          tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice() }, ren: [],
         ck: {
           antes: CHECKLIST.filter(function (c) { return c.fase !== 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n'),
           depois: CHECKLIST.filter(function (c) { return c.fase === 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n')
@@ -258,37 +257,29 @@
       '<div class="field full"><span class="field-label">Mix ideal de linhas editoriais (%)</span><div class="form-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">' +
       LINHAS.map(function (l) { return inputField(l, 's.mix.' + l, 'number'); }).join('') + '</div><div class="help">Soma atual: ' + mixSum + '%. Sugestão: 50% educacional, 30% bastidores + vendas, 20% inspiracional/humor.</div></div></div>';
 
-    var fincats = '<p class="small muted">Categorias usadas nos lançamentos. Renomear atualiza os lançamentos que já usam.</p>' +
-      [['fin_receita', 'Receitas (serviços)'], ['fin_fixa', 'Despesas fixas'], ['fin_variavel', 'Despesas variáveis'], ['fin_investimento', 'Investimentos'], ['fin_socio', 'Sócio'], ['formas', 'Formas de pagamento']].map(function (g) { return tagEditor(g[0], g[1], D.tags[g[0]]); }).join('');
-
-    var checklist = '<div class="form-grid">' + inputField('Antes de postar (um item por linha)', 'ck.antes', 'textarea', { rows: 7 }) + inputField('Depois de postar', 'ck.depois', 'textarea', { rows: 7 }) + '</div>';
-
-
     var dados = '<h3 style="margin-bottom:6px">Importar do Notion</h3><p class="small muted">No Notion: “Planejamento de conteúdo” → ••• → <b>Exportar</b> → <b>Markdown e CSV</b>. Descompacte e escolha o arquivo <span class="kbd">.csv</span>. Só entra o que ainda não foi postado; o que já existe é ignorado.</p>' +
       '<label class="btn btn-sm">' + icon('upload') + 'Escolher CSV do Notion<input type="file" accept=".csv,text/csv" data-file="csv" hidden></label>' +
       '<h3 style="margin:18px 0 6px">Backup</h3><p class="small muted">Baixe uma cópia completa (recomendado 1x por mês).</p><div class="btn-row">' +
-      '<button class="btn btn-sm" data-act="backup">' + icon('download') + 'Baixar backup</button><label class="btn btn-sm">' + icon('upload') + 'Restaurar backup<input type="file" accept=".json,application/json" data-file="restore" hidden></label>' +
-      '<button class="btn btn-sm" data-act="export-csv">' + icon('download') + 'Exportar conteúdos (CSV)</button></div>';
+      '<button class="btn btn-sm" data-act="backup">' + icon('download') + 'Baixar backup</button><label class="btn btn-sm">' + icon('upload') + 'Restaurar backup<input type="file" accept=".json,application/json" data-file="restore" hidden></label></div>';
 
-    var conta = '<div class="btn-row"><a class="btn btn-sm" href="#/instalar">' + icon('phone') + 'Instalar no celular</a><a class="btn btn-sm" href="' + esc(CFG.adminUrl) + '">Painel do WordPress</a><a class="btn btn-sm btn-danger" href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + 'Sair</a></div>' +
-      '<h3 style="margin:18px 0 6px">Atualizações</h3><div id="upd-box"><p class="small muted">Versão instalada: <b>' + esc(CFG.version) + '</b>. O app se atualiza sozinho (o plugin verifica de hora em hora).</p>' +
-      '<button class="btn btn-sm" data-act="upd-now">' + icon('download') + 'Buscar atualização agora</button></div>';
+    var atualiza = '<button class="btn btn-sm" data-act="upd-now">' + icon('download') + 'Buscar atualização agora</button>';
+    var conta = '<div class="btn-row"><a class="btn btn-sm" href="' + esc(CFG.adminUrl) + '">Painel do WordPress</a>' + atualiza + '</div>' +
+      '<p class="small muted" style="margin:10px 0 0">Versão instalada: <b>' + esc(CFG.version) + '</b>. O app se atualiza sozinho.</p>';
 
     var body = cfgBackBar(r) + '<div class="cfg-list">' +
       cfgSec('aparencia', 'Aparência', 'Cores, tema, tipo de letra e tamanho do texto', aparencia) +
       cfgSec('inicio', 'Tela inicial', 'Marque o que aparece no Início; segure e arraste para mudar a ordem', cfgInicio()) +
       cfgSec('dna', 'DNA de marca', 'Quem você é, público, serviços, tom de voz', dna) +
       cfgSec('metas', 'Metas', 'Conteúdos por semana e mix de linhas editoriais', metas) +
-      cfgSec('fincats', 'Categorias do financeiro', 'Receitas, despesas fixas e variáveis, investimentos, sócio e formas de pagamento', fincats) +
       cfgSec('etapas', 'Etapas do fluxo', 'Ordem, nome e cor de cada etapa; adicionar ou excluir etapas', cfgEtapas()) +
       cfgSec('nomes', 'Nomes do menu e das páginas', 'Renomear módulos, páginas, subtítulo e saudação', cfgNomes()) +
       cfgSec('metricas', 'Métricas dos resultados', 'Campos que você anota depois de postar', cfgMetricas()) +
       cfgSec('finpainel', 'Painel financeiro', 'Quais blocos aparecem e em que ordem', cfgFinBlocos()) +
       cfgSec('comercial', 'Comercial (Calendly)', 'Links de agendamento e próximas reuniões', comercialSection(D)) +
       (RCG.crm && RCG.crm.config.canSystemAdmin ? cfgSec('crm', 'Administração do CRM', 'Usuários e acessos, integrações, automações, auditoria, segurança e atualizações do CRM',
-        '<p class="small muted">Tudo o que antes ficava na aba Administração do CRM.</p><a class="btn btn-primary" href="#/crm-admin">Abrir administração do CRM</a>') : '') +
+        '<a class="btn btn-primary" href="#/crm-admin">Abrir administração do CRM</a>') : '') +
       cfgSec('dados', 'Importar e backup', 'Trazer do Notion, baixar ou restaurar dados', dados) +
-      cfgSec('conta', 'Conta e app', 'Instalar no celular, WordPress e sair', conta) + '</div>' +
+      cfgSec('conta', 'WordPress e atualizações', 'Versão instalada e painel do site', conta) + '</div>' +
       '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : 'Tudo salvo') + '</span>' + (r.q.back ? '<button class="btn" data-act="cfg-back">' + icon('back') + 'Voltar</button>' : '') + '<button class="btn btn-primary" data-act="save-cfg">' + (r.q.back ? 'Salvar e voltar' : 'Salvar configurações') + '</button></div>';
 
     return {
@@ -330,10 +321,9 @@
     };
     var payload = {
       ui: D.ui, calendly: D.s.calendly, claude_url: D.s.claude_url, marca: D.s.marca, cor: D.s.cor, cor2: D.s.cor2, meta_semanal: D.s.meta_semanal, mix: D.s.mix,
-      listas: { perfis: D.tags.perfis, plataformas: D.tags.plataformas, formatos: D.tags.formatos, linhas: D.tags.linhas, objetivos: D.tags.objetivos, tipos_gancho: D.tags.tipos_gancho, gostei: D.tags.gostei, formas: D.tags.formas },
+      listas: { perfis: D.tags.perfis, plataformas: D.tags.plataformas, formatos: D.tags.formatos, linhas: D.tags.linhas, objetivos: D.tags.objetivos, tipos_gancho: D.tags.tipos_gancho, gostei: D.tags.gostei, formas: opcoes('fi.forma').map(function (o) { return o.t; }) },
       custom: D.c,
       hashtags: D.tags.hashtags,
-      fin: { categorias: { receita: D.tags.fin_receita, fixa: D.tags.fin_fixa, variavel: D.tags.fin_variavel, investimento: D.tags.fin_investimento, socio: D.tags.fin_socio } },
       checklist: mk(D.ck.antes, 'Antes de postar').concat(mk(D.ck.depois, 'Depois de postar'))
     };
     el.disabled = true;
@@ -399,7 +389,7 @@
     var g = e.target && e.target.getAttribute && e.target.getAttribute('data-tag-new');
     if (g && e.key === 'Enter') { e.preventDefault(); ACT['tag-add'](e.target.nextElementSibling); }
   });
-  /** Renomear uma etiqueta atualiza os conteúdos e lançamentos que já usavam o nome antigo. */
+  /** Renomear uma etiqueta atualiza os conteúdos que já usavam o nome antigo. */
   function applyRenames(ren) {
     if (!arr(ren).length) return Promise.resolve(0);
     var FIELD = { perfis: 'perfis', plataformas: 'plataformas', formatos: 'formatos', objetivos: 'objetivos', linhas: 'linha_editorial' };
@@ -418,16 +408,6 @@
       var t = h.tipo;
       ren.forEach(function (r) { if (r.g === 'tipos_gancho' && t === r.de) t = r.para; });
       if (t !== h.tipo) jobs.push(function () { return api('PUT', 'ganchos/' + h.id, { tipo: t }).then(function (s) { Object.assign(h, s); }); });
-    });
-    lancs().forEach(function (l) {
-      var fo = l.forma;
-      ren.forEach(function (r) { if (r.g === 'formas' && fo === r.de) fo = r.para; });
-      if (fo !== l.forma) jobs.push(function () { return api('PUT', 'lancamentos/' + l.id, { forma: fo }).then(function (s) { Object.assign(l, s); }); });
-    });
-    lancs().forEach(function (l) {
-      var cat = l.categoria;
-      ren.forEach(function (r) { if (r.g.indexOf('fin_') === 0 && cat === r.de) cat = r.para; });
-      if (cat !== l.categoria) jobs.push(function () { return api('PUT', 'lancamentos/' + l.id, { categoria: cat }).then(function (s) { Object.assign(l, s); }); });
     });
     return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return jobs.length; });
   }

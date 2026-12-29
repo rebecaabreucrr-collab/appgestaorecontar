@@ -109,6 +109,7 @@ class RCG_Clientes {
 		$rota( $c . '/settings', 'POST, PUT', 'salvar_settings', $por( 'mexe_fin' ) );
 		$rota( $c . '/lancamentos', 'POST', 'lanc_criar', $por( 'mexe_fin' ) );
 		$rota( $c . '/lancamentos/bulk', 'POST', 'lanc_varios', $por( 'mexe_fin' ) );
+		$rota( $c . '/lancamentos/nome', 'POST', 'lanc_nome', $por( 'mexe_fin' ) );
 		$rota( $c . '/lancamentos/(?P<id>\d+)', 'POST, PUT, PATCH', 'lanc_mudar', $por( 'mexe_fin' ) );
 		$rota( $c . '/lancamentos/(?P<id>\d+)', 'DELETE', 'lanc_apagar', $por( 'mexe_fin' ) );
 		$rota( $c . '/precos', 'POST', 'preco_criar', $por( 'mexe_fin' ) );
@@ -426,6 +427,10 @@ class RCG_Clientes {
 			}
 		}
 		return rest_ensure_response( array_values( array_filter( $out ) ) );
+	}
+
+	public static function lanc_nome( WP_REST_Request $req ) {
+		return RCG_Fin::renomear( 'cli_lancamentos', (array) $req->get_json_params(), (int) $req['cid'] );
 	}
 
 	public static function lanc_mudar( WP_REST_Request $req ) {

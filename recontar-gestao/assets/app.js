@@ -2014,35 +2014,7 @@
     else document.documentElement.removeAttribute('data-theme');
   }
 
-  VIEWS.config = function () {
-    if (UI.draftKey !== '~cfg') { UI.draftKey = '~cfg'; UI.draft = clone(S.settings); UI.draft.mix = UI.draft.mix || {}; }
-    var t = getTheme();
-    var mixSum = LINHAS.reduce(function (a, l) { return a + num(UI.draft.mix[l]); }, 0);
-    var body = '<div class="grid grid-2">' +
-      '<section class="card"><h2 style="margin-bottom:12px">Marca e metas</h2><div class="form-grid">' +
-      inputField('Nome da marca', 'marca', 'text') +
-      '<div class="field"><label for="f-cor">Cor principal</label><input id="f-cor" type="color" data-bind="cor" value="' + esc(UI.draft.cor || '#04316A') + '"></div>' +
-      inputField('Meta de conteúdos por semana', 'meta_semanal', 'number', { full: true }) +
-      '<div class="field full"><span class="field-label">Mix ideal de linhas editoriais (%)</span><div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
-      LINHAS.map(function (l) { return inputField(l, 'mix.' + l, 'number'); }).join('') + '</div><div class="help">Soma atual: ' + mixSum + '%. Sugestão para crescer com vendas: 50% educacional, 30% bastidores + vendas, 20% inspiracional/humor.</div></div>' +
-      '</div><div class="btn-row" style="margin-top:14px"><button class="btn btn-primary" data-act="save-settings">Salvar</button></div></section>' +
-      '<section class="card"><h2 style="margin-bottom:12px">Aparência</h2><div class="seg">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(function (o) { return '<button aria-selected="' + (t === o[0]) + '" data-act="theme" data-t="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-      googleSection() +
-      '<h2 style="margin:22px 0 10px">Importar do Notion</h2><p class="small muted">No Notion, abra “Planejamento de conteúdo” → ••• → <b>Exportar</b> → formato <b>Markdown e CSV</b>. Descompacte e escolha o arquivo <span class="kbd">.csv</span>. Conteúdos que já existem (mesmo título e data) são ignorados.</p>' +
-      '<label class="btn">' + icon('upload') + 'Escolher CSV do Notion<input type="file" accept=".csv,text/csv" data-file="csv" hidden></label>' +
-      '<h2 style="margin:22px 0 10px">Backup</h2><p class="small muted">Baixe uma cópia completa dos dados do app (recomendado 1x por mês).</p><div class="btn-row">' +
-      '<button class="btn" data-act="backup">' + icon('download') + 'Baixar backup</button><label class="btn">' + icon('upload') + 'Restaurar backup<input type="file" accept=".json,application/json" data-file="restore" hidden></label>' +
-      '<button class="btn" data-act="export-csv">' + icon('download') + 'Exportar conteúdos (CSV)</button></div>' +
-      '<h2 style="margin:22px 0 10px">Conta</h2><div class="btn-row"><a class="btn" href="' + esc(CFG.adminUrl) + '">Painel do WordPress</a><a class="btn btn-danger" href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + 'Sair</a></div>' +
-      '<p class="tiny muted" style="margin-top:16px">Recontar Gestão v' + esc(CFG.version) + '</p></section></div>';
-    return { title: 'Configurações', body: body };
-  };
   ACT.theme = function (el) { var t = el.getAttribute('data-t'); try { localStorage.setItem('rcg-theme', t); } catch (e) { /* privado */ } applyTheme(t); renderView(); };
-  ACT['save-settings'] = function () {
-    api('POST', 'settings', UI.draft).then(function (s) {
-      S.settings = s; CFG.marca = s.marca; document.documentElement.style.setProperty('--brand', s.cor); toast('Configurações salvas.'); render();
-    }, fail);
-  };
   ACT.backup = function () {
     api('GET', 'backup').then(function (data) { download('recontar-backup-' + todayISO() + '.json', JSON.stringify(data, null, 1), 'application/json'); }, fail);
   };
@@ -2387,9 +2359,8 @@
         ui: clone(normUI(st.ui)),
         c: normCustom(st.custom),
         dna: clone(S.dna),
-        tags: (function () { var fc = finCfg().categorias; return { perfis: PERFIS.slice(), plataformas: PLATAFORMAS.slice(), formatos: FORMATOS.slice(), linhas: LINHAS.slice(), objetivos: OBJETIVOS.slice(), hashtags: hashtagList(),
-          fin_receita: fc.receita.slice(), fin_fixa: fc.fixa.slice(), fin_variavel: fc.variavel.slice(), fin_investimento: fc.investimento.slice(), fin_socio: fc.socio.slice(), tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice(), formas: opcoes('fi.forma').map(function (o) { return o.t; }) }; })(), ren: [],
-        lt: { perfis: listToText(PERFIS), plataformas: listToText(PLATAFORMAS), formatos: listToText(FORMATOS), linhas: listToText(LINHAS), objetivos: listToText(OBJETIVOS), hashtags: hashtagList().join(' ') },
+        tags: { perfis: PERFIS.slice(), plataformas: PLATAFORMAS.slice(), formatos: FORMATOS.slice(), linhas: LINHAS.slice(), objetivos: OBJETIVOS.slice(), hashtags: hashtagList(),
+          tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice() }, ren: [],
         ck: {
           antes: CHECKLIST.filter(function (c) { return c.fase !== 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n'),
           depois: CHECKLIST.filter(function (c) { return c.fase === 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n')
@@ -2427,37 +2398,29 @@
       '<div class="field full"><span class="field-label">Mix ideal de linhas editoriais (%)</span><div class="form-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">' +
       LINHAS.map(function (l) { return inputField(l, 's.mix.' + l, 'number'); }).join('') + '</div><div class="help">Soma atual: ' + mixSum + '%. Sugestão: 50% educacional, 30% bastidores + vendas, 20% inspiracional/humor.</div></div></div>';
 
-    var fincats = '<p class="small muted">Categorias usadas nos lançamentos. Renomear atualiza os lançamentos que já usam.</p>' +
-      [['fin_receita', 'Receitas (serviços)'], ['fin_fixa', 'Despesas fixas'], ['fin_variavel', 'Despesas variáveis'], ['fin_investimento', 'Investimentos'], ['fin_socio', 'Sócio'], ['formas', 'Formas de pagamento']].map(function (g) { return tagEditor(g[0], g[1], D.tags[g[0]]); }).join('');
-
-    var checklist = '<div class="form-grid">' + inputField('Antes de postar (um item por linha)', 'ck.antes', 'textarea', { rows: 7 }) + inputField('Depois de postar', 'ck.depois', 'textarea', { rows: 7 }) + '</div>';
-
-
     var dados = '<h3 style="margin-bottom:6px">Importar do Notion</h3><p class="small muted">No Notion: “Planejamento de conteúdo” → ••• → <b>Exportar</b> → <b>Markdown e CSV</b>. Descompacte e escolha o arquivo <span class="kbd">.csv</span>. Só entra o que ainda não foi postado; o que já existe é ignorado.</p>' +
       '<label class="btn btn-sm">' + icon('upload') + 'Escolher CSV do Notion<input type="file" accept=".csv,text/csv" data-file="csv" hidden></label>' +
       '<h3 style="margin:18px 0 6px">Backup</h3><p class="small muted">Baixe uma cópia completa (recomendado 1x por mês).</p><div class="btn-row">' +
-      '<button class="btn btn-sm" data-act="backup">' + icon('download') + 'Baixar backup</button><label class="btn btn-sm">' + icon('upload') + 'Restaurar backup<input type="file" accept=".json,application/json" data-file="restore" hidden></label>' +
-      '<button class="btn btn-sm" data-act="export-csv">' + icon('download') + 'Exportar conteúdos (CSV)</button></div>';
+      '<button class="btn btn-sm" data-act="backup">' + icon('download') + 'Baixar backup</button><label class="btn btn-sm">' + icon('upload') + 'Restaurar backup<input type="file" accept=".json,application/json" data-file="restore" hidden></label></div>';
 
-    var conta = '<div class="btn-row"><a class="btn btn-sm" href="#/instalar">' + icon('phone') + 'Instalar no celular</a><a class="btn btn-sm" href="' + esc(CFG.adminUrl) + '">Painel do WordPress</a><a class="btn btn-sm btn-danger" href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + 'Sair</a></div>' +
-      '<h3 style="margin:18px 0 6px">Atualizações</h3><div id="upd-box"><p class="small muted">Versão instalada: <b>' + esc(CFG.version) + '</b>. O app se atualiza sozinho (o plugin verifica de hora em hora).</p>' +
-      '<button class="btn btn-sm" data-act="upd-now">' + icon('download') + 'Buscar atualização agora</button></div>';
+    var atualiza = '<button class="btn btn-sm" data-act="upd-now">' + icon('download') + 'Buscar atualização agora</button>';
+    var conta = '<div class="btn-row"><a class="btn btn-sm" href="' + esc(CFG.adminUrl) + '">Painel do WordPress</a>' + atualiza + '</div>' +
+      '<p class="small muted" style="margin:10px 0 0">Versão instalada: <b>' + esc(CFG.version) + '</b>. O app se atualiza sozinho.</p>';
 
     var body = cfgBackBar(r) + '<div class="cfg-list">' +
       cfgSec('aparencia', 'Aparência', 'Cores, tema, tipo de letra e tamanho do texto', aparencia) +
       cfgSec('inicio', 'Tela inicial', 'Marque o que aparece no Início; segure e arraste para mudar a ordem', cfgInicio()) +
       cfgSec('dna', 'DNA de marca', 'Quem você é, público, serviços, tom de voz', dna) +
       cfgSec('metas', 'Metas', 'Conteúdos por semana e mix de linhas editoriais', metas) +
-      cfgSec('fincats', 'Categorias do financeiro', 'Receitas, despesas fixas e variáveis, investimentos, sócio e formas de pagamento', fincats) +
       cfgSec('etapas', 'Etapas do fluxo', 'Ordem, nome e cor de cada etapa; adicionar ou excluir etapas', cfgEtapas()) +
       cfgSec('nomes', 'Nomes do menu e das páginas', 'Renomear módulos, páginas, subtítulo e saudação', cfgNomes()) +
       cfgSec('metricas', 'Métricas dos resultados', 'Campos que você anota depois de postar', cfgMetricas()) +
       cfgSec('finpainel', 'Painel financeiro', 'Quais blocos aparecem e em que ordem', cfgFinBlocos()) +
       cfgSec('comercial', 'Comercial (Calendly)', 'Links de agendamento e próximas reuniões', comercialSection(D)) +
       (RCG.crm && RCG.crm.config.canSystemAdmin ? cfgSec('crm', 'Administração do CRM', 'Usuários e acessos, integrações, automações, auditoria, segurança e atualizações do CRM',
-        '<p class="small muted">Tudo o que antes ficava na aba Administração do CRM.</p><a class="btn btn-primary" href="#/crm-admin">Abrir administração do CRM</a>') : '') +
+        '<a class="btn btn-primary" href="#/crm-admin">Abrir administração do CRM</a>') : '') +
       cfgSec('dados', 'Importar e backup', 'Trazer do Notion, baixar ou restaurar dados', dados) +
-      cfgSec('conta', 'Conta e app', 'Instalar no celular, WordPress e sair', conta) + '</div>' +
+      cfgSec('conta', 'WordPress e atualizações', 'Versão instalada e painel do site', conta) + '</div>' +
       '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : 'Tudo salvo') + '</span>' + (r.q.back ? '<button class="btn" data-act="cfg-back">' + icon('back') + 'Voltar</button>' : '') + '<button class="btn btn-primary" data-act="save-cfg">' + (r.q.back ? 'Salvar e voltar' : 'Salvar configurações') + '</button></div>';
 
     return {
@@ -2499,10 +2462,9 @@
     };
     var payload = {
       ui: D.ui, calendly: D.s.calendly, claude_url: D.s.claude_url, marca: D.s.marca, cor: D.s.cor, cor2: D.s.cor2, meta_semanal: D.s.meta_semanal, mix: D.s.mix,
-      listas: { perfis: D.tags.perfis, plataformas: D.tags.plataformas, formatos: D.tags.formatos, linhas: D.tags.linhas, objetivos: D.tags.objetivos, tipos_gancho: D.tags.tipos_gancho, gostei: D.tags.gostei, formas: D.tags.formas },
+      listas: { perfis: D.tags.perfis, plataformas: D.tags.plataformas, formatos: D.tags.formatos, linhas: D.tags.linhas, objetivos: D.tags.objetivos, tipos_gancho: D.tags.tipos_gancho, gostei: D.tags.gostei, formas: opcoes('fi.forma').map(function (o) { return o.t; }) },
       custom: D.c,
       hashtags: D.tags.hashtags,
-      fin: { categorias: { receita: D.tags.fin_receita, fixa: D.tags.fin_fixa, variavel: D.tags.fin_variavel, investimento: D.tags.fin_investimento, socio: D.tags.fin_socio } },
       checklist: mk(D.ck.antes, 'Antes de postar').concat(mk(D.ck.depois, 'Depois de postar'))
     };
     el.disabled = true;
@@ -2568,7 +2530,7 @@
     var g = e.target && e.target.getAttribute && e.target.getAttribute('data-tag-new');
     if (g && e.key === 'Enter') { e.preventDefault(); ACT['tag-add'](e.target.nextElementSibling); }
   });
-  /** Renomear uma etiqueta atualiza os conteúdos e lançamentos que já usavam o nome antigo. */
+  /** Renomear uma etiqueta atualiza os conteúdos que já usavam o nome antigo. */
   function applyRenames(ren) {
     if (!arr(ren).length) return Promise.resolve(0);
     var FIELD = { perfis: 'perfis', plataformas: 'plataformas', formatos: 'formatos', objetivos: 'objetivos', linhas: 'linha_editorial' };
@@ -2587,16 +2549,6 @@
       var t = h.tipo;
       ren.forEach(function (r) { if (r.g === 'tipos_gancho' && t === r.de) t = r.para; });
       if (t !== h.tipo) jobs.push(function () { return api('PUT', 'ganchos/' + h.id, { tipo: t }).then(function (s) { Object.assign(h, s); }); });
-    });
-    lancs().forEach(function (l) {
-      var fo = l.forma;
-      ren.forEach(function (r) { if (r.g === 'formas' && fo === r.de) fo = r.para; });
-      if (fo !== l.forma) jobs.push(function () { return api('PUT', 'lancamentos/' + l.id, { forma: fo }).then(function (s) { Object.assign(l, s); }); });
-    });
-    lancs().forEach(function (l) {
-      var cat = l.categoria;
-      ren.forEach(function (r) { if (r.g.indexOf('fin_') === 0 && cat === r.de) cat = r.para; });
-      if (cat !== l.categoria) jobs.push(function () { return api('PUT', 'lancamentos/' + l.id, { categoria: cat }).then(function (s) { Object.assign(l, s); }); });
     });
     return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return jobs.length; });
   }
@@ -4329,7 +4281,7 @@
     return '<button type="button" class="dd" data-act="dd" data-lista="' + esc(lista) + '"' + (multi ? ' data-multi="1"' : '') + ' ' + alvo + '>' + ddDentro(lista, valor, multi) + '</button>';
   }
   var ddPop = null, ddPend = false;
-  function ddFechar(rerender) { if (ddPop) { ddPop.el.remove(); ddPop = null; if (rerender) { ddPend = false; renderView(); } } }
+  function ddFechar(rerender) { if (ddPop) { ddRenomear(); ddPop.el.remove(); ddPop = null; if (rerender) { ddPend = false; renderView(); } } }
   // Outros alvos: data-alvo="filtro" (filtro da tela, em UI[grupo][chave]) e DD_ALVO[nome] (ex.: linhas do extrato).
   var DD_ALVO = {}, DD_JUNTO = {}, DD_RASCUNHO = {}, FILTRO_MUDOU = {};
   function ddRe(b) { return b.hasAttribute('data-ent') || b.getAttribute('data-alvo') === 'filtro'; }
@@ -4373,6 +4325,32 @@
     if (mudou && !x && DD_JUNTO[ent]) { var junto = DD_JUNTO[ent](it, k, v, antes); Object.assign(it, junto); Object.assign(body, junto); }
     api('PUT', ent + '/' + it.id, body).then(function (s) { Object.assign(it, s); if (ent === 'compromissos') gInvalidate(); }, fail);
   }
+  // Mudar o nome de uma categoria ou forma de pagamento: fica junto da cor, e os lançamentos que já usam acompanham.
+  function ddTemNome(lista) { return /^fi\.(cat\.|forma$)/.test(lista); }
+  function ddRenomear() {
+    var p = ddPop, inp = p && p.el.querySelector('[data-nome]'); if (!inp || p.mudando) return;
+    var lista = p.lista, ops = opcoes(lista).slice(), i = +inp.getAttribute('data-nome'), de = ops[i] && ops[i].t, para = inp.value.replace(/\s+/g, ' ').trim();
+    if (!de || !para || para === de) return;
+    if (ops.some(function (o, j) { return j !== i && o.t.toLowerCase() === para.toLowerCase(); })) { inp.value = de; toast('Já existe uma opção com esse nome.', true); return; }
+    p.mudando = true;
+    var k = lista === 'fi.forma' ? 'forma' : 'categoria', usa = lancs().filter(function (l) { return l[k] === de && (k === 'forma' || listaCat(l) === lista); });
+    ops[i] = { t: para, c: ops[i].c };
+    opcSalvar(lista, ops).then(function () {
+      if (!opcoes(lista).some(function (o) { return o.t === para; })) return; // não gravou: o aviso já apareceu
+      if (UI.draftKey === '~lanc' && UI.draft && UI.draft[k] === de) UI.draft[k] = para;
+      if (k === 'categoria' && UI.lan.cat === de) UI.lan.cat = para;
+      if (k === 'forma' && UI.lan.forma === de) UI.lan.forma = para;
+      return (usa.length ? api('POST', 'lancamentos/nome', { campo: k, de: de, para: para, ids: usa.map(function (l) { return l.id; }) }) : Promise.resolve()).then(function () {
+        usa.forEach(function (l) { l[k] = para; });
+        toast('Nome mudado' + (usa.length ? ' em ' + usa.length + (usa.length === 1 ? ' lançamento' : ' lançamentos') : '') + '.');
+      });
+    }).catch(fail).then(function () {
+      p.mudando = false;
+      if (ddPop === p) { p.corDe = -1; ddDesenhar(); if (document.contains(p.btn)) p.btn.innerHTML = p.btn.getAttribute('data-alvo') === 'filtro' ? filtroDentro(p.btn) : ddDentro(lista, ddValor(p.btn), p.multi); }
+      else if (UI.draftKey === '~lanc') $all('.sheet-body .dd[data-lista="' + lista + '"]').forEach(function (b) { b.innerHTML = ddDentro(lista, ddValor(b), false); });
+      if (!$('.overlay') && !ddPop) renderView();
+    });
+  }
   function ddDesenhar() {
     var p = ddPop, lista = p.lista, sel = p.multi ? arr(ddValor(p.btn)) : [ddValor(p.btn)];
     var q = p.el.querySelector('.dd-busca').value.trim().toLowerCase();
@@ -4384,10 +4362,10 @@
       var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
       grupo = o.g;
       return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
-        '<button type="button" class="dd-cor" data-i="' + i + '" aria-label="Cor de ' + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
+        '<button type="button" class="dd-cor" data-i="' + i + '" title="' + (ddTemNome(lista) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (ddTemNome(lista) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
         '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(opcNome(lista, o.t)) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
-          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)"></div>' : '');
+          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista) ? '<input type="text" class="dd-nome" maxlength="60" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
     }).join('') + (q && !existe && !p.el.classList.contains('dd-fixa') ? '<button type="button" class="dd-criar">' + icon('plus') + 'Criar “' + esc(p.el.querySelector('.dd-busca').value.trim()) + '”</button>' : '') +
       (!ops.length && !q ? '<p class="tiny muted" style="padding:6px 10px">Nenhuma opção ainda. Escreva acima para criar.</p>' : '');
   }
@@ -4437,7 +4415,9 @@
         ops.splice(i, 1); opcSalvar(lista, ops).then(ddDesenhar);
       }
     });
+    el.addEventListener('keydown', function (e) { if (e.target.hasAttribute('data-nome') && e.key === 'Enter') { e.preventDefault(); ddRenomear(); } });
     el.addEventListener('change', function (e) {
+      if (e.target.hasAttribute('data-nome')) { ddRenomear(); return; }
       var h = e.target.getAttribute('data-cor-hex'); if (h === null) return;
       var v = e.target.value.trim(); if (v[0] !== '#') v = '#' + v;
       if (!isHex(v)) { toast('Use um código como #D33B76.', true); return; }
@@ -5379,7 +5359,7 @@
   }
   function cfgInicio() {
     var u = UI.draft.ui;
-    return '<p class="small muted">Marque o que aparece na tela inicial. Para mudar a ordem, segure um item e arraste.</p><div class="order-list" data-sort="ui-blk">' +
+    return '<div class="order-list" data-sort="ui-blk">' +
       u.blocos.map(function (k, i) { return moveRow('', i, u.blocos.length, BLOCOS[k][0], BLOCOS[k][1], u.blocos_off.indexOf(k) < 0, 'ui-blk-on'); }).join('') + '</div>';
   }
   function uiChanged() { markDirty(); refreshShell(); renderView(); }
@@ -5461,8 +5441,11 @@
     c.fin_blocos = arr(c.fin_blocos).filter(function (k) { return FIN_BLOCOS[k]; });
     FIN_ORDEM.forEach(function (k) { if (c.fin_blocos.indexOf(k) < 0) c.fin_blocos.push(k); });
     c.fin_off = arr(c.fin_off);
+    c.fin_blocos = c.fin_blocos.filter(function (k) { return !finRepete(c, k); }).concat(c.fin_blocos.filter(function (k) { return finRepete(c, k); }));
     return c;
   }
+  /** Blocos que repetem outro do painel (o lucro já está em Receitas e despesas; fixas e variáveis, na DRE): só aparecem para quem deixou ligado. */
+  function finRepete(c, k) { return (k === 'composicao' || k === 'lucro') && c.fin_off.indexOf(k) >= 0; }
   function applyMore() {
     var st = S.settings || {}, c = normCustom(st.custom), L = st.listas || {};
     ETAPAS.length = 0;
@@ -5512,7 +5495,7 @@
   function nextCor(cor) { return CORES[(CORES.indexOf(cor) + 1) % CORES.length]; }
   function cfgEtapas() {
     var c = UI.draft.c, o = c.etapa_ordem;
-    return '<p class="small muted">Segure uma etapa e arraste para mudar a ordem; mude o nome e a cor (toque no quadrado de cor para abrir a paleta). <b>Ideia</b> é sempre a primeira e <b>Postado</b> a última; <b>Roteiro</b> e <b>Pronto</b> não podem ser excluídas porque têm automações (roteiro, data da postagem e lembrete).</p><div class="etapa-ed" data-sort="etapas">' +
+    return '<p class="small muted"><b>Ideia</b> é sempre a primeira e <b>Postado</b> a última. <b>Roteiro</b> e <b>Pronto</b> não saem porque têm automações. Os posts de uma etapa excluída vão para a etapa anterior.</p><div class="etapa-ed" data-sort="etapas">' +
       o.map(function (e, i) {
         var fixo = e === 'Ideia' || e === 'Postado';
         return '<div class="etapa-row"' + (fixo ? '' : ' data-sort-item') + '><span class="tiny muted etapa-n">' + (i + 1) + '</span>' +
@@ -5520,8 +5503,7 @@
           '<input type="text" data-bind="c.etapas.' + esc(e) + '.n" value="' + esc(c.etapas[e].n) + '" aria-label="Nome da etapa" maxlength="30">' +
           '<span class="etapa-acoes">' + (fixo ? '' : '<span class="order-grip" aria-hidden="true">' + icon('menu') + '</span>') +
           (ETAPA_FIXA[e] ? '<span class="btn-icon btn-sm" title="Não pode ser excluída"></span>' : '<button type="button" class="btn btn-ghost btn-icon btn-sm" data-act="c-etapa-del" data-e="' + esc(e) + '" aria-label="Excluir">' + icon('trash') + '</button>') + '</span></div>';
-      }).join('') + '</div><div class="tag-add" style="margin-top:10px"><input type="text" id="etapa-nova" placeholder="Nova etapa (ex.: Aprovação)" maxlength="30"><button type="button" class="btn btn-sm" data-act="c-etapa-add">' + icon('plus') + 'Adicionar</button></div>' +
-      '<p class="tiny muted" style="margin-top:8px">Ao excluir uma etapa, os posts que estavam nela vão para a etapa anterior quando você salvar.</p>';
+      }).join('') + '</div><div class="tag-add" style="margin-top:10px"><input type="text" id="etapa-nova" placeholder="Nova etapa (ex.: Aprovação)" maxlength="30"><button type="button" class="btn btn-sm" data-act="c-etapa-add">' + icon('plus') + 'Adicionar</button></div>';
   }
   ACT['c-etapa-del'] = function (el) {
     var e = el.getAttribute('data-e'), o = UI.draft.c.etapa_ordem;
@@ -5557,11 +5539,12 @@
   function cfgNomes() {
     var n = UI.draft.c.nomes;
     var f = function (k, label) { return '<div class="field"><label for="nm-' + k.replace(/\W/g, '') + '">' + esc(label) + '</label><input id="nm-' + k.replace(/\W/g, '') + '" type="text" maxlength="40" data-bind="c.nomes.' + k + '" value="' + esc(n[k]) + '" placeholder="' + esc(DEF_NOMES[k]) + '"></div>'; };
-    return '<p class="small muted">Os nomes que aparecem no menu, nas abas e no topo das páginas.</p>' +
-      '<div class="form-grid">' + f('subtitulo', 'Texto abaixo da marca') + f('saudacao', 'Saudação no Início (ex.: Olá, Bom dia)') + '</div>' +
-      '<h3 style="margin:16px 0 8px">Páginas gerais</h3><div class="form-grid">' + f('inicio', 'Início') + f('agenda', 'Agenda') + '</div>' +
-      MOD_ALL.map(function (m) {
-        return '<h3 style="margin:16px 0 8px">Módulo ' + esc(DEF_NOMES['m:' + m.k]) + '</h3><div class="form-grid">' + f('m:' + m.k, 'Nome do módulo') + m.pages.map(function (p) { return f(p.k, 'Página: ' + DEF_NOMES[p.k]); }).join('') + '</div>';
+    var so = function (k) { return '<input type="text" maxlength="40" data-bind="c.nomes.' + k + '" value="' + esc(n[k]) + '" placeholder="' + esc(DEF_NOMES[k]) + '" aria-label="' + esc(DEF_NOMES[k]) + '" title="Nome padrão: ' + esc(DEF_NOMES[k]) + '">'; };
+    // Uma linha por grupo do menu: o nome do grupo em destaque e as páginas dele, sem repetir o nome de cada uma.
+    return '<div class="form-grid">' + f('subtitulo', 'Texto abaixo da marca') + f('saudacao', 'Saudação no Início') + '</div>' +
+      '<div class="nomes-g"><div class="nomes-p">' + so('inicio') + so('agenda') + '</div></div>' +
+      MOD_ALL.filter(function (m) { return DEF_NOMES['m:' + m.k]; }).map(function (m) {
+        return '<div class="nomes-g"><div class="field">' + so('m:' + m.k) + '</div><div class="nomes-p">' + m.pages.filter(function (p) { return DEF_NOMES[p.k]; }).map(function (p) { return so(p.k); }).join('') + '</div></div>';
       }).join('') +
       '<button class="btn btn-sm" data-act="c-nomes-reset" style="margin-top:14px">Voltar aos nomes padrão</button>';
   }
@@ -5570,11 +5553,11 @@
   function cfgMetricas() {
     var ms = UI.draft.c.metricas;
     var core = DEF_METRICAS.map(function (m) { return m[0]; });
-    return '<p class="small muted">Os campos que você preenche em <b>Resultados</b> de cada post. Renomeie os padrões ou crie novos (ex.: Alcance, Cliques no link).</p><div class="etapa-ed">' +
+    return '<div class="etapa-ed">' +
       ms.map(function (m, i) {
         return '<div class="etapa-row"><input type="text" data-bind="c.metricas.' + i + '.n" value="' + esc(m.n) + '" maxlength="40" aria-label="Nome da métrica">' +
-          (core.indexOf(m.k) < 0 ? '<button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="c-met-del" data-i="' + i + '" aria-label="Remover">' + icon('x') + '</button>' : '<span class="tiny muted">padrão</span>') + '</div>';
-      }).join('') + '</div><div class="tag-add" style="margin-top:8px"><input type="text" id="met-new" placeholder="Nova métrica"><button type="button" class="btn btn-sm" data-act="c-met-add">' + icon('plus') + 'Adicionar</button></div>';
+          (core.indexOf(m.k) < 0 ? '<button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="c-met-del" data-i="' + i + '" aria-label="Remover">' + icon('x') + '</button>' : '') + '</div>';
+      }).join('') + '</div><div class="tag-add" style="margin-top:8px"><input type="text" id="met-new" placeholder="Nova métrica (ex.: Alcance)"><button type="button" class="btn btn-sm" data-act="c-met-add">' + icon('plus') + 'Adicionar</button></div>';
   }
   ACT['c-met-add'] = function () {
     var i = $('#met-new'), v = String(i && i.value || '').trim().slice(0, 40);
@@ -5600,8 +5583,8 @@
 
   function cfgFinBlocos() {
     var c = UI.draft.c;
-    return '<p class="small muted">Marque o que aparece no Painel financeiro. Para mudar a ordem, segure um item e arraste.</p><div class="order-list" data-sort="c-fin">' +
-      c.fin_blocos.map(function (k, i) { return moveRow('c-fin-move', i, c.fin_blocos.length, FIN_BLOCOS[k][0], FIN_BLOCOS[k][1], c.fin_off.indexOf(k) < 0, 'c-fin-on'); }).join('') + '</div>';
+    return '<div class="order-list" data-sort="c-fin">' +
+      c.fin_blocos.map(function (k, i) { return finRepete(c, k) ? '' : moveRow('c-fin-move', i, c.fin_blocos.length, FIN_BLOCOS[k][0], FIN_BLOCOS[k][1], c.fin_off.indexOf(k) < 0, 'c-fin-on'); }).join('') + '</div>';
   }
   document.addEventListener('change', function (e) {
     var el = e.target;

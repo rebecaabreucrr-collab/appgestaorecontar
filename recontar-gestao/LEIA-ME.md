@@ -38,7 +38,7 @@ Aplicativo de gestão da empresa — módulos **Financeiro**, **Marketing** e **
 
 **Perfil do Instagram:** no conteúdo, com Instagram ou Stories marcado, escolha em qual perfil vai: **@rebecacontadora** ou **@recontarcontabilidade**. Pode marcar os dois, ou tocar em **＋ Outro @** para criar outro. O perfil aparece como etiqueta no cartão. No **Quadro** e na **Lista**, o filtro **Perfis** fica junto com os outros filtros (plataforma, data, Instagram normal/teste, linha, formato).
 
-**Etiquetas e categorias:** em **Configurações → Etiquetas dos conteúdos** (ou no **＋ editar** ao lado de cada campo do conteúdo) você adiciona, renomeia (), muda de ordem (‹) ou remove perfis, plataformas, formatos, linhas editoriais, objetivos e hashtags. Renomear atualiza os conteúdos que já usam. As categorias do financeiro ficam em **Configurações → Categorias do financeiro**.
+**Etiquetas e categorias:** em **Biblioteca → Etiquetas** (ou no **＋ editar** ao lado de cada campo do conteúdo) você adiciona, renomeia (), muda de ordem (‹) ou remove perfis, plataformas, formatos, linhas editoriais, objetivos e hashtags. Renomear atualiza os conteúdos que já usam. As categorias do financeiro ficam em **Configurações → Categorias do financeiro**.
 
 **Página do conteúdo por etapa:** ao abrir um cartão, a página já mostra o que importa naquela etapa:
 - **Ideia:** a página inteira, com planejamento, roteiro e legenda. Ao começar a escrever o gancho, o roteiro ou o CTA, o post vai sozinho para **Roteiro** no fluxo.
@@ -69,34 +69,14 @@ Cada conteúdo abre numa página só, que vai crescendo junto com a etapa: na **
 ## Personalizar o app
 
 Em **Configurações** (ou no botão **Personalizar** do Início):
-- **Aparência:**
-  - cores da marca e tema claro/escuro;
-  - tamanho do texto (menor, normal, maior, bem maior);
-  - espaçamento, cantos (arredondados, suaves, retos) e cor de fundo;
-  - menu lateral claro ou na cor da marca.
-- **Tela inicial:** marque os blocos que quer ver e mude a ordem com as setas. Os blocos são:
-  - Atalhos e Hoje;
-  - Resumo financeiro do mês e Contas a pagar/receber;
-  - Prazos fiscais, Marketing da semana e Próximos posts;
-  - Gráfico, Próximas reuniões e Módulos.
-  
-  Também dá para escolher em qual página o app abre.
-- **Abas e menu:**
-  - as abas da barra de baixo do celular;
-  - o que o botão **+** faz (perguntar, novo conteúdo, novo lançamento ou nenhum, virando mais uma aba);
-  - a ordem dos módulos no menu, com opção de esconder algum.
+- **Aparência:** marca, cores, tema, tipo de letra e tamanho do texto.
+- **Tela inicial** e **Painel financeiro:** marque o que aparece; segure e arraste para mudar a ordem.
+- **DNA de marca** e **Metas.**
+- **Etapas do fluxo:** nome, cor, ordem, criar e excluir. Ideia é sempre a primeira e Postado a última; Roteiro e Pronto não saem (têm automações).
+- **Nomes do menu e das páginas** e **Métricas dos resultados.**
+- **Comercial (Calendly)**, **Administração do CRM**, **Importar e backup** e **WordPress e atualizações.**
 
-- **Etiquetas dos conteúdos:**
-  - perfis, plataformas, formatos, linhas editoriais, objetivos, hashtags, tipos de gancho e "o que gostei";
-  - adicionar, renomear (), mudar a ordem (‹), remover (×) e mudar o nome e a cor de cada uma: toque na etiqueta, digite o nome, escolha a cor e toque em **Aplicar** (depois em **Salvar configurações**).
-- **Categorias do financeiro:** receitas, despesas fixas e variáveis, investimentos, sócio e **formas de pagamento**.
-- **Etapas do fluxo:** mude a ordem (setas), o nome e a cor, adicione etapas novas (ex.: Aprovação) ou exclua as que não usa. Ideia é sempre a primeira e Postado a última; Roteiro e Pronto não podem ser excluídas (têm automações). Ao excluir uma etapa, os posts dela vão para a etapa anterior.
-- **Cores:** em etapas e etiquetas, toque no quadrado de cor para abrir a paleta e escolher qualquer cor.
-- **Nomes do menu e das páginas:** renomeie módulos e páginas, o texto abaixo da marca e a saudação do Início.
-- **Métricas dos resultados:** renomeie os campos e crie novos (ex.: Alcance, Cliques no link).
-- **Sugestões de CTA:** as frases sugeridas para cada objetivo.
-- **Painel financeiro:** quais blocos aparecem e em que ordem.
-- **Tipo de letra:** padrão, arredondada, moderna, elegante ou clássica.
+O que já se faz em outro lugar não se repete aqui: etiquetas e CTAs ficam na **Biblioteca**; categorias e formas de pagamento, no próprio **menu do lançamento** (a bolinha muda a cor e o nome, e os lançamentos que já usam acompanham); **Instalar** e **Sair**, no menu do celular (Sair também no do computador); **Exportar CSV**, em Conteúdos.
 
 As mudanças aparecem na hora, como prévia. Toque em **Salvar configurações** para guardar.
 

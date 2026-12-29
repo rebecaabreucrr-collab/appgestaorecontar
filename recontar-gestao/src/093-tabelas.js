@@ -102,7 +102,7 @@
     return '<button type="button" class="dd" data-act="dd" data-lista="' + esc(lista) + '"' + (multi ? ' data-multi="1"' : '') + ' ' + alvo + '>' + ddDentro(lista, valor, multi) + '</button>';
   }
   var ddPop = null, ddPend = false;
-  function ddFechar(rerender) { if (ddPop) { ddPop.el.remove(); ddPop = null; if (rerender) { ddPend = false; renderView(); } } }
+  function ddFechar(rerender) { if (ddPop) { ddRenomear(); ddPop.el.remove(); ddPop = null; if (rerender) { ddPend = false; renderView(); } } }
   // Outros alvos: data-alvo="filtro" (filtro da tela, em UI[grupo][chave]) e DD_ALVO[nome] (ex.: linhas do extrato).
   var DD_ALVO = {}, DD_JUNTO = {}, DD_RASCUNHO = {}, FILTRO_MUDOU = {};
   function ddRe(b) { return b.hasAttribute('data-ent') || b.getAttribute('data-alvo') === 'filtro'; }
@@ -146,6 +146,32 @@
     if (mudou && !x && DD_JUNTO[ent]) { var junto = DD_JUNTO[ent](it, k, v, antes); Object.assign(it, junto); Object.assign(body, junto); }
     api('PUT', ent + '/' + it.id, body).then(function (s) { Object.assign(it, s); if (ent === 'compromissos') gInvalidate(); }, fail);
   }
+  // Mudar o nome de uma categoria ou forma de pagamento: fica junto da cor, e os lançamentos que já usam acompanham.
+  function ddTemNome(lista) { return /^fi\.(cat\.|forma$)/.test(lista); }
+  function ddRenomear() {
+    var p = ddPop, inp = p && p.el.querySelector('[data-nome]'); if (!inp || p.mudando) return;
+    var lista = p.lista, ops = opcoes(lista).slice(), i = +inp.getAttribute('data-nome'), de = ops[i] && ops[i].t, para = inp.value.replace(/\s+/g, ' ').trim();
+    if (!de || !para || para === de) return;
+    if (ops.some(function (o, j) { return j !== i && o.t.toLowerCase() === para.toLowerCase(); })) { inp.value = de; toast('Já existe uma opção com esse nome.', true); return; }
+    p.mudando = true;
+    var k = lista === 'fi.forma' ? 'forma' : 'categoria', usa = lancs().filter(function (l) { return l[k] === de && (k === 'forma' || listaCat(l) === lista); });
+    ops[i] = { t: para, c: ops[i].c };
+    opcSalvar(lista, ops).then(function () {
+      if (!opcoes(lista).some(function (o) { return o.t === para; })) return; // não gravou: o aviso já apareceu
+      if (UI.draftKey === '~lanc' && UI.draft && UI.draft[k] === de) UI.draft[k] = para;
+      if (k === 'categoria' && UI.lan.cat === de) UI.lan.cat = para;
+      if (k === 'forma' && UI.lan.forma === de) UI.lan.forma = para;
+      return (usa.length ? api('POST', 'lancamentos/nome', { campo: k, de: de, para: para, ids: usa.map(function (l) { return l.id; }) }) : Promise.resolve()).then(function () {
+        usa.forEach(function (l) { l[k] = para; });
+        toast('Nome mudado' + (usa.length ? ' em ' + usa.length + (usa.length === 1 ? ' lançamento' : ' lançamentos') : '') + '.');
+      });
+    }).catch(fail).then(function () {
+      p.mudando = false;
+      if (ddPop === p) { p.corDe = -1; ddDesenhar(); if (document.contains(p.btn)) p.btn.innerHTML = p.btn.getAttribute('data-alvo') === 'filtro' ? filtroDentro(p.btn) : ddDentro(lista, ddValor(p.btn), p.multi); }
+      else if (UI.draftKey === '~lanc') $all('.sheet-body .dd[data-lista="' + lista + '"]').forEach(function (b) { b.innerHTML = ddDentro(lista, ddValor(b), false); });
+      if (!$('.overlay') && !ddPop) renderView();
+    });
+  }
   function ddDesenhar() {
     var p = ddPop, lista = p.lista, sel = p.multi ? arr(ddValor(p.btn)) : [ddValor(p.btn)];
     var q = p.el.querySelector('.dd-busca').value.trim().toLowerCase();
@@ -157,10 +183,10 @@
       var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
       grupo = o.g;
       return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
-        '<button type="button" class="dd-cor" data-i="' + i + '" aria-label="Cor de ' + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
+        '<button type="button" class="dd-cor" data-i="' + i + '" title="' + (ddTemNome(lista) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (ddTemNome(lista) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
         '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(opcNome(lista, o.t)) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
-          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)"></div>' : '');
+          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista) ? '<input type="text" class="dd-nome" maxlength="60" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
     }).join('') + (q && !existe && !p.el.classList.contains('dd-fixa') ? '<button type="button" class="dd-criar">' + icon('plus') + 'Criar “' + esc(p.el.querySelector('.dd-busca').value.trim()) + '”</button>' : '') +
       (!ops.length && !q ? '<p class="tiny muted" style="padding:6px 10px">Nenhuma opção ainda. Escreva acima para criar.</p>' : '');
   }
@@ -210,7 +236,9 @@
         ops.splice(i, 1); opcSalvar(lista, ops).then(ddDesenhar);
       }
     });
+    el.addEventListener('keydown', function (e) { if (e.target.hasAttribute('data-nome') && e.key === 'Enter') { e.preventDefault(); ddRenomear(); } });
     el.addEventListener('change', function (e) {
+      if (e.target.hasAttribute('data-nome')) { ddRenomear(); return; }
       var h = e.target.getAttribute('data-cor-hex'); if (h === null) return;
       var v = e.target.value.trim(); if (v[0] !== '#') v = '#' + v;
       if (!isHex(v)) { toast('Use um código como #D33B76.', true); return; }

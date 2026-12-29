@@ -157,35 +157,7 @@
     else document.documentElement.removeAttribute('data-theme');
   }
 
-  VIEWS.config = function () {
-    if (UI.draftKey !== '~cfg') { UI.draftKey = '~cfg'; UI.draft = clone(S.settings); UI.draft.mix = UI.draft.mix || {}; }
-    var t = getTheme();
-    var mixSum = LINHAS.reduce(function (a, l) { return a + num(UI.draft.mix[l]); }, 0);
-    var body = '<div class="grid grid-2">' +
-      '<section class="card"><h2 style="margin-bottom:12px">Marca e metas</h2><div class="form-grid">' +
-      inputField('Nome da marca', 'marca', 'text') +
-      '<div class="field"><label for="f-cor">Cor principal</label><input id="f-cor" type="color" data-bind="cor" value="' + esc(UI.draft.cor || '#04316A') + '"></div>' +
-      inputField('Meta de conteúdos por semana', 'meta_semanal', 'number', { full: true }) +
-      '<div class="field full"><span class="field-label">Mix ideal de linhas editoriais (%)</span><div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
-      LINHAS.map(function (l) { return inputField(l, 'mix.' + l, 'number'); }).join('') + '</div><div class="help">Soma atual: ' + mixSum + '%. Sugestão para crescer com vendas: 50% educacional, 30% bastidores + vendas, 20% inspiracional/humor.</div></div>' +
-      '</div><div class="btn-row" style="margin-top:14px"><button class="btn btn-primary" data-act="save-settings">Salvar</button></div></section>' +
-      '<section class="card"><h2 style="margin-bottom:12px">Aparência</h2><div class="seg">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(function (o) { return '<button aria-selected="' + (t === o[0]) + '" data-act="theme" data-t="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-      googleSection() +
-      '<h2 style="margin:22px 0 10px">Importar do Notion</h2><p class="small muted">No Notion, abra “Planejamento de conteúdo” → ••• → <b>Exportar</b> → formato <b>Markdown e CSV</b>. Descompacte e escolha o arquivo <span class="kbd">.csv</span>. Conteúdos que já existem (mesmo título e data) são ignorados.</p>' +
-      '<label class="btn">' + icon('upload') + 'Escolher CSV do Notion<input type="file" accept=".csv,text/csv" data-file="csv" hidden></label>' +
-      '<h2 style="margin:22px 0 10px">Backup</h2><p class="small muted">Baixe uma cópia completa dos dados do app (recomendado 1x por mês).</p><div class="btn-row">' +
-      '<button class="btn" data-act="backup">' + icon('download') + 'Baixar backup</button><label class="btn">' + icon('upload') + 'Restaurar backup<input type="file" accept=".json,application/json" data-file="restore" hidden></label>' +
-      '<button class="btn" data-act="export-csv">' + icon('download') + 'Exportar conteúdos (CSV)</button></div>' +
-      '<h2 style="margin:22px 0 10px">Conta</h2><div class="btn-row"><a class="btn" href="' + esc(CFG.adminUrl) + '">Painel do WordPress</a><a class="btn btn-danger" href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + 'Sair</a></div>' +
-      '<p class="tiny muted" style="margin-top:16px">Recontar Gestão v' + esc(CFG.version) + '</p></section></div>';
-    return { title: 'Configurações', body: body };
-  };
   ACT.theme = function (el) { var t = el.getAttribute('data-t'); try { localStorage.setItem('rcg-theme', t); } catch (e) { /* privado */ } applyTheme(t); renderView(); };
-  ACT['save-settings'] = function () {
-    api('POST', 'settings', UI.draft).then(function (s) {
-      S.settings = s; CFG.marca = s.marca; document.documentElement.style.setProperty('--brand', s.cor); toast('Configurações salvas.'); render();
-    }, fail);
-  };
   ACT.backup = function () {
     api('GET', 'backup').then(function (data) { download('recontar-backup-' + todayISO() + '.json', JSON.stringify(data, null, 1), 'application/json'); }, fail);
   };

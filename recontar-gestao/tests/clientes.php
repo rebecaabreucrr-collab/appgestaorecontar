@@ -99,7 +99,14 @@ ok( 'gerente coloca documento', 200 === $dg[0] && 'recontar' === $dg[1]['origem'
 $did = $da[1]['id'];
 $gid = $dg[1]['id'];
 $arq = $an[1]['id'];
-$rotas = array( array( 'GET', 'bootstrap' ), array( 'POST', 'settings' ), array( 'POST', 'lancamentos' ), array( 'POST', 'lancamentos/bulk' ), array( 'PUT', "lancamentos/$lid" ), array( 'DELETE', "lancamentos/$lid" ), array( 'POST', 'precos' ), array( 'PUT', "precos/$pid" ), array( 'DELETE', "precos/$pid" ), array( 'POST', 'anexo' ), array( 'GET', "anexo/$arq" ), array( 'DELETE', "anexo/$arq" ), array( 'POST', 'documentos' ), array( 'PUT', "documentos/$did" ), array( 'DELETE', "documentos/$did" ), array( 'GET', "documentos/$did/arquivo" ) );
+$y = RCG_DB::insert( 'cli_lancamentos', array( 'cliente_id' => $b, 'tipo' => 'despesa', 'valor' => 1, 'categoria' => 'Antiga' ) );
+$z = RCG_DB::insert( 'cli_lancamentos', array( 'cliente_id' => $a, 'tipo' => 'despesa', 'valor' => 1, 'categoria' => 'Antiga' ) );
+$n = chama( $ua, 'POST', "c/$a/lancamentos/nome", array( 'campo' => 'categoria', 'de' => 'Antiga', 'para' => 'Nova', 'ids' => array( $y['id'], $z['id'] ) ) );
+ok( 'mudar o nome da categoria só alcança os próprios lançamentos', 1 === $n[1]['mudou'] && 'Antiga' === RCG_DB::get( 'cli_lancamentos', $y['id'] )['categoria'] && 'Nova' === RCG_DB::get( 'cli_lancamentos', $z['id'] )['categoria'], $n );
+ok( 'mudar nome não aceita outro campo', 400 === chama( $ua, 'POST', "c/$a/lancamentos/nome", array( 'campo' => 'valor', 'de' => '1', 'para' => '2', 'ids' => array( $z['id'] ) ) )[0] );
+RCG_DB::delete( 'cli_lancamentos', $y['id'] );
+RCG_DB::delete( 'cli_lancamentos', $z['id'] );
+$rotas = array( array( 'GET', 'bootstrap' ), array( 'POST', 'settings' ), array( 'POST', 'lancamentos' ), array( 'POST', 'lancamentos/bulk' ), array( 'POST', 'lancamentos/nome' ), array( 'PUT', "lancamentos/$lid" ), array( 'DELETE', "lancamentos/$lid" ), array( 'POST', 'precos' ), array( 'PUT', "precos/$pid" ), array( 'DELETE', "precos/$pid" ), array( 'POST', 'anexo' ), array( 'GET', "anexo/$arq" ), array( 'DELETE', "anexo/$arq" ), array( 'POST', 'documentos' ), array( 'PUT', "documentos/$did" ), array( 'DELETE', "documentos/$did" ), array( 'GET', "documentos/$did/arquivo" ) );
 foreach ( $rotas as $r ) {
 	ok( "B não faz $r[0] $r[1] em A", 403 === chama( $ub, $r[0], "c/$a/$r[1]", array() )[0] );
 	ok( "sem login não faz $r[0] $r[1]", 401 === chama( 0, $r[0], "c/$a/$r[1]", array() )[0] );

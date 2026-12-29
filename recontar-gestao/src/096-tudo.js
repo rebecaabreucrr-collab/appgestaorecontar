@@ -67,8 +67,11 @@
     c.fin_blocos = arr(c.fin_blocos).filter(function (k) { return FIN_BLOCOS[k]; });
     FIN_ORDEM.forEach(function (k) { if (c.fin_blocos.indexOf(k) < 0) c.fin_blocos.push(k); });
     c.fin_off = arr(c.fin_off);
+    c.fin_blocos = c.fin_blocos.filter(function (k) { return !finRepete(c, k); }).concat(c.fin_blocos.filter(function (k) { return finRepete(c, k); }));
     return c;
   }
+  /** Blocos que repetem outro do painel (o lucro já está em Receitas e despesas; fixas e variáveis, na DRE): só aparecem para quem deixou ligado. */
+  function finRepete(c, k) { return (k === 'composicao' || k === 'lucro') && c.fin_off.indexOf(k) >= 0; }
   function applyMore() {
     var st = S.settings || {}, c = normCustom(st.custom), L = st.listas || {};
     ETAPAS.length = 0;
@@ -118,7 +121,7 @@
   function nextCor(cor) { return CORES[(CORES.indexOf(cor) + 1) % CORES.length]; }
   function cfgEtapas() {
     var c = UI.draft.c, o = c.etapa_ordem;
-    return '<p class="small muted">Segure uma etapa e arraste para mudar a ordem; mude o nome e a cor (toque no quadrado de cor para abrir a paleta). <b>Ideia</b> é sempre a primeira e <b>Postado</b> a última; <b>Roteiro</b> e <b>Pronto</b> não podem ser excluídas porque têm automações (roteiro, data da postagem e lembrete).</p><div class="etapa-ed" data-sort="etapas">' +
+    return '<p class="small muted"><b>Ideia</b> é sempre a primeira e <b>Postado</b> a última. <b>Roteiro</b> e <b>Pronto</b> não saem porque têm automações. Os posts de uma etapa excluída vão para a etapa anterior.</p><div class="etapa-ed" data-sort="etapas">' +
       o.map(function (e, i) {
         var fixo = e === 'Ideia' || e === 'Postado';
         return '<div class="etapa-row"' + (fixo ? '' : ' data-sort-item') + '><span class="tiny muted etapa-n">' + (i + 1) + '</span>' +
@@ -126,8 +129,7 @@
           '<input type="text" data-bind="c.etapas.' + esc(e) + '.n" value="' + esc(c.etapas[e].n) + '" aria-label="Nome da etapa" maxlength="30">' +
           '<span class="etapa-acoes">' + (fixo ? '' : '<span class="order-grip" aria-hidden="true">' + icon('menu') + '</span>') +
           (ETAPA_FIXA[e] ? '<span class="btn-icon btn-sm" title="Não pode ser excluída"></span>' : '<button type="button" class="btn btn-ghost btn-icon btn-sm" data-act="c-etapa-del" data-e="' + esc(e) + '" aria-label="Excluir">' + icon('trash') + '</button>') + '</span></div>';
-      }).join('') + '</div><div class="tag-add" style="margin-top:10px"><input type="text" id="etapa-nova" placeholder="Nova etapa (ex.: Aprovação)" maxlength="30"><button type="button" class="btn btn-sm" data-act="c-etapa-add">' + icon('plus') + 'Adicionar</button></div>' +
-      '<p class="tiny muted" style="margin-top:8px">Ao excluir uma etapa, os posts que estavam nela vão para a etapa anterior quando você salvar.</p>';
+      }).join('') + '</div><div class="tag-add" style="margin-top:10px"><input type="text" id="etapa-nova" placeholder="Nova etapa (ex.: Aprovação)" maxlength="30"><button type="button" class="btn btn-sm" data-act="c-etapa-add">' + icon('plus') + 'Adicionar</button></div>';
   }
   ACT['c-etapa-del'] = function (el) {
     var e = el.getAttribute('data-e'), o = UI.draft.c.etapa_ordem;
@@ -163,11 +165,12 @@
   function cfgNomes() {
     var n = UI.draft.c.nomes;
     var f = function (k, label) { return '<div class="field"><label for="nm-' + k.replace(/\W/g, '') + '">' + esc(label) + '</label><input id="nm-' + k.replace(/\W/g, '') + '" type="text" maxlength="40" data-bind="c.nomes.' + k + '" value="' + esc(n[k]) + '" placeholder="' + esc(DEF_NOMES[k]) + '"></div>'; };
-    return '<p class="small muted">Os nomes que aparecem no menu, nas abas e no topo das páginas.</p>' +
-      '<div class="form-grid">' + f('subtitulo', 'Texto abaixo da marca') + f('saudacao', 'Saudação no Início (ex.: Olá, Bom dia)') + '</div>' +
-      '<h3 style="margin:16px 0 8px">Páginas gerais</h3><div class="form-grid">' + f('inicio', 'Início') + f('agenda', 'Agenda') + '</div>' +
-      MOD_ALL.map(function (m) {
-        return '<h3 style="margin:16px 0 8px">Módulo ' + esc(DEF_NOMES['m:' + m.k]) + '</h3><div class="form-grid">' + f('m:' + m.k, 'Nome do módulo') + m.pages.map(function (p) { return f(p.k, 'Página: ' + DEF_NOMES[p.k]); }).join('') + '</div>';
+    var so = function (k) { return '<input type="text" maxlength="40" data-bind="c.nomes.' + k + '" value="' + esc(n[k]) + '" placeholder="' + esc(DEF_NOMES[k]) + '" aria-label="' + esc(DEF_NOMES[k]) + '" title="Nome padrão: ' + esc(DEF_NOMES[k]) + '">'; };
+    // Uma linha por grupo do menu: o nome do grupo em destaque e as páginas dele, sem repetir o nome de cada uma.
+    return '<div class="form-grid">' + f('subtitulo', 'Texto abaixo da marca') + f('saudacao', 'Saudação no Início') + '</div>' +
+      '<div class="nomes-g"><div class="nomes-p">' + so('inicio') + so('agenda') + '</div></div>' +
+      MOD_ALL.filter(function (m) { return DEF_NOMES['m:' + m.k]; }).map(function (m) {
+        return '<div class="nomes-g"><div class="field">' + so('m:' + m.k) + '</div><div class="nomes-p">' + m.pages.filter(function (p) { return DEF_NOMES[p.k]; }).map(function (p) { return so(p.k); }).join('') + '</div></div>';
       }).join('') +
       '<button class="btn btn-sm" data-act="c-nomes-reset" style="margin-top:14px">Voltar aos nomes padrão</button>';
   }
@@ -176,11 +179,11 @@
   function cfgMetricas() {
     var ms = UI.draft.c.metricas;
     var core = DEF_METRICAS.map(function (m) { return m[0]; });
-    return '<p class="small muted">Os campos que você preenche em <b>Resultados</b> de cada post. Renomeie os padrões ou crie novos (ex.: Alcance, Cliques no link).</p><div class="etapa-ed">' +
+    return '<div class="etapa-ed">' +
       ms.map(function (m, i) {
         return '<div class="etapa-row"><input type="text" data-bind="c.metricas.' + i + '.n" value="' + esc(m.n) + '" maxlength="40" aria-label="Nome da métrica">' +
-          (core.indexOf(m.k) < 0 ? '<button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="c-met-del" data-i="' + i + '" aria-label="Remover">' + icon('x') + '</button>' : '<span class="tiny muted">padrão</span>') + '</div>';
-      }).join('') + '</div><div class="tag-add" style="margin-top:8px"><input type="text" id="met-new" placeholder="Nova métrica"><button type="button" class="btn btn-sm" data-act="c-met-add">' + icon('plus') + 'Adicionar</button></div>';
+          (core.indexOf(m.k) < 0 ? '<button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="c-met-del" data-i="' + i + '" aria-label="Remover">' + icon('x') + '</button>' : '') + '</div>';
+      }).join('') + '</div><div class="tag-add" style="margin-top:8px"><input type="text" id="met-new" placeholder="Nova métrica (ex.: Alcance)"><button type="button" class="btn btn-sm" data-act="c-met-add">' + icon('plus') + 'Adicionar</button></div>';
   }
   ACT['c-met-add'] = function () {
     var i = $('#met-new'), v = String(i && i.value || '').trim().slice(0, 40);
@@ -206,8 +209,8 @@
 
   function cfgFinBlocos() {
     var c = UI.draft.c;
-    return '<p class="small muted">Marque o que aparece no Painel financeiro. Para mudar a ordem, segure um item e arraste.</p><div class="order-list" data-sort="c-fin">' +
-      c.fin_blocos.map(function (k, i) { return moveRow('c-fin-move', i, c.fin_blocos.length, FIN_BLOCOS[k][0], FIN_BLOCOS[k][1], c.fin_off.indexOf(k) < 0, 'c-fin-on'); }).join('') + '</div>';
+    return '<div class="order-list" data-sort="c-fin">' +
+      c.fin_blocos.map(function (k, i) { return finRepete(c, k) ? '' : moveRow('c-fin-move', i, c.fin_blocos.length, FIN_BLOCOS[k][0], FIN_BLOCOS[k][1], c.fin_off.indexOf(k) < 0, 'c-fin-on'); }).join('') + '</div>';
   }
   document.addEventListener('change', function (e) {
     var el = e.target;

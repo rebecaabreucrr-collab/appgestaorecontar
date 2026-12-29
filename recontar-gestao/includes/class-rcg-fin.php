@@ -196,6 +196,23 @@ class RCG_Fin {
 		);
 	}
 
+	/** Mudou o nome de uma categoria ou forma de pagamento: os lançamentos que usam mudam todos de uma vez. */
+	public static function renomear( $entity, $p, $cid = 0 ) {
+		global $wpdb;
+		$campo = isset( $p['campo'] ) && in_array( $p['campo'], array( 'categoria', 'forma' ), true ) ? $p['campo'] : '';
+		$de    = isset( $p['de'] ) && is_string( $p['de'] ) ? sanitize_text_field( $p['de'] ) : '';
+		$para  = isset( $p['para'] ) && is_string( $p['para'] ) ? mb_substr( sanitize_text_field( $p['para'] ), 0, 60 ) : '';
+		$ids   = array_filter( array_map( 'absint', isset( $p['ids'] ) && is_array( $p['ids'] ) ? $p['ids'] : array() ) );
+		if ( ! $campo || '' === $de || '' === $para ) {
+			return new WP_Error( 'rcg_fin', 'Nome inválido.', array( 'status' => 400 ) );
+		}
+		$n = 0;
+		foreach ( array_chunk( $ids, 500 ) as $parte ) {
+			$n += (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . RCG_DB::table( $entity ) . " SET {$campo} = %s, updated_at = %s WHERE {$campo} = %s AND id IN (" . implode( ',', $parte ) . ')' . ( $cid ? ' AND cliente_id = ' . (int) $cid : '' ), $para, current_time( 'mysql' ), $de ) ); // phpcs:ignore
+		}
+		return rest_ensure_response( array( 'mudou' => $n ) );
+	}
+
 	/** Ligado enquanto se mexe nas configurações da área de um cliente. */
 	public static $cliente = false;
 

@@ -107,6 +107,20 @@ class RCG_REST {
 
 		register_rest_route(
 			self::NS,
+			'/lancamentos/nome',
+			array(
+				'methods'             => 'POST',
+				'callback'            => function ( WP_REST_Request $req ) {
+					return RCG_Fin::renomear( 'lancamentos', (array) $req->get_json_params() );
+				},
+				'permission_callback' => function () {
+					return self::pode_ent( 'lancamentos' );
+				},
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/(?P<entity>' . $entities . ')/bulk',
 			array(
 				'methods'             => 'POST',

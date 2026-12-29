@@ -226,7 +226,7 @@
   }
   function cfgInicio() {
     var u = UI.draft.ui;
-    return '<p class="small muted">Marque o que aparece na tela inicial. Para mudar a ordem, segure um item e arraste.</p><div class="order-list" data-sort="ui-blk">' +
+    return '<div class="order-list" data-sort="ui-blk">' +
       u.blocos.map(function (k, i) { return moveRow('', i, u.blocos.length, BLOCOS[k][0], BLOCOS[k][1], u.blocos_off.indexOf(k) < 0, 'ui-blk-on'); }).join('') + '</div>';
   }
   function uiChanged() { markDirty(); refreshShell(); renderView(); }
