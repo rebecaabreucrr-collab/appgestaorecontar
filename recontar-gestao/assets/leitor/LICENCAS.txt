@@ -1,0 +1,5 @@
+Programas livres usados para ler extratos em PDF e em imagem, no próprio aparelho:
+- PDF.js 4.10.38 (pdf.js, pdf-worker.js), Mozilla, licença Apache 2.0
+- Tesseract.js 7.0.0 e tesseract.js-core (imagem*.js), licença Apache 2.0
+- Dados de português do Tesseract (por.traineddata.gz), licença Apache 2.0
+Texto da licença: https://www.apache.org/licenses/LICENSE-2.0

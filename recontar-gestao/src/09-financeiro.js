@@ -430,7 +430,7 @@
         body: finAbas('financeiro') + '<div class="empty card"><h2>Vamos organizar o financeiro</h2><p>Comece de um destes jeitos:</p>' +
           '<div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn btn-primary" data-act="fin-new">' + icon('plus') + 'Lançar receita ou despesa</button>' +
           '<button class="btn" data-act="fin-import">' + icon('upload') + 'Importar extrato do banco</button><button class="btn" data-act="fin-cfg">' + icon('gear') + 'Capital social e metas</button></div>' +
-          '<p class="small muted" style="margin-top:16px">Dica: no app do banco, exporte o extrato em <b>OFX</b> (ou CSV) e importe aqui. O app separa receitas e despesas e sugere as categorias.</p></div>'
+          '<p class="small muted" style="margin-top:16px">Dica: no app do banco, exporte o extrato em <b>PDF</b> ou <b>OFX</b>, ou tire um print, e importe aqui. O app separa receitas e despesas e sugere as categorias.</p></div>'
       };
     }
     var hoje = todayISO(), agora = ym(new Date()), ano = UI.fin.ano;
@@ -668,7 +668,7 @@
   }
   ACT['fin-mais'] = function () { UI.lan.max += 300; renderView(); };
   function finAcoes(tipo, texto) {
-    return '<button class="btn" data-act="fin-import">' + icon('upload') + '<span class="hide-mobile">Importar extrato</span></button><button class="btn" data-act="fin-export">' + icon('download') + '<span class="hide-mobile">Exportar</span></button><button class="btn btn-primary" data-act="fin-new"' + (tipo ? ' data-t="' + tipo + '"' : '') + '>' + icon('plus') + '<span class="hide-mobile">' + texto + '</span></button>';
+    return '<button class="btn' + (tipo ? '' : ' lanc-imp') + '" data-act="fin-import" aria-label="Importar extrato">' + icon('upload') + '<span class="hide-mobile">Importar extrato</span></button><button class="btn" data-act="fin-export">' + icon('download') + '<span class="hide-mobile">Exportar</span></button><button class="btn btn-primary" data-act="fin-new"' + (tipo ? ' data-t="' + tipo + '"' : '') + '>' + icon('plus') + '<span class="hide-mobile">' + texto + '</span></button>';
   }
   function somaTipo(list, tipo, st) { return list.reduce(function (a, l) { return a + (l.tipo === tipo && statusOk(l, st) ? Math.abs(num(l.valor)) : 0); }, 0); }
   function caixinha(rot, v, cls, sub) { return '<div><span>' + esc(rot) + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(typeof v === 'number' ? brl(v).replace('-', '−') : v) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>'; }
@@ -688,7 +688,7 @@
     var filtros = filtroPeriodo('lan', true) + ddFiltro('ff.tipo', 'Tipo', 'lan', 'tipo', 'Todos') + ddFiltro('ff.cat', 'Categoria', 'lan', 'cat', 'Todas') +
       (!F.tipo || F.tipo === 'receita' ? ddFiltro('ff.cliente', 'Cliente', 'lan', 'cliente', 'Todos') : '') + (F.tipo !== 'receita' ? ddFiltro('ff.fornecedor', 'Fornecedor', 'lan', 'fornecedor', 'Todos') : '') +
       ddFiltro('ff.status', 'Situação', 'lan', 'status', 'Todas') + ddFiltro('ff.forma', 'Forma', 'lan', 'forma', 'Todas') + (usado ? '<button class="btn btn-ghost" data-act="fin-clear">Limpar filtros</button>' : '');
-    var body = finAbas('lancamentos') + finFiltros('<input class="search" type="search" placeholder="Buscar descrição, nome…" data-filter="lan.busca" value="' + esc(F.busca) + '">', filtros) +
+    var body = finAbas('lancamentos') + (list.length ? '<button class="btn imp-cel" data-act="fin-import">' + icon('upload') + 'Importar extrato</button>' : '') + finFiltros('<input class="search" type="search" placeholder="Buscar descrição, nome…" data-filter="lan.busca" value="' + esc(F.busca) + '">', filtros) +
       '<div class="fin-sum">' + caixinha('Receitas', rec, 'in', ar ? brl(ar) + ' a receber' : '') + caixinha('Despesas', des, 'out', ap ? brl(ap) + ' a pagar' : '') + caixinha('Resultado', rec - des) + caixinha('Lançamentos', String(list.length), '', perRotulo(perMeses(F))) + '</div>' +
       finTabela('lancamentos', LANC_TAB, list, F.max, '<p>Nenhum lançamento aqui.</p><div class="btn-row" style="justify-content:center"><button class="btn btn-primary" data-act="fin-new">' + icon('plus') + 'Lançar</button><button class="btn" data-act="fin-import">' + icon('upload') + 'Importar extrato</button></div>');
     return { title: 'Lançamentos', body: body, wide: true, actions: finAcoes('', 'Lançar') };

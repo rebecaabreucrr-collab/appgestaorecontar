@@ -270,3 +270,6 @@ Endereço: `seusite/cliente` (se o site já tiver uma página com esse nome, o a
 Teste da separação entre clientes (só em site de teste): `WP=/caminho php tests/clientes.php`.
 
 Em Equipe, "O que pode ver" e "Quais clientes pode abrir" são menus suspensos de marcar; o × da etiqueta tira.
+
+## Importar extrato em PDF e imagem
+Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escaneado), foto, print da tela (vários de uma vez, na ordem), OFX, CSV e a planilha do aplicativo. A leitura acontece no próprio aparelho: o extrato não vai para nenhum serviço de fora. Depois de ler, compare com o original (botão **Ver original**) e clique na data ou no valor para corrigir. "Talvez já esteja" marca o que tem a mesma data e o mesmo valor de um lançamento que já existe. Os programas livres usados ficam em `assets/leitor/`.

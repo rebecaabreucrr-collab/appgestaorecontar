@@ -151,12 +151,13 @@
       return /<OFX>|<STMTTRN>/i.test(t) ? parseOFX(t) : parseCSV(t);
     });
   }
-  function exCarregar(rows, file, guard) {
-    var refs = {}, iguais = {}, porCod = {}, mem = exMemoria(), usadas = {}, novas = [];
+  function exCarregar(rows, files, guard) {
+    var refs = {}, iguais = {}, mesmos = {}, porCod = {}, mem = exMemoria(), usadas = {}, novas = [];
     var ik = function (data, v, d) { return data + '|' + num(v).toFixed(2) + '|' + exChave(d); };
     lancs().forEach(function (l) {
       porCod[exCodigo(l)] = l; if (isPend(l)) return;
       if (l.ref) refs[l.ref] = (refs[l.ref] || 0) + 1;
+      var mm = dataCaixa(l) + '|' + (sinal(l) * Math.abs(num(l.valor))).toFixed(2); mesmos[mm] = (mesmos[mm] || 0) + 1;
       iguais[ik(dataCaixa(l), sinal(l) * Math.abs(num(l.valor)), l.banco || l.descricao)] = (iguais[ik(dataCaixa(l), sinal(l) * Math.abs(num(l.valor)), l.banco || l.descricao)] || 0) + 1;
     });
     var items = rows.filter(function (t) { return t.data && t.valor; }).map(function (t) {
@@ -174,6 +175,8 @@
         return x;
       }
       if (refs[ref]) { refs[ref]--; if (iguais[i]) iguais[i]--; x._dup = true; } else if (iguais[i]) { iguais[i]--; x._dup = true; }
+      var mk = t.data + '|' + num(t.valor).toFixed(2); x._duv = !!t.duv;
+      if (x._dup) mesmos[mk]--; else if (rows.lido && mesmos[mk] > 0) { mesmos[mk]--; x._tal = true; x._ok = false; } // mesma data e valor, escrito de outro jeito
       var s = mem[x._sig + exChave(t.descricao)];
       if (!x._dup && !t.cod) x._p = exParcela(t.descricao, t.data);
       var p = !x._dup && exBaixa(x, usadas);
@@ -185,7 +188,7 @@
     });
     items.forEach(function (x, i) { x._i = i; });
     items.sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : a._i - b._i; });
-    UI.ext = { items: items, novas: novas, arquivo: file.name, file: guard && !/\.xlsx$/i.test(file.name) ? file : null, so: '', mexeu: false };
+    UI.ext = { items: items, novas: novas, arquivo: files.length > 1 ? files.length + ' arquivos' : files[0].name, files: guard && !/\.xlsx$/i.test(files[0].name) ? files : [], lidos: rows.lido ? files : null, so: '', mexeu: false };
   }
 
   /* ---------- telas ---------- */
@@ -197,9 +200,9 @@
   VIEWS.extrato = function () {
     if (LEITURA) return { title: 'Subir extrato', wide: true, body: finAbas('lancamentos') + '<div class="empty card"><p>Somente o cliente sobe o extrato.</p></div>' };
     return UI.ext ? exClassificar() : { title: 'Subir extrato', wide: true, back: '#/lancamentos', body: finAbas('lancamentos') + exPassos(0) +
-      '<section class="card ex-sobe"><label class="drop"><input type="file" accept=".ofx,.csv,.txt,.xlsx" data-fin-ext class="so-leitor">' + icon('upload') + '<b>Escolher o arquivo do banco</b><span class="small muted">OFX, CSV ou a planilha do aplicativo</span></label>' +
+      '<section class="card ex-sobe"><label class="drop"><input type="file" accept=".ofx,.csv,.txt,.xlsx,.pdf,application/pdf,image/*" multiple data-fin-ext class="so-leitor">' + icon('upload') + '<b>Escolher o extrato</b><span class="small muted">PDF, foto ou print da tela, OFX, CSV ou a planilha do aplicativo</span><span class="ex-lendo" id="ex-lendo" role="status" hidden></span></label>' +
       '<div class="ex-sobe-b"><button class="btn" data-act="ex-modelo">' + icon('download') + 'Baixar planilha modelo</button><label class="ex-guarda"><input type="checkbox" id="imp-guard" checked> Guardar o arquivo do banco como anexo</label></div></section>' +
-      '<section class="card"><div class="card-head"><h2>Onde pegar o arquivo</h2></div><p class="small">No aplicativo ou site do banco, abra <b>Extrato</b>, escolha o mês e toque em <b>Exportar</b> ou <b>Compartilhar</b>. Prefira <b>OFX</b>. Se não tiver, use <b>CSV</b>.</p><p class="small muted">O que já foi importado antes é reconhecido e não entra de novo.</p></section>' };
+      '<section class="card"><div class="card-head"><h2>Onde pegar o arquivo</h2></div><p class="small">No aplicativo ou site do banco, abra <b>Extrato</b>, escolha o mês e toque em <b>Exportar</b> ou <b>Compartilhar</b>. O <b>OFX</b> é o mais exato. Se não tiver, use o <b>PDF</b> ou tire um print da tela do extrato. Pode escolher vários prints de uma vez, na ordem.</p><p class="small muted">O que já foi importado antes é reconhecido e não entra de novo.</p></section>' };
   };
   function exNome(x, i) {
     var n = x._nome || x.banco;
@@ -219,17 +222,17 @@
     var linhas = it.map(function (x, i) {
       if (E.so && (x._dup || !x._ok || (E.so === 'falta' ? x._cat : E.so === 'parc' ? !x._p : x._s !== 2))) return '';
       var off = x._dup || !x._ok, lista = 'ex.cat.' + (x._sig > 0 ? 'entra' : 'sai');
-      var st = x._dup ? ['Já estava', 'gray'] : !x._ok ? ['Não entra', 'gray'] : !x._cat ? ['Falta', 'red'] : x._s === 2 ? ['Confira', 'orange'] : x._upd ? ['Mudou', 'blue'] : ['Certo', 'green'];
+      var st = x._dup ? ['Já estava', 'gray'] : x._tal && !x._ok ? ['Talvez já esteja', 'orange'] : x._ok && x._duv ? ['Confira o valor', 'orange'] : !x._ok ? ['Não entra', 'gray'] : !x._cat ? ['Falta', 'red'] : x._s === 2 ? ['Confira', 'orange'] : x._upd ? ['Mudou', 'blue'] : ['Certo', 'green'];
       return '<div class="ex-l' + (off ? ' off' : '') + '" data-i="' + i + '"><label class="ex-c"><input type="checkbox" data-ex-ok="' + i + '" aria-label="Guardar ' + esc(x._nome || x.banco) + '"' + (x._ok && !x._dup ? ' checked' : '') + (x._dup ? ' disabled' : '') + '></label>' +
-        '<div class="ex-d"><div class="ex-n">' + exNome(x, i) + '</div><small>' + fmtDate(x.data) + '</small>' + exParcHTML(x, i) + '</div>' +
-        '<div class="ex-v ' + (x._sig > 0 ? 'in' : 'out') + '">' + (x._sig > 0 ? '+ ' : '− ') + esc(brl(x.valor)) + '</div>' +
+        '<div class="ex-d"><div class="ex-n">' + exNome(x, i) + '</div>' + (x._dup || !E.lidos ? '<small>' + fmtDate(x.data) + '</small>' : '<button type="button" class="ex-dt" data-act="ex-corrige" data-i="' + i + '" title="Corrigir data e valor">' + fmtDate(x.data) + '</button>') + exParcHTML(x, i) + '</div>' +
+        '<div class="ex-v ' + (x._sig > 0 ? 'in' : 'out') + '">' + (x._dup || !E.lidos ? (x._sig > 0 ? '+ ' : '− ') + esc(brl(x.valor)) : '<button type="button" class="ex-vl" data-act="ex-corrige" data-i="' + i + '" title="Corrigir data e valor">' + (x._sig > 0 ? '+ ' : '− ') + esc(brl(x.valor)) + '</button>') + '</div>' +
         '<div class="ex-m"><span class="ex-rot">Categoria</span>' + (x._dup ? '<span class="dd dd-travado">—</span>' : ddBtn(lista, x._cat, false, 'data-alvo="extrato" data-id="' + i + '" data-k="_cat"').replace('<span class="dd-vazio">—</span>', '<span class="dd-vazio">O que foi isso?</span>')) + '</div>' +
         '<div class="ex-s">' + (st[0] === 'Confira' ? '<button type="button" class="ex-cf" data-act="ex-confere" data-i="' + i + '" title="Está certo">' + chip('Confira', 'orange') + '</button>' : chip(st[0], st[1])) + '</div></div>';
     }).join('');
     return { title: 'Classificar', wide: true, back: '#/lancamentos',
       actions: '<button class="btn" data-act="ex-troca"><span class="hide-mobile">Trocar arquivo</span><span class="so-mobile">Trocar</span></button><button class="btn btn-primary" data-act="ex-guardar"' + (vai.length ? '' : ' disabled') + '>Guardar ' + vai.length + '</button>',
       body: finAbas('lancamentos') + exPassos(1) + '<div class="fin-sum ex-sum">' + caixinha('Entrou', ent, 'in') + caixinha('Saiu', sai, 'out') + caixinha('Falta dizer o que é', String(falta)) + caixinha('Já estava no aplicativo', String(dup)) + (fut ? caixinha('Parcelas nos próximos meses', String(fut)) : '') + '</div>' +
-        '<p class="small muted ex-dica">' + esc(E.arquivo) + '. Clique no lançamento para mudar o nome. Ao classificar um, os outros iguais recebem a mesma sugestão: se estiver certa, toque em Confira. Desmarque o que não for da empresa.</p>' +
+        '<p class="small muted ex-dica">' + esc(E.arquivo) + '. Clique no lançamento para mudar o nome. Ao classificar um, os outros iguais recebem a mesma sugestão: se estiver certa, toque em Confira. Desmarque o que não for da empresa.</p>' + (E.lidos ? '<p class="ex-av"><b>Lido de PDF ou imagem.</b> Compare com o original antes de guardar. Para corrigir, clique na data ou no valor. <button type="button" class="btn btn-sm" data-act="ex-ver">Ver original</button></p>' : '') +
         (pa ? '<p class="ex-av"><b>' + (pa === 1 ? '1 compra parcelada' : pa + ' compras parceladas') + ' neste extrato.</b> ' + (fut ? (fut === 1 ? 'A próxima parcela será lançada no outro mês.' : 'As próximas ' + fut + ' parcelas serão lançadas nos outros meses.') : 'As próximas parcelas já estão lançadas.') + '</p>' : '') +
         '<div class="chips ex-so">' + [['', 'Todos'], ['falta', 'Só o que falta'], ['confira', 'Só para conferir'], ['parc', 'Só parcelados']].map(function (s) { return '<button class="toggle" data-act="ex-so" data-v="' + s[0] + '" aria-pressed="' + (E.so === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>' +
         '<div class="ex-lista"><div class="ex-l ex-cab"><span></span><span>Lançamento</span><span class="num">Valor</span><span>Categoria</span><span>Situação</span></div>' + (linhas || '<p class="ex-vazio">Nada aqui. Tudo certo.</p>') + '</div>' };
@@ -242,11 +245,14 @@
     var el = e.target; if (!el.hasAttribute) return;
     if (el.hasAttribute('data-ex-ok') && UI.ext) { UI.ext.items[+el.getAttribute('data-ex-ok')]._ok = el.checked; UI.ext.mexeu = true; renderView(); }
     if (el.hasAttribute('data-fin-ext') && el.files && el.files[0]) {
-      var f = el.files[0], guard = $('#imp-guard') && $('#imp-guard').checked;
-      exLerArquivo(f).then(function (rows) {
-        if (!rows.length) { el.value = ''; toast('Não encontrei lançamentos nesse arquivo. Use OFX, CSV ou a planilha do aplicativo.', true); return; }
-        exCarregar(rows, f, guard); el.blur(); renderView(true);
-      }).catch(function () { el.value = ''; toast('Não consegui ler esse arquivo. Use OFX, CSV ou a planilha do aplicativo.', true); });
+      var fs = [].slice.call(el.files), guard = $('#imp-guard') && $('#imp-guard').checked;
+      if (LT.lendo) return; LT.lendo = true; el.disabled = true;
+      exLerVarios(fs).then(function (rows) {
+        LT.lendo = false; if (UI.route.name !== 'extrato') return; // saiu da página enquanto lia
+        el.disabled = false; el.value = '';
+        if (!rows.length) { toast(rows.lido ? 'Não encontrei lançamentos. Use uma imagem nítida, com data e valor aparecendo, ou o PDF do banco.' : 'Não encontrei lançamentos nesse arquivo. Use PDF, foto, OFX, CSV ou a planilha do aplicativo.', true); return; }
+        exCarregar(rows, fs, guard); el.blur(); renderView(true);
+      }).catch(function (e) { LT.lendo = false; el.disabled = false; el.value = ''; if (e && /cancelou/.test(e.message || '')) return; toast((e && e.msg) || 'Não consegui ler esse arquivo. Use PDF, foto, OFX, CSV ou a planilha do aplicativo.', true); });
     }
   });
   window.addEventListener('beforeunload', function (e) { if (UI.ext && UI.ext.mexeu) { e.preventDefault(); e.returnValue = ''; } });
@@ -310,9 +316,9 @@
     });
     todosMontados.forEach(function (m) { if (!m.linhas.length) return; var u = lotes[lotes.length - 1]; if (u.length && u.reduce(function (a, q) { return a + q.linhas.length; }, 0) + m.linhas.length > 300) lotes.push(u = []); u.push(m); });
     var cats = {}; vai.forEach(function (x) { if (x._cat && E.novas.indexOf(x._cat) >= 0) cats[x._cat] = 1; });
-    var p = E.file ? uploadOne(E.file).catch(function () { return null; }) : Promise.resolve(null);
+    var p = E.files.length ? Promise.all(E.files.map(function (f) { return uploadOne(f).catch(function () { return null; }); })) : Promise.resolve([]);
     p.then(function (a) {
-      if (a && novos.length) { var q = todosMontados.filter(function (m) { return !m.baixa; })[0].linhas[0]; q.anexos = [a]; q.observacoes = 'Importado do extrato ' + E.arquivo; E.file = null; }
+      a = a.filter(Boolean); if (a.length && novos.length) { var q = todosMontados.filter(function (m) { return !m.baixa; })[0].linhas[0]; q.anexos = a; q.observacoes = 'Importado do extrato ' + E.arquivo; E.files = []; }
       return Object.keys(cats).reduce(function (pr, v) { return pr.then(function () { var c = exCampos(v).categoria, id = exListaDe(v.split('|')[0]), l = opcoes(id).slice(); if (l.some(function (o) { return o.t === c; })) return null; l.push({ t: c, c: EX_GR[v.split('|')[0]][2] }); return opcSalvar(id, l); }); }, Promise.resolve());
     }).then(function () {
       return lotes.reduce(function (pr, lote) {

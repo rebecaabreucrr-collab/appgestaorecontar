@@ -1272,3 +1272,10 @@ input[type="text"].cel-preco { width: 104px; min-height: 34px; padding: 4px 8px;
 @media (max-width: 760px) { .toolbar.ctl-tools { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; } .toolbar.ctl-tools select { flex: 1 1 40%; min-width: 0; } }
 @media (max-width: 760px) { .nb .nb-nota.nb-sem { display: none; } .tf-set { display: block; } .tf-cp .chip, .tf-cp .tiny { white-space: nowrap; } }
 .nb-tl .grow { flex: 1; min-width: 0; } .tcard-i .dd { padding: 0; margin: 0; border: 0; min-height: 28px; background: none; }
+
+/* v1.33: ler extrato em PDF e imagem */
+.ex-lendo { font-weight: 600; color: var(--brand-fg); margin-top: 6px; } .drop.lendo { opacity: .85; cursor: progress; }
+.ex-dt, .ex-vl { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; } .ex-dt { display: block; color: var(--muted); font-size: 12.5px; }
+.ex-fotos { display: grid; gap: 12px; } .ex-fotos img { width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+.imp-cel { display: none; }
+@media (max-width: 900px) { .imp-cel { display: flex; width: 100%; justify-content: center; margin-bottom: 12px; } .lanc-imp { display: none; } }
