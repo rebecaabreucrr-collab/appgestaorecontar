@@ -236,12 +236,12 @@
     });
     var pri = tx.filter(function (x) { return x.d; })[0], ultima = null;
     var rows = tx.map(function (x) {
-      var desc = x.a.concat(x.t ? [x.t] : [], x.b).join(' ').replace(/\s*[-–]?\s*ag[eê]ncia:?\s*\d.*$/i, '').replace(/\s+/g, ' ').trim(), p = ltPlano(desc), s = x.s || x.sec, duv = false, data = x.d;
+      var desc = x.a.concat(x.t ? [x.t] : [], x.b).join(' ').replace(/\s*[-–]?\s*ag[eê]ncia:?\s*\d.*$/i, '').replace(/\s+/g, ' ').trim(), p = ltPlano(desc), s = x.s || x.sec, duv = false, data = x.d, sd = !x.d;
       if (!s) { s = LT_POS.test(p) ? 1 : LT_NEG.test(p) ? -1 : /credito/.test(p) ? 1 : 0; }
       if (!s) { s = menos ? 1 : -1; duv = !menos || ocr; }
       if (!data) { data = ultima || antes || (pri && pri.d) || todayISO(); duv = true; }
       ultima = data;
-      return { data: data, valor: s * x.v, descricao: desc || (s > 0 ? 'Entrada' : 'Saída'), fitid: '', duv: duv || !desc };
+      return { data: data, valor: s * x.v, descricao: desc || (s > 0 ? 'Entrada' : 'Saída'), fitid: '', duv: duv || !desc, sd: sd };
     });
     // Data fora do período ou fora da ordem do extrato: provável erro de leitura.
     if (per) rows.forEach(function (r) { if (r.data >= per.de && r.data <= per.ate) return; r.duv = true; if (ocr && per.de.slice(0, 7) === per.ate.slice(0, 7)) r.data = per.de.slice(0, 8) + r.data.slice(8); });
@@ -250,13 +250,14 @@
     return rows.filter(function (r) { return r.data <= todayISO() || !r.duv; });
   }
   /** Fotos em sequência costumam repetir o fim da anterior no começo da seguinte. */
-  function ltJunta(a, b) {
-    var ig = function (x, y) { return x.valor === y.valor && x.data === y.data; };
+  function ltJunta(a, b) { return ltEmenda(a, b) || ltEmenda(b, a) || a.concat(b); } // vale também se vierem fora de ordem
+  function ltEmenda(a, b) {
+    var ig = function (x, y) { return x.valor === y.valor && (x.data === y.data || ((x.sd || y.sd) && exChave(x.descricao) === exChave(y.descricao))); }; // sd = o print cortou a data
     for (var n = Math.min(a.length, b.length); n > 0; n--) {
       var ok = true; for (var i = 0; i < n && ok; i++) ok = ig(a[a.length - n + i], b[i]);
-      if (ok && (n > 1 || exChave(a[a.length - 1].descricao) === exChave(b[0].descricao))) return a.concat(b.slice(n));
+      if (ok && (n > 1 || exChave(a[a.length - 1].descricao) === exChave(b[0].descricao))) return a.slice(0, a.length - n).concat(a.slice(a.length - n).map(function (x, i) { return x.sd ? b[i] : x; }), b.slice(n));
     }
-    return a.concat(b);
+    return null;
   }
   function exLerVarios(files) {
     var lidos = files.filter(ltTipo), rows = [];
