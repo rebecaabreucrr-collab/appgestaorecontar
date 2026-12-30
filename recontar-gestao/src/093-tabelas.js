@@ -18,7 +18,7 @@
   // Cabeçalho: toque abre a coluna (nome, tirar); segure e arraste para mudar a ordem.
   function tabHead(id, cols) {
     return cols.map(function (c, i) {
-      return '<th data-sort-item><button class="ctl-col" data-act="tc-col" data-tab="' + id + '" data-i="' + i + '" title="Toque para mudar ou tirar; segure e arraste para mudar a ordem">' + esc(c.t) + '</button></th>';
+      return '<th data-sort-item data-k="' + esc(c.k) + '"><button class="ctl-col" data-act="tc-col" data-tab="' + id + '" data-i="' + i + '" title="Toque para mudar ou tirar; segure e arraste para mudar a ordem">' + esc(c.t) + '</button></th>';
     }).join('') + '<th><button class="ctl-col ctl-col-add" data-act="tc-col" data-tab="' + id + '" data-i="-1">+ Coluna</button></th>';
   }
   // Célula de coluna nova: menu suspenso próprio (cria opções e cores na hora); guarda em "extras".
@@ -31,6 +31,56 @@
     var limpa = function (l) { return l.map(function (c) { return c.extra ? { k: c.k, t: c.t, extra: true } : { k: c.k, t: c.t }; }); };
     return salvarCustom('tabelas', id, limpa(cols), limpa(tabCols(id, TAB_DEFS[id]))).then(function () { closeSheet(); toast(msg); renderView(); }, fail);
   }
+  /* ------------------------------------------------------------------ */
+  /* No celular, cada linha da tabela vira um cartão: título, valor à     */
+  /* direita e o resto em etiquetas. O que está vazio não aparece.        */
+  /* ------------------------------------------------------------------ */
+  var MQ_CEL = window.matchMedia('(max-width: 760px)');
+  function ehCel() { return MQ_CEL.matches; }
+  var mqMuda = function () { if (S.loaded && UI.route && !UI.dirty && !$('.overlay')) renderView(); };
+  if (MQ_CEL.addEventListener) MQ_CEL.addEventListener('change', mqMuda); else if (MQ_CEL.addListener) MQ_CEL.addListener(mqMuda);
+  // t: título, v: à direita, sem: não aparece no cartão (continua ao abrir a linha).
+  var CARTAO = {
+    lancamentos: { t: 'descricao', v: 'valor', sem: ['tipo', 'natureza', 'forma'] }, aportes: { t: 'descricao', v: 'valor', sem: ['forma'] }, investimentos: { t: 'descricao', v: 'valor', sem: ['forma'] },
+    compromissos: { t: 'servico', v: 'prazo', sem: ['mes', 'tipo'] }, clientes: { t: 'nome', v: '', sem: [] }, documentos: { t: 'nome', v: '', sem: [] }
+  };
+  function cartoes(root) {
+    if (!ehCel()) return;
+    $all('table[data-cartao]', root).forEach(function (tb) {
+      var id = tb.getAttribute('data-cartao'), def = CARTAO[id] || {}, ths = $all('thead th', tb);
+      var ks = ths.map(function (h) { return h.getAttribute('data-k') || ''; }), rot = ths.map(function (h) { return h.textContent.trim(); });
+      var temT = ks.indexOf(def.t) >= 0;
+      var box = document.createElement('div'); box.className = 'tcards'; box.setAttribute('data-tab', id);
+      $all('tbody tr', tb).forEach(function (tr) {
+        var c = document.createElement('div'), alto = document.createElement('div'), meta = document.createElement('div');
+        c.className = 'tcard'; alto.className = 'tcard-alto'; meta.className = 'tcard-meta';
+        [].forEach.call(tr.attributes, function (a) { if (a.name !== 'class') c.setAttribute(a.name, a.value); });
+        [].forEach.call(tr.children, function (td, i) {
+          var k = ks[i], vazio = !td.textContent.trim() || /^—$/.test(td.textContent.trim());
+          var ehT = temT ? k === def.t : i === 0, ehV = k && k === def.v;
+          if (!ehT && (vazio || (def.sem || []).indexOf(k) >= 0)) return;
+          var d = document.createElement('div');
+          d.className = (ehT ? 'tcard-t' : ehV ? 'tcard-v' : 'tcard-i') + (td.className ? ' ' + td.className : '');
+          if (k) d.setAttribute('data-k', k);
+          if (/^x/.test(k)) d.innerHTML = '<span class="tcard-r">' + esc(rot[i]) + '</span>';
+          while (td.firstChild) d.appendChild(td.firstChild);
+          (ehT || ehV ? alto : meta).appendChild(d);
+        });
+        c.appendChild(alto); if (meta.children.length) c.appendChild(meta);
+        box.appendChild(c);
+      });
+      var w = tb.closest('.table-wrap') || tb, add = $('[data-act="tc-col"]', tb);
+      if (add) { var b = document.createElement('button'); b.className = 'linkbtn-add tcards-col'; b.setAttribute('data-act', 'tc-lista'); b.setAttribute('data-tab', id); b.textContent = 'Colunas'; w.after(b); }
+      w.replaceWith(box);
+    });
+  }
+  /** Celular: as colunas da tabela em uma lista (tocar muda o nome ou tira; segurar e arrastar muda a ordem). */
+  ACT['tc-lista'] = function (el) {
+    var id = el.getAttribute('data-tab'), cols = tabCols(id, TAB_DEFS[id]);
+    openSheet('Colunas', '<div class="list tc-lista" data-sort="tab:' + id + '" data-sort-axis="y">' + cols.map(function (c, i) {
+      return '<div class="row" data-sort-item data-act="tc-col" data-tab="' + id + '" data-i="' + i + '"><div class="grow"><div class="title">' + esc(c.t) + '</div></div>' + icon('next') + '</div>';
+    }).join('') + '</div><p class="tiny muted" style="margin-top:10px">Toque para mudar o nome ou tirar. Segure e arraste para mudar a ordem.</p>', '<button class="btn btn-primary" data-act="tc-col" data-tab="' + id + '" data-i="-1">' + icon('plus') + 'Coluna</button>');
+  };
   ACT['tc-col'] = function (el) {
     var id = el.getAttribute('data-tab'), i = +el.getAttribute('data-i'), cols = tabCols(id, TAB_DEFS[id]);
     if (i < 0) {

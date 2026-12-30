@@ -13,7 +13,7 @@ const filters=[['todos','Todas as prioridades'],['atrasados','Tarefas atrasadas'
 let state={page:1,per_page:20,filter:'todos',q:'',segment:'',overview:null,queue:null,busy:false};
 let currentRun=0,refreshTimeout=0;
 const target=()=>find('#rcrm-intelligence');
-function html(){return `<div class="pagehead"><div><h1>Inteligência comercial</h1><p>Prioridades, próximos contatos e análise do desempenho de vendas.</p></div><button type="button" id="intel-refresh" class="primary">Atualizar indicadores</button></div>
+function html(){return `<div class="pagehead"><div><h1>Inteligência comercial</h1></div><button type="button" id="intel-refresh" class="primary">Atualizar indicadores</button></div>
  <p class="rcrm-intro">As recomendações são calculadas a partir dos registros do CRM. Não são diagnósticos tributários, previsões feitas por IA nem autorização para disparos automáticos.</p>
  <section id="intel-stats" class="rcrm-intel-stats"><div class="panel">Carregando indicadores...</div></section>
  <div class="rcrm-intel-columns"><article class="panel"><h2>Conversão por segmento</h2><p>Empresas abordadas, respostas e contratos fechados por segmento.</p><div id="intel-segments">Carregando...</div></article>

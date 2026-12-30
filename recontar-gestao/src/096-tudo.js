@@ -6,9 +6,9 @@
     subtitulo: 'Gestão da empresa', saudacao: 'Olá',
     inicio: 'Início', agenda: 'Agenda',
     'm:marketing': 'Marketing', marketing: 'Visão geral', conteudos: 'Conteúdos', biblioteca: 'Biblioteca',
-    'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos', precificacao: 'Precificação',
-    'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Agendamentos',
-    'm:escritorio': 'Setores', compromissos: 'Compromissos do mês',
+    'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos',
+    'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Reuniões',
+    'm:escritorio': 'Setores', tarefas: 'Central de tarefas',
     'processos/fiscal': 'Fiscal e Tributário', 'processos/dp': 'Departamento Pessoal', 'processos/contabil': 'Contábil', 'processos/societario': 'Societário'
   };
   var NOMES = Object.assign({}, DEF_NOMES), NOMES_CUSTOM = {};
@@ -26,6 +26,7 @@
   var FIN_BLOCOS = {
     alertas: ['Avisos', 'Contas vencidas, lançamentos sem categoria, prejuízo', true],
     kpis: ['Números principais', 'Receitas, despesas, resultado líquido e pendências', true],
+    movimentos: ['Caixa, aportes, retiradas e investimentos', 'O dinheiro que mexe no caixa sem ser receita nem despesa', true],
     recdesp: ['Receitas e despesas', 'Comparativo mês a mês do ano'],
     rosca: ['Composição do período', 'Receitas, despesas e o resultado no centro'],
     clientes: ['Recebimentos por cliente', 'Quem mais traz receita'],
@@ -39,7 +40,7 @@
     lucro: ['Lucro mês a mês', 'Receitas menos despesas'],
     indicadores: ['Indicadores do período', 'Ponto de equilíbrio, ticket médio, reserva…', true]
   };
-  var FIN_ORDEM = ['alertas', 'kpis', 'recdesp', 'rosca', 'clientes', 'fornecedores', 'servicos', 'categorias', 'saldo', 'dre', 'contas', 'composicao', 'lucro', 'indicadores'];
+  var FIN_ORDEM = ['alertas', 'kpis', 'movimentos', 'recdesp', 'rosca', 'clientes', 'fornecedores', 'servicos', 'categorias', 'saldo', 'dre', 'contas', 'composicao', 'lucro', 'indicadores'];
 
   function customCfg() {
     var c = (UI.draftKey === 'cfg' && UI.draft && UI.draft.c) ? UI.draft.c : ((S.settings && S.settings.custom) || {});
@@ -60,12 +61,13 @@
     c.cores = obj(c.cores);
     Object.keys(COR_MAPS).forEach(function (k) { c.cores[k] = obj(c.cores[k]); });
     c.nomes = Object.assign({}, DEF_NOMES, c.nomes || {});
+    if (c.nomes.agendamentos === 'Agendamentos') c.nomes.agendamentos = DEF_NOMES.agendamentos; // nome padrão antigo
     c.ctas = obj(c.ctas);
     c.metricas = arr(c.metricas).length ? c.metricas : DEF_METRICAS.map(function (m) { return { k: m[0], n: m[1] }; });
     // Painel novo (1.26): quem tinha a ordem antiga recebe a nova; dois blocos repetidos ficam desligados.
     if (arr(c.fin_blocos).indexOf('rosca') < 0) { c.fin_blocos = []; c.fin_off = arr(c.fin_off).filter(function (k) { return k !== 'composicao' && k !== 'lucro'; }).concat(['composicao', 'lucro']); }
     c.fin_blocos = arr(c.fin_blocos).filter(function (k) { return FIN_BLOCOS[k]; });
-    FIN_ORDEM.forEach(function (k) { if (c.fin_blocos.indexOf(k) < 0) c.fin_blocos.push(k); });
+    FIN_ORDEM.forEach(function (k, i) { if (c.fin_blocos.indexOf(k) < 0) c.fin_blocos.splice(i ? c.fin_blocos.indexOf(FIN_ORDEM[i - 1]) + 1 : 0, 0, k); }); // bloco novo entra no lugar padrão
     c.fin_off = arr(c.fin_off);
     c.fin_blocos = c.fin_blocos.filter(function (k) { return !finRepete(c, k); }).concat(c.fin_blocos.filter(function (k) { return finRepete(c, k); }));
     return c;

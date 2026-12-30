@@ -15,11 +15,11 @@ class RCG_Equipe {
 	public static function modulos() {
 		return array(
 			'agenda'          => 'Agenda',
-			'compromissos'    => 'Compromissos do mês',
+			'compromissos'    => 'Tarefas do escritório',
 			'marketing'       => 'Marketing (visão geral, conteúdos e biblioteca)',
-			'financeiro'      => 'Financeiro (painel, lançamentos e precificação)',
+			'financeiro'      => 'Financeiro (painel e lançamentos)',
 			'crm'             => 'CRM',
-			'agendamentos'    => 'Agendamentos',
+			'agendamentos'    => 'Reuniões',
 			'setor:fiscal'    => 'Setor Fiscal e Tributário',
 			'setor:dp'        => 'Setor Departamento Pessoal',
 			'setor:contabil'  => 'Setor Contábil',
@@ -107,7 +107,8 @@ class RCG_Equipe {
 	}
 
 	public static function listar() {
-		return rest_ensure_response( array_map( array( __CLASS__, 'pessoa' ), get_users( array( 'role' => self::ROLE ) ) ) );
+		$eu = array_merge( self::pessoa( wp_get_current_user() ), array( 'gerente' => true ) ); // quem está vendo a lista é sempre a gerente
+		return rest_ensure_response( array_merge( array( $eu ), array_map( array( __CLASS__, 'pessoa' ), get_users( array( 'role' => self::ROLE ) ) ) ) );
 	}
 
 	/** Clientes que a pessoa pode abrir: 'todos' ou lista de números. */

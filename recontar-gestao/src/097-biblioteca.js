@@ -37,39 +37,19 @@
   function refsNa(id) { return S.referencias.filter(function (x) { return (+x.pasta || 0) === (+id || 0); }); }
   function arqEhImagem(a) { return /^image\/(jpeg|png|webp|gif)/.test((arr(a.anexos)[0] || {}).tipo || ''); }
 
-  function viewArquivos() {
-    var cur = UI.arq.pasta;
-    if (cur && !arqPasta(cur)) cur = UI.arq.pasta = 0;
-    var itens = arqFilhos(cur).sort(function (a, b) {
-      if ((a.tipo === 'pasta') !== (b.tipo === 'pasta')) return a.tipo === 'pasta' ? -1 : 1;
-      return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR');
-    });
-    var trilha = '<nav class="arq-trilha"><button class="linkbtn" data-act="arq-ir" data-id="0">Referências</button>' + arqCaminho(cur).map(function (p) {
-      return ' / <button class="linkbtn" data-act="arq-ir" data-id="' + p.id + '">' + esc(p.titulo) + '</button>';
-    }).join('') + '</nav>';
-    var botoes = '<div class="btn-row" style="margin:10px 0 14px"><a class="btn btn-sm btn-primary" href="#/referencia/novo?pasta=' + cur + '">' + icon('plus') + 'Link</a>' +
-      '<button class="btn btn-sm" data-act="arq-pasta">' + icon('folder') + 'Nova pasta</button>' +
-      '<label class="btn btn-sm">' + icon('upload') + 'Enviar arquivos<input type="file" multiple data-arq-up hidden></label>' +
-      '<label class="btn btn-sm hide-desktop">' + icon('camera') + 'Tirar foto<input type="file" accept="image/*" capture="environment" data-arq-up hidden></label>' +
-      '<span class="tiny muted arq-status"></span></div>';
-    var grid = itens.length ? '<div class="arq-grid">' + itens.map(function (a) {
-      var f = arr(a.anexos)[0];
-      var thumb = a.tipo === 'pasta' ? '<span class="arq-ico">' + icon('folder') + '</span>' :
-        arqEhImagem(a) ? '<img src="' + esc(anexoUrl(f)) + '" alt="" loading="lazy">' :
-        '<span class="arq-ico">' + icon('file') + '<b>' + esc(((f && f.id) || '').split('.').pop().toUpperCase().slice(0, 4)) + '</b></span>';
-      var sub = a.tipo === 'pasta' ? (arqFilhos(a.id).length + refsNa(a.id).length) + ' item(ns)' : (f && f.tam ? (f.tam > 1048576 ? (f.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(f.tam / 1024) + ' KB') : '');
-      var abrir = a.tipo === 'pasta' ? 'data-act="arq-ir" data-id="' + a.id + '"' : (f ? 'href="' + esc(anexoUrl(f)) + '" target="_blank" rel="noopener"' : '');
-      return '<div class="arq-item">' + (a.tipo === 'pasta' ? '<button type="button" class="arq-open" ' + abrir + '>' : '<a class="arq-open" ' + abrir + '>') +
-        '<span class="arq-thumb">' + thumb + '</span><span class="arq-nome">' + esc(a.titulo) + '</span><span class="tiny muted">' + esc(sub) + '</span>' + (a.tipo === 'pasta' ? '</button>' : '</a>') +
+  /** Fotos e documentos da pasta, embaixo das notas. */
+  function arqLista(cur) {
+    var itens = arqFilhos(cur).filter(function (a) { return a.tipo !== 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); });
+    return itens.length ? '<h3 class="nb-h">Arquivos</h3><div class="arq-grid">' + itens.map(function (a) {
+      var f = arr(a.anexos)[0], tam = f && f.tam ? (f.tam > 1048576 ? (f.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(f.tam / 1024) + ' KB') : '';
+      var thumb = arqEhImagem(a) ? '<img src="' + esc(anexoUrl(f)) + '" alt="" loading="lazy">' : '<span class="arq-ico">' + icon('file') + '<b>' + esc(((f && f.id) || '').split('.').pop().toUpperCase().slice(0, 4)) + '</b></span>';
+      return '<div class="arq-item"><a class="arq-open" ' + (f ? 'href="' + esc(anexoUrl(f)) + '" target="_blank" rel="noopener"' : '') + '><span class="arq-thumb">' + thumb + '</span><span class="arq-nome">' + esc(a.titulo) + '</span><span class="tiny muted">' + tam + '</span></a>' +
         '<button type="button" class="btn btn-ghost btn-icon btn-sm arq-mais" data-act="arq-menu" data-id="' + a.id + '" aria-label="Opções">' + icon('dots') + '</button></div>';
     }).join('') + '</div>' : '';
-    return { body: trilha + botoes + grid, vazio: !itens.length };
   }
-  ACT['arq-ir'] = function (el) { UI.arq.pasta = +el.getAttribute('data-id') || 0; renderView(); };
   ACT['arq-pasta'] = function () {
-    var nome = String(window.prompt('Nome da pasta:', '') || '').trim().slice(0, 120);
-    if (!nome) return;
-    saveItem('arquivos', { titulo: nome, tipo: 'pasta', pasta: UI.arq.pasta, anexos: [] }).then(function () { renderView(); }, fail);
+    nbGuarda();
+    nbPedeNome('Nova pasta', '', function (n) { return saveItem('arquivos', { titulo: n, tipo: 'pasta', pasta: UI.arq.pasta, anexos: [] }).then(function (s) { go(refHref(s.id)); }); });
   };
   document.addEventListener('change', function (e) {
     var el = e.target;
@@ -122,7 +102,7 @@
     todos.push(a); // filhos primeiro, a pasta por último
     links.reduce(function (p, x) { return p.then(function () { return deleteItem('referencias', x.id); }); }, Promise.resolve())
       .then(function () { return todos.reduce(function (p, x) { return p.then(function () { return deleteItem('arquivos', x.id); }); }, Promise.resolve()); })
-      .then(function () { closeSheet(); toast('Excluído.'); renderView(); }, fail);
+      .then(function () { closeSheet(); toast('Excluído.'); if (a.tipo === 'pasta' && UI.arq.pasta === a.id) go(refHref(+a.pasta || 0)); else renderView(); }, fail);
   };
 
   /* ================================================================== */

@@ -45,33 +45,15 @@ function personalized(raw,l=lead){
 }
 function rateText(p){return p.rate===null?'Sem uso registrado':`${p.used} abordada(s) · ${p.replies} resposta(s) · ${p.rate.toFixed(1).replace('.',',')}%`;}
 function selectedMeta(x){if(!x)return 'Crie um novo modelo ou selecione um da biblioteca.';return `${x.segment||'Geral'} → ${x.vertical||'Geral'} · ${x.category||'Primeiro contato'} · ${x.channel||'WhatsApp'}`;}
-function metricCard(title,val,desc){return `<div class="metric"><label>${safe(title)}</label><strong>${safe(val)}</strong><small>${safe(desc)}</small></div>`;}
 function shell(){return `<div class="rcrm-msg-page rcrm-msg-page-v470">
-  <section class="panel rcrm-msg-hero">
-    <div class="rcrm-msg-hero-copy">
-      <span class="pill">Biblioteca 4.7.0</span>
-      <h1>Modelos de abordagens</h1>
-      <p>Cadastre, organize, teste e use suas mensagens em um fluxo mais simples: <strong>1. escolha ou crie</strong>, <strong>2. edite</strong>, <strong>3. teste e use</strong>.</p>
-    </div>
-    <div class="rcrm-msg-hero-actions">
-      <button type="button" class="primary" id="msg-new">+ Nova mensagem</button>
-      <button type="button" id="msg-clear-filters">Limpar filtros</button>
-    </div>
-  </section>
-  <section class="rcrm-msg-metrics" id="msg-metrics"></section>
-  <section class="rcrm-msg-steps">
-    <div class="panel rcrm-step-card"><strong>1. Biblioteca</strong><small>Filtre por segmento, tipo ou favoritas e escolha o modelo base.</small></div>
-    <div class="panel rcrm-step-card"><strong>2. Edição</strong><small>Ajuste nome, público, canal e o texto da mensagem com variáveis.</small></div>
-    <div class="panel rcrm-step-card"><strong>3. Prévia e uso</strong><small>Teste com uma empresa real, copie, abra o WhatsApp ou registre a abordagem.</small></div>
-  </section>
+  <div class="pagehead"><div><h1>Modelos de abordagens</h1></div><button type="button" class="primary" id="msg-new">+ Nova mensagem</button></div>
   <div class="rcrm-msg-workspace">
     <aside class="panel rcrm-msg-library">
       <div class="rcrm-msg-library-head">
         <div>
-          <h2>Biblioteca</h2>
+          <h2>Mensagens</h2>
           <p id="msg-count">0 mensagem(ns)</p>
         </div>
-        <button type="button" id="msg-new-inline">Nova</button>
       </div>
       <div class="rcrm-msg-filters">
         <label>Buscar<input type="search" id="msg-q" placeholder="Título, vertente ou texto"></label>
@@ -101,20 +83,11 @@ function shell(){return `<div class="rcrm-msg-page rcrm-msg-page-v470">
           <button type="button" id="msg-open-whatsapp">Abrir WhatsApp</button>
           <button type="button" id="msg-go-outreach">Registrar abordagem</button>
         </div>
-        <p class="hint">Abrir WhatsApp apenas prepara a conversa. O registro oficial continua sendo feito na <strong>Central de Primeiras Abordagens</strong>.</p>
       </div>
     </aside>
   </div>
   <p id="msg-status" class="rcrm-msg-status" role="status" aria-live="polite"></p>
  </div>`;}
-function renderMetrics(){
-  const box=$('#msg-metrics');if(!box)return;
-  const segments=segmentList().filter(x=>norm(x)!=='geral').length;
-  const verts=[...new Set(items.filter(x=>norm(x.vertical)!=='geral').map(x=>`${x.segment}::${x.vertical}`))].length;
-  const fav=items.filter(x=>Number(x.favorite)).length;
-  const active=items.filter(x=>Number(x.active)).length;
-  box.innerHTML=[metricCard('Mensagens',items.length,'modelos cadastrados'),metricCard('Ativas',active,'prontas para uso'),metricCard('Segmentos',segments,'além de Geral'),metricCard('Vertentes',verts,'recortes cadastrados'),metricCard('Favoritas',fav,'atalhos prioritários')].join('');
-}
 function renderFilters(){
   const seg=$('#msg-segment-filter'),cat=$('#msg-category-filter');
   if(seg)seg.innerHTML=`<option value="">Todos os segmentos</option>${segmentList().map(x=>`<option value="${safe(x)}" ${filter.segment===x?'selected':''}>${safe(x)}</option>`).join('')}`;
@@ -140,7 +113,7 @@ function renderList(){
           <small>${safe(x.vertical||'Geral')} · ${safe(x.category||'Primeiro contato')}</small>
           <em>${safe(rateText(p))}</em>
         </span>
-        <span class="rcrm-msg-tags">${Number(x.active)?'<span class="pill">Ativa</span>':'<span class="pill is-muted">Inativa</span>'}</span>
+        <span class="rcrm-msg-tags">${Number(x.active)?'':'<span class="pill is-muted">Inativa</span>'}</span>
       </button>`;
     });
     html+='</section>';
@@ -153,14 +126,13 @@ function editorHTML(){
   return `<div class="rcrm-msg-section-head">
     <div>
       <h2>${x.id?'Editar mensagem':'Nova mensagem'}</h2>
-      <p>${x.id?safe(rateText(p)):'Cadastre a estrutura da mensagem e depois escreva o texto.'}</p>
+      <p>${x.id?safe(rateText(p)):''}</p>
     </div>
     <div class="rcrm-msg-head-side">
-      ${x.id?`<span class="pill">ID ${safe(x.id)}</span>`:''}
+      
       ${dirty?'<span class="pill is-warning">Alterações não salvas</span>':''}
     </div>
   </div>
-  <div class="rcrm-msg-selected-bar"><strong>Modelo atual:</strong> ${safe(x.title||'Nova mensagem')}</div>
   <form id="msg-form">
     <input type="hidden" name="id" value="${safe(x.id)}">
     <div class="rcrm-msg-editor-grid">
@@ -175,10 +147,9 @@ function editorHTML(){
           <label class="rcrm-msg-check"><input type="checkbox" name="favorite" ${Number(x.favorite)?'checked':''}> Favorita</label>
           <label class="rcrm-msg-check"><input type="checkbox" name="active" ${Number(x.active)?'checked':''}> Ativa para uso</label>
         </div>
-        <p class="hint">Use <strong>Segmento</strong> para a área ampla e <strong>Vertente</strong> para o recorte específico. Ex.: <strong>Beleza → Cabeleireiro</strong>.</p>
       </section>
       <section class="rcrm-msg-block">
-        <div class="rcrm-msg-block-head"><h3>Texto da mensagem</h3><small>Insira variáveis para personalizar automaticamente.</small></div>
+        <div class="rcrm-msg-block-head"><h3>Texto da mensagem</h3></div>
         <div class="rcrm-msg-variable-row"><span>Inserir variável:</span>${variables.map(([v,l])=>`<button type="button" data-msg-var="${safe(v)}">${safe(l)}</button>`).join('')}</div>
         <label>Texto<textarea name="content" id="msg-content" rows="13" maxlength="5000" required placeholder="Escreva a mensagem. Você pode usar {responsavel}, {empresa}, {segmento} e {municipio}.">${safe(x.content)}</textarea></label>
       </section>
@@ -234,12 +205,10 @@ async function searchLead(q){
 function phone(raw){let v=String(raw||'').replace(/\D/g,'');if(v.length===10||v.length===11)v='55'+v;return v.startsWith('55')&&(v.length===12||v.length===13)?v:'';}
 function wire(){
   $('#msg-new').onclick=newMessage;
-  $('#msg-new-inline').onclick=newMessage;
   $('#msg-q').oninput=e=>{filter.q=e.target.value;renderList()};
   $('#msg-segment-filter').onchange=e=>{filter.segment=e.target.value;renderList()};
   $('#msg-category-filter').onchange=e=>{filter.category=e.target.value;renderList()};
   $('#msg-favorite-filter').onchange=e=>{filter.favorite=e.target.checked;renderList()};
-  $('#msg-clear-filters').onclick=()=>{filter={q:'',segment:'',category:'',favorite:false};renderFilters();renderList();};
   $('#msg-lead-search').oninput=e=>{clearTimeout(leadSearchTimer);leadSearchTimer=setTimeout(()=>searchLead(e.target.value.trim()),250)};
   $('#msg-copy-preview').onclick=async()=>{const text=$('#msg-preview').value.trim();if(!text)return status('Escolha uma mensagem para gerar a prévia.',true);try{await navigator.clipboard.writeText(text);status('Prévia copiada.');}catch(_){status('Não foi possível copiar automaticamente.',true)}};
   $('#msg-open-whatsapp').onclick=()=>{if(!lead)return status('Selecione uma empresa para abrir o WhatsApp.',true);if(Number(lead.opt_out))return status('Empresa marcada como Não contatar.',true);const n=phone(lead.phone);if(!n)return status('A empresa não possui telefone válido com DDD.',true);const text=$('#msg-preview').value.trim();if(!text)return status('A mensagem está vazia.',true);window.open('https://wa.me/'+n+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');status('WhatsApp aberto. O envio só conta como abordagem quando a interação for registrada ou confirmada pelo canal oficial.');};
@@ -251,13 +220,13 @@ async function reload(){
   if(selectedId&&!items.some(x=>String(x.id)===String(selectedId)))selectedId='';
   if(!selectedId&&items[0])selectedId=items[0].id;
   draft=selectedId?normalizeItem(selected()):fresh();
-  renderMetrics();renderFilters();renderList();renderEditor();
+  renderFilters();renderList();renderEditor();
 }
 async function mount(){const root=document.querySelector(rootSel);if(!root)return;root.innerHTML=shell();wire();try{await reload();}catch(e){status(e.message,true);}}
 
 function objStatus(msg,error=false){const e=$o('#obj-msg');if(e){e.textContent=msg;e.className=error?'is-error':'is-success';}}
-function objectionsHtml(){return `<div class="pagehead"><div><h1>Objeções</h1><p>Biblioteca para estudo das objeções registradas, com campo editável de contorno.</p></div></div>
-<div class="panel"><div class="rcrm-out-history-header"><div><h2>Objeções registradas</h2><p>Toda objeção fica guardada para consulta e estudo.</p></div><label>Buscar objeção<input id="obj-find" placeholder="Pesquisar empresa, CNPJ ou texto da objeção" autocomplete="off"></label></div><div id="obj-list">Carregando objeções...</div></div><p id="obj-msg" role="status"></p>`;}
+function objectionsHtml(){return `<div class="pagehead"><div><h1>Objeções</h1></div></div>
+<div class="panel"><div class="rcrm-out-history-header"><div><h2>Objeções registradas</h2></div><label>Buscar objeção<input id="obj-find" placeholder="Pesquisar empresa, CNPJ ou texto da objeção" autocomplete="off"></label></div><div id="obj-list">Carregando objeções...</div></div><p id="obj-msg" role="status"></p>`;}
 async function loadObjections(q=''){const list=$o('#obj-list');if(!list)return;list.innerHTML='Carregando objeções...';try{const data=await api('sales/objections'+(q?('?q='+encodeURIComponent(q)):''));const rows=Array.isArray(data.items)?data.items:[];if(!rows.length){list.innerHTML='<p class="empty">Nenhuma objeção registrada.</p>';return;}list.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Data</th><th>Empresa</th><th>Motivo</th><th>Objeção registrada</th><th>Contorno de objeção</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${safe(x.created_at||'')}</td><td><strong>${safe(x.trade_name||x.company)}</strong><small>${safe(x.cnpj||'')}</small></td><td>${safe(x.category_label||'—')}</td><td class="rcrm-out-note">${safe(x.detail||x.note||'—')}</td><td><textarea rows="4" data-contour-id="${Number(x.id)}" placeholder="Descreva aqui como contornar e superar essa objeção.">${safe(x.contour||'')}</textarea><div class="rcrm-road-actions"><button type="button" data-save-contour="${Number(x.id)}" class="primary">Salvar contorno</button><button type="button" data-open-company="${Number(x.lead_id)}">Abrir empresa</button></div></td></tr>`).join('')}</tbody></table></div>`;$$o('[data-save-contour]').forEach(btn=>btn.onclick=async()=>{const id=Number(btn.dataset.saveContour),field=$o(`[data-contour-id="${id}"]`);try{btn.disabled=true;const res=await api('sales/objections',{update_contour:true,id,contour:field?.value||''});objStatus(res.message||'Contorno salvo.');}catch(e){objStatus(e.message,true);}finally{btn.disabled=false;}});$$o('[data-open-company]').forEach(btn=>btn.onclick=()=>window.RCRMNavigateTo?.('abordagem',Number(btn.dataset.openCompany)));}catch(e){list.innerHTML='<p class="empty">'+safe(e.message)+'</p>';}}
 function mountObjections(){const root=document.querySelector(objRoot);if(!root)return;root.innerHTML=objectionsHtml();const find=$o('#obj-find');if(find)find.oninput=()=>{clearTimeout(objectionSearchTimer);objectionSearchTimer=setTimeout(()=>loadObjections(find.value.trim()),300);};loadObjections();}
 const libraryApi={mount,mountObjections};

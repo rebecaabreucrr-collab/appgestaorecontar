@@ -185,32 +185,34 @@
       { k: 'financeiro', t: 'Painel financeiro', i: 'chart' },
       { k: 'lancamentos', t: 'Lançamentos', i: 'list' },
       { k: 'aportes', t: 'Aportes e retiradas', i: 'users' },
-      { k: 'investimentos', t: 'Investimentos', i: 'brief' },
-      { k: 'precificacao', t: 'Precificação', i: 'tag' }
+      { k: 'investimentos', t: 'Investimentos', i: 'brief' }
     ] },
     { k: 'comercial', t: 'Comercial', i: 'brief', pages: [
       { k: 'crm', t: 'CRM', i: 'users' },
-      { k: 'agendamentos', t: 'Agendamentos', i: 'calendar' }
+      { k: 'agendamentos', t: 'Reuniões', i: 'calendar' }
     ] },
     { k: 'escritorio', t: 'Setores', i: 'folder', pages: [
+      { k: 'tarefas', t: 'Central de tarefas', i: 'check' },
       { k: 'processos/fiscal', t: 'Fiscal e Tributário', i: 'folder' },
       { k: 'processos/dp', t: 'Departamento Pessoal', i: 'folder' },
       { k: 'processos/contabil', t: 'Contábil', i: 'folder' },
       { k: 'processos/societario', t: 'Societário', i: 'folder' }
     ] }
   ];
-  MODULOS.splice(2, 0, { k: 'clientes', t: 'Clientes', i: 'users', pages: [{ k: 'clientes', t: 'Clientes', i: 'users' }] });
+  // No alto do menu, sem título de grupo.
+  var MENU_TOPO = CLI ? [] : [['inicio', 'home'], ['agenda', 'calendar'], ['clientes', 'brief'], ['equipe', 'users']];
+  function topoNome(k) { return NOMES[k] || PAGES[k][0]; }
   // Área do cliente: só Financeiro e Documentos.
   if (CLI) MODULOS = [MODULOS[1], { k: 'documentos', t: 'Documentos', i: 'folder', pages: [{ k: 'documentos', t: 'Documentos', i: 'folder' }] }];
   var SOON = [];
-  var ROUTE_PARENT = { extrato: 'lancamentos', documento: 'lancamentos', conteudo: 'conteudos', estudo: 'biblioteca', referencia: 'biblioteca' };
+  var ROUTE_PARENT = { extrato: 'lancamentos', conteudo: 'conteudos' };
   // Endereços antigos continuam funcionando.
   var ALIASES = {
     painel: '#/inicio', fluxo: '#/conteudos?v=quadro', calendario: '#/conteudos?v=calendario', roteiros: '#/conteudo/novo?roteiro=1',
     ganchos: '#/biblioteca?f=ganchos', referencias: '#/biblioteca?f=referencias', estudos: '#/biblioteca?f=referencias',
-    metricas: '#/marketing', dna: '#/config?s=dna', compromissos: '#/inicio', datas: '#/agenda'
+    metricas: '#/marketing', dna: '#/config?s=dna', compromissos: '#/tarefas', datas: '#/agenda', precificacao: '#/financeiro', documento: '#/lancamentos', referencia: '#/biblioteca?f=referencias', estudo: '#/biblioteca?f=referencias'
   };
-  if (CLI) ALIASES = { inicio: CLI.fin ? '#/financeiro' : '#/documentos' };
+  if (CLI) ALIASES = { inicio: CLI.fin ? '#/financeiro' : '#/documentos', precificacao: '#/financeiro', documento: '#/lancamentos' };
 
   function parseHash() {
     var h = (location.hash || '').replace(/^#\/?/, '');
@@ -250,7 +252,7 @@
 
   // O que cada pessoa da equipe pode ver (a gerente vê tudo).
   var PAGE_MOD = { agenda: 'agenda', marketing: 'marketing', conteudos: 'marketing', conteudo: 'marketing', biblioteca: 'marketing', referencia: 'marketing', estudo: 'marketing',
-    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', precificacao: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
+    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
     'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario' };
   function podeVer(k) {
     if (CLI) return k === 'documentos' ? CLI.docs : k === 'instalar' ? !LEITURA : !!CLI.fin && PAGE_MOD[k] === 'financeiro';
@@ -258,7 +260,7 @@
     if (k === 'clientes') return !!CFG.gerente || arr(CFG.acesso).some(function (m) { return m.indexOf('cli:') === 0; });
     if (CFG.acesso === 'tudo' || k === 'inicio' || k === 'instalar') return true;
     if (k === 'config' || k === 'equipe' || k === 'crm-admin') return !!CFG.gerente;
-    if (k === 'processos') return arr(CFG.acesso).some(function (m) { return m.indexOf('setor:') === 0; });
+    if (k === 'processos' || k === 'tarefas') return arr(CFG.acesso).some(function (m) { return m.indexOf('setor:') === 0 || (k === 'tarefas' && m === 'compromissos'); });
     return arr(CFG.acesso).indexOf(PAGE_MOD[k] || k) >= 0;
   }
   function navItem(k, t, i, active, extra) {
@@ -273,8 +275,7 @@
   function sidebarHTML(active) {
     var html = '<button class="btn btn-ghost btn-icon menu-guardar" data-act="menu-lado" aria-label="Guardar menu" title="Guardar menu (página inteira)">' + icon('back') + '</button>' +
       '<div class="brand"><div class="brand-mark" role="img" aria-label="Logo"></div><div class="brand-name">' + esc(CFG.marca || 'Recontar') + '<small>' + esc(CLI ? CLI.nome : NOMES.subtitulo) + '</small></div></div>';
-    html += navItem('inicio', NOMES.inicio, 'home', active);
-    html += navItem('agenda', NOMES.agenda, 'calendar', active);
+    MENU_TOPO.forEach(function (p) { html += navItem(p[0], topoNome(p[0]), p[1], active, navNovos(p[0])); });
     MODULOS.forEach(function (m) {
       var itens = m.pages.map(function (p) { return navItem(p.k, p.t, p.i, active, p.k === 'conteudos' ? '<span class="count">' + S.conteudos.length + '</span>' : navNovos(p.k)); }).join('');
       if (itens) html += '<div class="nav-label">' + esc(m.t) + '</div>' + itens;
@@ -282,7 +283,6 @@
     if (SOON.length) html += '<div class="nav-label">Outros módulos</div>';
     SOON.forEach(function (n) { html += '<span class="nav-item nav-soon" title="Em breve">' + icon(n.i) + '<span>' + esc(n.t) + '</span><em>em breve</em></span>'; });
     html += '<div class="spacer"></div>';
-    html += navItem('equipe', 'Equipe', 'users', active);
     html += navItem('config', 'Configurações', 'gear', active);
     if (CLI && !LEITURA) html += navItem('instalar', 'Instalar no celular', 'phone', active);
     html += '<a class="nav-item" href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + '<span>Sair</span></a>';
@@ -302,14 +302,14 @@
   }
   function openMore() {
     var tile = function (k, t, i) { return podeVer(k) ? '<a href="#/' + k + '" data-act="close-sheet-nav">' + icon(i) + '<span>' + esc(t) + '</span></a>' : ''; };
-    var html = (CLI ? '' : '<div class="menu-grid" style="margin-bottom:18px">' + tile('inicio', NOMES.inicio, 'home') + tile('agenda', NOMES.agenda, 'calendar') + '</div>') + MODULOS.map(function (m) {
+    var html = (CLI ? '' : '<div class="menu-grid" style="margin-bottom:18px">' + MENU_TOPO.map(function (p) { return tile(p[0], topoNome(p[0]), p[1]); }).join('') + '</div>') + MODULOS.map(function (m) {
       var t = m.pages.map(function (p) { return tile(p.k, p.t, p.i); }).join('');
-      return t ? '<h3 style="margin:0 0 10px">' + esc(m.t) + '</h3><div class="menu-grid">' + t + '</div>' : '';
+      return t ? '<h3 style="margin:20px 0 10px">' + esc(m.t) + '</h3><div class="menu-grid">' + t + '</div>' : '';
     }).join('') +
       (!SOON.length ? '' : '<h3 style="margin:20px 0 10px">Outros módulos</h3><div class="menu-grid">' + SOON.map(function (n) {
         return '<span class="soon-tile" aria-disabled="true">' + icon(n.i) + '<span>' + esc(n.t) + '</span><em>em breve</em></span>';
       }).join('') + '</div>') +
-      '<h3 style="margin:20px 0 10px">App</h3><div class="menu-grid">' + tile('equipe', 'Equipe', 'users') + tile('config', 'Configurações', 'gear') + tile('instalar', 'Instalar', 'phone') +
+      '<h3 style="margin:20px 0 10px">App</h3><div class="menu-grid">' + tile('config', 'Configurações', 'gear') + tile('instalar', 'Instalar', 'phone') +
       '<a href="' + esc(CFG.logoutUrl) + '">' + icon('logout') + '<span>Sair</span></a></div>';
     openSheet('Menu', html);
   }
@@ -323,6 +323,8 @@
     UI.route = r;
     if (ALIASES[r.name]) {
       var target = ALIASES[r.name];
+      if (r.name === 'documento') UI.docAbrir = true; // o documento abre por cima dos lançamentos
+      if (r.name === 'referencia' && +r.id) target += '&n=' + r.id;
       UI.skipHash = true;
       location.replace(target + (r.q.tema ? '&titulo=' + encodeURIComponent(r.q.tema) : ''));
       r = parseHash();
@@ -360,11 +362,12 @@
     var c = $('#content');
     c.className = 'content' + (out.wide ? ' wide' : '');
     c.innerHTML = faixaCliente() + (out.body || '');
-    soLeitura($('.topbar .actions')); soLeitura(c);
+    soLeitura($('.topbar .actions')); soLeitura(c); cartoes(c);
     if (out.mount) out.mount(c);
     crmHost(out.crm || false);
     $all('.title-input', c).forEach(autoGrow);
     window.scrollTo(0, navigated ? 0 : y);
+    if (UI.docAbrir) { UI.docAbrir = false; docJanela(); } else docPinta();
   }
 
   window.addEventListener('scroll', function () {

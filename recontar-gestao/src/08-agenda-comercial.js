@@ -271,52 +271,6 @@
   });
 
   /* ================================================================== */
-  /* Início: sem botões; hoje + prazos + módulos                          */
-  /* ================================================================== */
-  VIEWS.inicio = function () {
-    var hoje = new Date(new Date().toDateString());
-    var hI = iso(hoje);
-    var ws = iso(weekStart(hoje)), we = iso(addDays(weekStart(hoje), 6));
-    var C = S.conteudos;
-    var semana = C.filter(function (c) { return c.data_planejada >= ws && c.data_planejada <= we; }).length;
-    var meta = +S.settings.meta_semanal || 3;
-    var prod = C.filter(function (c) { return emProducao(c); }).length;
-    var ideias = C.filter(function (c) { return c.etapa === 'Ideia'; }).length;
-    var hojeG = gDay(hI);
-    var hojeC = C.filter(function (c) { return c.data_planejada === hI; });
-    var prazos = S.datas.map(function (d) { return { d: d, w: nextOccurrence(d, hoje) }; })
-      .filter(function (x) { return isFiscal(x.d) && x.w && daysBetween(hoje, x.w) <= 15; })
-      .sort(function (a, b) { return a.w - b.w; });
-    var nome = CFG.userName ? ', ' + CFG.userName : '';
-
-    var hojeHTML = hojeG.map(gEventRow).join('') + hojeC.map(contentRow).join('');
-    var cal = S.settings.calendly || {};
-    var mk = '<a class="card module" href="#/marketing"><div class="module-top"><span class="module-ico">' + icon('zap') + '</span><div><h2>Marketing</h2><div class="small muted">Conteúdo, roteiros e resultados</div></div>' + icon('next') + '</div>' +
-      '<div class="module-stats"><div><b>' + semana + '<small>/' + meta + '</small></b><span>nesta semana</span></div><div><b>' + prod + '</b><span>em produção</span></div><div><b>' + ideias + '</b><span>ideias</span></div></div></a>';
-    var cm = '<a class="card module" href="#/comercial"><div class="module-top"><span class="module-ico">' + icon('brief') + '</span><div><h2>Comercial</h2><div class="small muted">Agendamentos pelo Calendly</div></div>' + icon('next') + '</div>' +
-      (cal.url ? '<div class="small muted" style="margin-top:10px">' + esc(cal.url.replace(/^https:\/\//, '')) + '</div>' : '') + '</a>';
-    var fm = finTotals([ym(hoje)]);
-    var fn = '<a class="card module" href="#/financeiro"><div class="module-top"><span class="module-ico">' + icon('money') + '</span><div><h2>Financeiro</h2><div class="small muted">Receitas, despesas, lucro e caixa</div></div>' + icon('next') + '</div>' +
-      (lancs().length ? '<div class="module-stats"><div><b class="fin-mini">' + esc(brlShort(fm.receita)) + '</b><span>receitas no mês</span></div><div><b class="fin-mini">' + esc(brlShort(fm.lucro)) + '</b><span>' + (fm.lucro >= 0 ? 'lucro' : 'prejuízo') + '</span></div><div><b class="fin-mini">' + esc(brlShort(saldoAte(hI))) + '</b><span>em caixa</span></div></div>' :
-        '<div class="small muted" style="margin-top:10px">Comece lançando receitas e despesas ou importe o extrato do banco.</div>') + '</a>';
-    var soon = SOON.map(function (n) {
-      return '<div class="card module soon"><div class="module-top"><span class="module-ico">' + icon(n.i) + '</span><div><h2>' + esc(n.t) + '</h2><div class="small muted">Em breve</div></div></div></div>';
-    }).join('');
-
-    var body = '<div class="hero"><div><h2>Olá' + esc(nome) + '!</h2><p>' + esc(DIAS[hoje.getDay()]) + ', ' + hoje.getDate() + ' de ' + MESES[hoje.getMonth()] + '</p></div></div>' +
-      '<div class="grid grid-2 section" style="align-items:start"><div>' +
-      '<section class="card"><div class="card-head"><h2>Hoje</h2><a class="btn btn-sm btn-ghost" href="#/agenda">' + (gOn() ? 'Ver agenda' : 'Conectar Google Agenda') + '</a></div>' +
-      (hojeHTML ? '<div class="list">' + hojeHTML + '</div>' : '<div class="empty" style="padding:18px"><p>Nada marcado para hoje </p></div>') + '</section>' +
-      '<section class="card section"><div class="card-head"><h2>Próximos prazos fiscais</h2><a class="btn btn-sm btn-ghost" href="#/agenda">Todas as datas</a></div>' +
-      (prazos.length ? '<div class="list">' + prazos.map(function (x) {
-        var dd = daysBetween(hoje, x.w);
-        return '<div class="row" style="cursor:default"><div class="date-badge"><b>' + x.w.getDate() + '</b><span>' + MES_CURTO[x.w.getMonth()] + '</span></div><div class="grow"><div class="title">' + esc(x.d.titulo) + '</div><div class="tiny muted">' + (dd === 0 ? 'Hoje' : dd === 1 ? 'Amanhã' : 'Em ' + dd + ' dias') + ' · ' + esc(trunc(x.d.descricao, 90)) + '</div></div></div>';
-      }).join('') + '</div>' : '<p class="muted small">Nenhum prazo nos próximos 15 dias.</p>') + '</section></div>' +
-      '<section><div class="section-head"><h2>Módulos</h2></div><div class="modules">' + mk + fn + cm + soon + '</div></section></div>';
-    return { title: 'Início', body: body };
-  };
-
-  /* ================================================================== */
   /* Comercial: Calendly                                                 */
   /* ================================================================== */
   function waLink(url, nome) {
@@ -328,19 +282,14 @@
       UI._calLoading = true;
       api('GET', 'calendly').then(function (r) { S.calendly = r; UI._calLoading = false; if (UI.route && UI.route.name === 'agendamentos') renderView(); }, function () { UI._calLoading = false; S.calendly = { token: false, eventos: [] }; if (UI.route && UI.route.name === 'agendamentos') renderView(); });
     }
-    var tipos = arr(cal.tipos);
     var linkCard = '<section class="card"><div class="card-head"><h2>Seu link de agendamento</h2></div>' +
       (cal.url ? '<p style="word-break:break-all"><a href="' + esc(cal.url) + '" target="_blank" rel="noopener">' + esc(cal.url) + '</a></p>' +
         '<div class="btn-row"><button class="btn btn-primary btn-sm" data-act="copy" data-text="' + esc(cal.url) + '">' + icon('copy') + 'Copiar link</button>' +
         '<a class="btn btn-sm" href="' + esc(waLink(cal.url)) + '" target="_blank" rel="noopener">Enviar no WhatsApp</a>' +
         '<a class="btn btn-sm" href="https://calendly.com/app/scheduled_events/user/me" target="_blank" rel="noopener">' + icon('ext') + 'Abrir Calendly</a></div>' :
         '<p class="muted">Cadastre o seu link do Calendly em <a href="#/config?s=comercial">Configurações → Comercial</a>.</p>') + '</section>';
-    var tiposCard = tipos.length ? '<section class="card section"><div class="card-head"><h2>Tipos de reunião</h2></div><div class="list">' + tipos.map(function (t) {
-      return '<div class="row" style="cursor:default;flex-wrap:wrap"><div class="grow"><div class="title">' + esc(t.nome) + '</div><div class="tiny muted">' + (t.duracao ? t.duracao + ' min · ' : '') + esc(t.desc || '') + '</div></div>' +
-        '<div class="btn-row"><button class="btn btn-sm" data-act="copy" data-text="' + esc(t.url) + '">' + icon('copy') + 'Copiar</button><a class="btn btn-sm" href="' + esc(waLink(t.url, t.nome)) + '" target="_blank" rel="noopener">WhatsApp</a><a class="btn btn-sm btn-ghost" href="' + esc(t.url) + '" target="_blank" rel="noopener">' + icon('ext') + '</a></div></div>';
-    }).join('') + '</div></section>' : '';
     var ev = S.calendly;
-    var prox = '<section class="card section"><div class="card-head"><h2>Próximas reuniões</h2>' + (ev && ev.token ? '<button class="btn btn-sm btn-ghost" data-act="cal-refresh">Atualizar</button>' : '') + '</div>' +
+    var prox = '<section class="card"><div class="card-head"><h2>Próximas reuniões</h2>' + (ev && ev.token ? '<button class="btn btn-sm btn-ghost" data-act="cal-refresh">Atualizar</button>' : '') + '</div>' +
       (!ev ? '<p class="muted small">Carregando…</p>' :
         !ev.token ? '<p class="small muted">Para ver aqui quem marcou e quando, conecte o Calendly em <a href="#/config?s=comercial">Configurações → Comercial</a>. As reuniões marcadas também aparecem na sua <a href="#/agenda">Agenda</a>, porque o Calendly grava no Google.</p>' :
         ev.error ? '<p class="small" style="color:var(--danger)">' + esc(ev.error) + '</p>' :
@@ -351,10 +300,9 @@
             '<div class="tiny muted">' + esc(arr(e.quem).map(function (q) { return q.nome + (q.email ? ' (' + q.email + ')' : ''); }).join(', ') || '—') + '</div></div>' +
             (e.link ? '<a class="btn btn-sm" href="' + esc(e.link) + '" target="_blank" rel="noopener">Entrar</a>' : '') + '</div>';
         }).join('') + '</div>') + '</section>';
-    return { title: 'Agendamentos', body: '<div class="grid grid-2" style="align-items:start"><div>' + linkCard + tiposCard + '</div><div>' + prox + '</div></div>' };
+    return { title: 'Reuniões', body: '<div class="grid grid-2 reunioes" style="align-items:start">' + linkCard + prox + '</div>' };
   };
-  /* Comercial = CRM (embutido) | Agendamentos (Calendly) */
-  // Comercial virou duas páginas: CRM e Agendamentos. O endereço antigo leva para a certa.
+  // Comercial tem duas páginas: CRM (embutido) e Reuniões (Calendly). O endereço antigo leva para a certa.
   VIEWS.agendamentos = VIEWS.comercial;
   VIEWS.comercial = function (r) { location.replace(r.q.aba === 'agenda' ? '#/agendamentos' : '#/crm'); return { title: '' }; };
   VIEWS.crm = function () {
@@ -403,83 +351,74 @@
   function gosteiList() { return arr(S.settings.listas && S.settings.listas.gostei).length ? S.settings.listas.gostei : GOSTEI; }
   function hostOf(u) { return String(u || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]; }
 
+  /** Abas da Biblioteca: Referências e as que a equipe criar são blocos de notas; Ganchos, Etiquetas e CTAs são listas próprias. */
+  function bibBarra(ativa) {
+    var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs'], ['etiquetas', 'Etiquetas']]);
+    return '<div class="chips setor-abas">' + abas.map(function (t) { return '<a class="toggle" href="#/biblioteca?f=' + esc(t[0]) + '" aria-pressed="' + (ativa === t[0]) + '">' + esc(t[1]) + '</a>'; }).join('') +
+      '<button class="toggle" data-act="pg-pasta" data-pai="biblioteca">' + icon('plus') + 'Nova aba</button></div>';
+  }
   VIEWS.biblioteca = function (r) {
-    if (r.q.f && UI.bf._q !== r.raw) { UI.bf.f = r.q.f; UI.bf._q = r.raw; }
-    var f = UI.bf.f;
-    if (['referencias', 'ganchos', 'etiquetas', 'ctas'].indexOf(f) < 0) f = 'referencias';
-    var tabs = [['referencias', 'Referências', S.referencias.length + S.arquivos.filter(function (a) { return a.tipo !== 'pasta'; }).length], ['ganchos', 'Ganchos', S.ganchos.length], ['etiquetas', 'Etiquetas', ''], ['ctas', 'CTAs', '']];
-    var seg = '<div class="seg view-switch" role="tablist" style="max-width:720px">' + tabs.map(function (t) {
-      return '<button role="tab" aria-selected="' + (f === t[0]) + '" data-act="bf" data-f="' + t[0] + '">' + t[1] + ' <span class="muted">' + t[2] + '</span></button>';
-    }).join('') + '</div>';
-    var out;
+    var f = r.q.f || 'referencias', pg = pgByChave(r.q.c || f), out;
+    if (['referencias', 'ganchos', 'etiquetas', 'ctas'].indexOf(f) < 0 && !(pg && pgRaiz(pg).chave === 'biblioteca')) f = 'referencias';
     if (f === 'ganchos') out = V_GANCHOS(r);
     else if (f === 'etiquetas' || f === 'ctas') {
       // Etiquetas dos conteúdos e Sugestões de CTA (vieram das Configurações).
       cfgPrepara();
-      out = { actions: '', body: '<section class="card section">' + (f === 'ctas' ? '<p class="small muted">Frases sugeridas para cada objetivo, usadas no roteiro.</p>' + cfgCtas() : cfgListas(UI.draft)) + '</section>' +
+      out = { actions: '', body: '<section class="card section">' + (f === 'ctas' ? cfgCtas() : cfgListas(UI.draft)) + '</section>' +
         '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : 'Tudo salvo') + '</span><button class="btn btn-primary" data-act="save-cfg">Salvar</button></div>' };
-    } else out = viewRefs();
-    return { title: 'Biblioteca', actions: out.actions, body: seg + out.body };
+    } else out = f === 'referencias' ? viewRefs(r) : pgCaderno(pg, r.q.eu);
+    return { title: 'Biblioteca', wide: f === 'referencias' || !!out.mount, actions: out.actions, back: out.back, mount: out.mount, body: bibBarra(f) + out.body };
   };
 
-  function viewRefs() {
-    var cur = UI.arq.pasta;
-    var arq = viewArquivos();
-    var list = S.referencias.filter(function (x) { return (+x.pasta || 0) === cur; }).sort(function (a, b) { return b.id - a.id; });
-    var body = '<p class="small muted">Guarde vídeos que você gostou (link), fotos e arquivos, organizados em pastas.</p>' + arq.body +
-      (list.length ? '<div class="grid grid-2 section">' + list.map(function (x) {
-        return '<a class="card" href="#/referencia/' + x.id + '" style="text-decoration:none;color:inherit;display:block">' +
-          '<h3>' + esc(x.titulo || hostOf(x.link) || 'Referência') + '</h3><div class="small muted">' + esc([x.criador, hostOf(x.link)].filter(Boolean).join(' · ')) + '</div>' +
-          (arr(x.tags).length ? '<div class="chips" style="margin-top:8px">' + x.tags.map(function (t) { return chip(t, 'pink'); }).join('') + '</div>' : '') +
-          (x.por_que ? '<p class="small" style="margin-top:8px">' + esc(trunc(x.por_que, 160)) + '</p>' : '') + '</a>';
-      }).join('') + '</div>' : (arq.vazio ? '<div class="empty card section"><p>' + (cur ? 'Pasta vazia.' : 'Nada aqui ainda.') + ' Use <b>Link</b>, <b>Enviar arquivos</b> ou <b>Nova pasta</b>.</p></div>' : ''));
-    return { body: body, actions: '' };
+  /* Referências: pastas, notas (com o link do vídeo) e arquivos. */
+  function refHref(pasta, id) { return '#/biblioteca?f=referencias' + (pasta ? '&p=' + pasta : '') + (id ? '&n=' + id : ''); }
+  function refNotas(pasta, fundo) {
+    var out = refsNa(pasta).map(function (x) { return { ent: 'referencias', it: x, href: refHref(+x.pasta, x.id) }; });
+    if (fundo) arqFilhos(pasta).forEach(function (a) { if (a.tipo === 'pasta') out = out.concat(refNotas(a.id, true)); });
+    return out;
   }
-
-  VIEWS.referencia = function (r) {
-    var key = 'ref:' + r.id;
-    if (UI.draftKey !== key) {
-      UI.draftKey = key; UI.dirty = false;
-      if (r.id === 'novo') UI.draft = { id: 0, titulo: '', criador: '', link: '', tags: [], por_que: '', ideia_adaptada: '', status: 'Analisado', plataformas: [], metricas: {}, data_analise: todayISO(), pasta: +r.q.pasta || 0 };
-      else {
-        var found = byId(S.referencias, r.id);
-        if (!found) return { title: 'Não encontrado', back: '#/biblioteca?f=referencias', body: '<div class="empty"><p>Essa referência não existe mais.</p></div>' };
-        UI.draft = clone(found);
-      }
-    }
-    var d = UI.draft;
-    var body = '<div style="max-width:760px"><a class="btn btn-sm btn-ghost back-flow" href="#/biblioteca?f=referencias">' + icon('back') + 'Voltar para referências</a>' +
-      '<section class="card" style="margin-top:8px"><div class="form-grid">' +
-      inputField('Link do vídeo', 'link', 'url', { full: true, placeholder: 'https://www.instagram.com/reel/…' }) +
-      inputField('Título (opcional)', 'titulo', 'text', { placeholder: 'Do que se trata' }) + inputField('Perfil / criador', 'criador', 'text', { placeholder: '@perfil' }) +
-      '<div class="field full"><label for="f-pasta-ref">Pasta</label><select id="f-pasta-ref" data-bind="pasta" data-type="number"><option value="0">Referências (início)</option>' + S.arquivos.filter(function (a) { return a.tipo === 'pasta'; }).map(function (pa) {
-        return '<option value="' + pa.id + '"' + (+d.pasta === pa.id ? ' selected' : '') + '>' + esc(arqCaminho(pa.id).map(function (x) { return x.titulo; }).join(' / ')) + '</option>';
-      }).join('') + '</select></div>' +
-      toggles('O que eu gostei', 'tags', gosteiList()) +
-      inputField('Anotações', 'por_que', 'textarea', { full: true, rows: 4, placeholder: 'O que chamou a atenção? Ex.: a edição com legenda grande, o gancho, a explicação da lei…' }) +
-      inputField('Como adaptar para mim', 'ideia_adaptada', 'textarea', { full: true, rows: 3, placeholder: 'Ex.: usar o mesmo formato para falar de Fator R' }) +
-      '</div></section>' +
-      '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : (d.id ? 'Salvo' : 'Nova referência')) + '</span>' +
-      (d.id ? '<button class="btn btn-danger" data-act="del-ref2">Excluir</button><a class="btn" href="#/conteudo/novo?ref=' + d.id + '">' + icon('plus') + 'Criar conteúdo</a>' : '') +
-      (d.link ? '<a class="btn" href="' + esc(d.link) + '" target="_blank" rel="noopener">' + icon('ext') + 'Abrir vídeo</a>' : '') +
-      '<button class="btn btn-primary" data-act="save-ref2">Salvar</button></div></div>';
-    return { title: d.id ? 'Referência' : 'Nova referência', back: '#/biblioteca?f=referencias', body: body };
+  function refArquivos(pasta) { return arqFilhos(pasta).reduce(function (n, a) { return n + (a.tipo === 'pasta' ? refArquivos(a.id) : 1); }, 0); }
+  function refAberta(x) {
+    var campo = function (rot, k, ph, tipo) { return '<label class="nb-prop"><span>' + rot + '</span><input type="' + (tipo || 'text') + '" data-nb="' + k + '" placeholder="' + ph + '" value="' + esc(x[k] || '') + '"></label>'; };
+    return { ent: 'referencias', it: x, menu: 'data-act="ref-menu" data-id="' + x.id + '"',
+      props: '<div class="nb-props">' + campo('Link', 'link', 'https://www.instagram.com/reel/…', 'url') + campo('Perfil', 'criador', '@perfil') +
+        '<div class="nb-prop"><span>O que gostei</span>' + ddBtn('ref.gostei', x.tags, true, 'data-ent="referencias" data-id="' + x.id + '" data-k="tags"') + '</div>' +
+        '<label class="nb-prop"><span>Como adaptar</span><textarea rows="1" data-nb="ideia_adaptada" placeholder="Ideia para o seu conteúdo">' + esc(x.ideia_adaptada || '') + '</textarea></label></div>',
+      pe: '<div class="btn-row nb-pe">' + (x.link ? '<a class="btn btn-sm" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + icon('ext') + 'Abrir vídeo</a>' : '') + '<a class="btn btn-sm" href="#/conteudo/novo?ref=' + x.id + '">' + icon('plus') + 'Criar conteúdo</a></div>' };
+  }
+  function viewRefs(r) {
+    var x = r.q.n ? byId(S.referencias, r.q.n) : null, cur = x ? +x.pasta || 0 : +r.q.p || 0, P = arqPasta(cur); if (!P) cur = 0;
+    UI.arq.pasta = cur;
+    var notas = refNotas(cur), auto = false;
+    if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
+    var pai = P && +P.pasta ? arqPasta(P.pasta) : null, n = arqFilhos(cur).filter(function (a) { return a.tipo !== 'pasta'; }).length;
+    return { actions: '', mount: nbMount, back: x && !auto ? refHref(cur) : P ? refHref(pai ? pai.id : 0) : null, body: nbTela({
+      titulo: P ? P.titulo : 'Referências', voltar: P ? { t: pai ? pai.titulo : 'Referências', href: refHref(pai ? pai.id : 0) } : null, fechar: refHref(cur), sozinha: auto,
+      menu: P ? 'data-act="arq-menu" data-id="' + P.id + '"' : '', aberta: x ? refAberta(x) : null, nArq: n,
+      pastas: arqFilhos(cur).filter(function (a) { return a.tipo === 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); }).map(function (a) { return { t: a.titulo, n: refNotas(a.id, true).length + refArquivos(a.id), href: refHref(a.id) }; }),
+      notas: notas, todas: refNotas(cur, true), extra: arqLista(cur),
+      nova: 'data-act="ref-nova"', novaPasta: 'data-act="arq-pasta"',
+      mais: '<label class="btn">' + icon('upload') + 'Arquivo<input type="file" multiple data-arq-up hidden></label><span class="tiny muted arq-status"></span>'
+    }) };
+  }
+  ACT['ref-nova'] = function (el) {
+    el.disabled = true; nbGuarda();
+    saveItem('referencias', { titulo: '', criador: '', link: '', tags: [], por_que: '', ideia_adaptada: '', status: 'Analisado', plataformas: [], metricas: {}, data_analise: todayISO(), pasta: UI.arq.pasta }).then(function (s) {
+      UI.nb.busca = ''; NB.foco = true; go(refHref(+s.pasta, s.id)); setTimeout(function () { NB.nova = { ent: 'referencias', id: s.id }; }, 0);
+    }, function (e) { el.disabled = false; fail(e); });
   };
-  ACT['save-ref2'] = function (el) {
-    var d = UI.draft;
-    if (!String(d.link || '').trim() && !String(d.titulo || '').trim()) { toast('Cole o link do vídeo.', true); return; }
-    if (!d.titulo) d.titulo = hostOf(d.link);
-    el.disabled = true;
-    var isNew = !d.id;
-    saveItem('referencias', d).then(function (saved) {
-      UI.dirty = false; UI.draft = clone(saved); toast('Referência salva!');
-      if (isNew) { UI.draftKey = 'ref:' + saved.id; UI.skipHash = true; location.replace('#/referencia/' + saved.id); UI.route = parseHash(); UI.lastHash = location.hash; }
-      renderView();
-    }, fail).then(function () { el.disabled = false; });
+  ACT['ref-menu'] = function (el) {
+    var x = byId(S.referencias, el.getAttribute('data-id')); if (!x) return; nbGuarda();
+    nbPedeNome('Nota', nbNome('referencias', x), function (n) {
+      var d = { pasta: +$('#nb-dest').value }; if (n !== nbNome('referencias', x)) d.titulo = n;
+      return api('PUT', 'referencias/' + x.id, d).then(function (sv) { Object.assign(x, sv); renderView(); });
+    }, '<label class="field full"><span class="field-label">Pasta</span><select id="nb-dest"><option value="0">Referências</option>' + S.arquivos.filter(function (a) { return a.tipo === 'pasta'; }).map(function (pa) {
+      return '<option value="' + pa.id + '"' + (+x.pasta === pa.id ? ' selected' : '') + '>' + esc(arqCaminho(pa.id).map(function (y) { return y.titulo; }).join(' / ')) + '</option>';
+    }).join('') + '</select></label>', '<button class="btn btn-danger" data-act="ref-del" data-id="' + x.id + '" style="margin-right:auto">Excluir</button>');
   };
-  ACT['del-ref2'] = function () {
-    if (!confirm('Excluir esta referência?')) return;
-    deleteItem('referencias', UI.draft.id).then(function () { UI.dirty = false; go('#/biblioteca?f=referencias'); }, fail);
+  ACT['ref-del'] = function (el) {
+    var x = byId(S.referencias, el.getAttribute('data-id')); if (!x || !confirm('Excluir "' + nbNome('referencias', x) + '"?')) return;
+    deleteItem('referencias', x.id).then(function () { closeSheet(); toast('Excluído.'); var h = refHref(+x.pasta); if (location.hash === h) renderView(); else go(h); }, fail);
   };
 
   function viewFontes() {
@@ -522,7 +461,7 @@
       api('GET', 'google?script=1').then(function (r) { S.gScript = r.script; if (UI.route && ['config', 'agenda'].indexOf(UI.route.name) >= 0) renderView(); }, fail);
     }
     return '<ol class="steps-ios small" style="margin-top:12px">' +
-      '<li>Toque em <b>Copiar código</b> abaixo. Depois entre em <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>script.google.com</b></a> logada em <b>rebecaacontadora@gmail.com</b> (abre um projeto novo).</li>' +
+      '<li>Toque em <b>Copiar código</b> abaixo. Depois entre em <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>script.google.com</b></a> logada na conta Google da sua agenda (abre um projeto novo).</li>' +
       '<li>Apague o que estiver escrito e cole o código. Clique no disquete (Salvar).<br><button class="btn btn-sm" style="margin-top:6px" data-act="copy-gas" ' + (S.gScript ? '' : 'disabled') + '>' + icon('copy') + 'Copiar código</button></li>' +
       '<li><b>Implantar → Nova implantação</b> → engrenagem → <b>App da Web</b>. “Executar como”: <b>Eu</b>; “Quem pode acessar”: <b>Qualquer pessoa</b> → <b>Implantar</b>.</li>' +
       '<li>Autorize: sua conta → <b>Avançado</b> → <b>Acessar projeto</b> → <b>Permitir</b>.</li>' +

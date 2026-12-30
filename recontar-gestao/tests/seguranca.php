@@ -87,6 +87,16 @@ ok( 'nem em lote', 403 === chama( $fiscal, 'POST', 'controles/bulk', array( 'ite
 ok( 'lote do próprio setor passa', 200 === chama( $fiscal, 'POST', 'controles/bulk', array( 'items' => array() ) )[0] );
 $pg = chama( $fiscal, 'POST', 'paginas', array( 'setor' => 'dp', 'titulo' => 'x' ) );
 ok( 'fiscal não cria página no DP', 403 === $pg[0] );
+// Blocos de notas da Biblioteca: páginas do setor "marketing", só para quem tem Marketing.
+$nb = chama( $mkt, 'POST', 'paginas', array( 'setor' => 'marketing', 'pai' => 'biblioteca', 'chave' => 't-nb', 'tipo' => 'nota', 'titulo' => 'Nota' ) );
+ok( 'marketing escreve na Biblioteca', 201 === $nb[0] || 200 === $nb[0] );
+ok( 'e recebe a nota de volta', in_array( 't-nb', array_column( json_decode( wp_json_encode( chama( $mkt, 'GET', 'bootstrap' )[1] ), true )['paginas'], 'chave' ), true ) );
+ok( 'marketing não escreve no setor', 403 === chama( $mkt, 'POST', 'paginas', array( 'setor' => 'fiscal', 'titulo' => 'x' ) )[0] );
+ok( 'marketing não leva a nota para outro setor', 403 === chama( $mkt, 'PUT', 'paginas/' . $nb[1]['id'], array( 'setor' => 'fiscal' ) )[0] );
+ok( 'marketing não recebe páginas dos setores', ! array_diff( array_unique( array_column( json_decode( wp_json_encode( chama( $mkt, 'GET', 'bootstrap' )[1] ), true )['paginas'], 'setor' ) ), array( 'marketing' ) ) );
+ok( 'fiscal não vê nem muda a nota do marketing', 403 === chama( $fiscal, 'PUT', 'paginas/' . $nb[1]['id'], array( 'titulo' => 'x' ) )[0] && ! in_array( 't-nb', array_column( json_decode( wp_json_encode( chama( $fiscal, 'GET', 'bootstrap' )[1] ), true )['paginas'], 'chave' ), true ) );
+ok( 'quem tem só o Financeiro não escreve páginas', 403 === chama( $fin, 'POST', 'paginas', array( 'setor' => 'marketing', 'titulo' => 'x' ) )[0] );
+RCG_DB::delete( 'paginas', $nb[1]['id'] );
 ok( 'gerente muda o setor', 200 === chama( $g, 'PUT', "controles/$id", array( 'setor' => 'dp' ) )[0] );
 ok( 'depois disso o fiscal não apaga mais', 403 === chama( $fiscal, 'DELETE', "controles/$id" )[0] );
 RCG_DB::delete( 'controles', $id );

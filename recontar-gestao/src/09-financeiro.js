@@ -33,15 +33,14 @@
     [/(consultoria|mentoria)/i, 'receita', 'Consultoria']
   ];
 
-  // Filtros de cada aba. ano: '2026' ou 'todos'; per: 'ano', 't1'..'t4' ou '01'..'12'; regime: caixa (o que entrou e saiu) ou competencia.
+  // Filtros de cada aba. ano: '2026' ou 'todos'; per: 'ano', 't1'..'t4' ou '01'..'12'.
   var LANC_MAX = 150;
   var FIN_ANO = String(new Date().getFullYear()), FIN_MES = ('0' + (new Date().getMonth() + 1)).slice(-2);
-  UI.fin = { ano: FIN_ANO, per: 'ano', regime: 'caixa' };
-  try { if (localStorage.getItem('rcg_regime') === 'competencia') UI.fin.regime = 'competencia'; } catch (e) { /* sem armazenamento */ }
+  UI.fin = { ano: FIN_ANO, per: 'ano' };
   function lanLimpo() { return { ano: FIN_ANO, per: FIN_MES, busca: '', tipo: '', cat: '', status: '', cliente: '', fornecedor: '', forma: '', max: LANC_MAX }; }
   UI.lan = lanLimpo();
   UI.apo = { ano: 'todos', per: 'ano', tipo: '', socio: '' };
-  UI.inv = { ano: 'todos', per: 'ano', cat: '', fornecedor: '', status: '' };
+  UI.inv = { ano: 'todos', per: 'ano', cat: '', status: '' };
 
   function finCfg() {
     var f = Object.assign({ capital_social: 0, saldo_inicial: 0, saldo_data: '', meta: 0, aliquota: 6, reserva_meses: 6 }, S.settings.fin || {});
@@ -115,29 +114,27 @@
   function sinal(l) { return (l.tipo === 'receita' || l.tipo === 'aporte') ? 1 : -1; }
 
   /**
-   * Soma os meses pedidos. Regime de caixa: só o que foi pago ou recebido, no dia em que foi.
-   * Competência: tudo, pela data do lançamento. Em aberto (aReceber, aPagar) sempre pelo vencimento.
+   * Soma os meses pedidos: só o que foi pago ou recebido, no dia em que foi.
+   * Em aberto (aReceber, aPagar, invAberto) pelo vencimento.
    * Aporte, retirada e investimento ficam separados: não entram em receita, despesa nem lucro.
    */
-  function finTotals(months, regime) {
-    var caixa = (regime || UI.fin.regime) === 'caixa', set = {}; months.forEach(function (k) { set[k] = 1; });
-    var t = { receita: 0, recebido: 0, aReceber: 0, despesa: 0, pago: 0, aPagar: 0, fixa: 0, variavel: 0, imposto: 0, investimento: 0, aporte: 0, retirada: 0, nReceitas: 0, clientes: {}, porCat: {}, porCatRec: {}, porCliente: {}, porFornecedor: {} };
+  function finTotals(months) {
+    var set = {}; months.forEach(function (k) { set[k] = 1; });
+    var t = { receita: 0, recebido: 0, aReceber: 0, despesa: 0, pago: 0, aPagar: 0, fixa: 0, variavel: 0, imposto: 0, investimento: 0, invAberto: 0, aporte: 0, retirada: 0, nReceitas: 0, clientes: {}, porCat: {}, porCatRec: {}, porCliente: {}, porFornecedor: {} };
     var soma = function (o, k, v) { o[k] = (o[k] || 0) + v; };
     lancs().forEach(function (l) {
       var v = Math.abs(num(l.valor)), pend = isPend(l);
-      if (pend && l.data && set[l.data.slice(0, 7)]) { if (l.tipo === 'receita') t.aReceber += v; else if (l.tipo === 'despesa') t.aPagar += v; }
-      if (caixa && pend) return;
-      var d = caixa ? dataCaixa(l) : l.data;
+      if (pend && l.data && set[l.data.slice(0, 7)]) { if (l.tipo === 'receita') t.aReceber += v; else if (l.tipo === 'despesa') t.aPagar += v; else if (l.tipo === 'investimento') t.invAberto += v; }
+      if (pend) return;
+      var d = dataCaixa(l);
       if (!d || !set[d.slice(0, 7)]) return;
       if (l.tipo === 'receita') {
-        t.receita += v; t.nReceitas++;
-        if (!pend) t.recebido += v;
+        t.receita += v; t.nReceitas++; t.recebido += v;
         soma(t.porCliente, (l.cliente || '').trim() || 'Sem cliente informado', v);
         if (l.cliente) t.clientes[slugify(l.cliente)] = 1;
         soma(t.porCatRec, l.categoria || 'A classificar', v);
       } else if (l.tipo === 'despesa') {
-        t.despesa += v;
-        if (!pend) t.pago += v;
+        t.despesa += v; t.pago += v;
         if (isImposto(l)) t.imposto += v;
         if (natureza(l) === 'fixa') t.fixa += v; else t.variavel += v;
         soma(t.porCat, l.categoria || 'A classificar', v);
@@ -393,7 +390,7 @@
   /* ------------------------------------------------------------------ */
   /** Abas do Financeiro, iguais em todas as telas. */
   function finAbas(on) {
-    return '<div class="chips setor-abas fin-abas">' + [['financeiro', 'Painel'], ['lancamentos', 'Lançamentos'], ['aportes', 'Aportes e retiradas'], ['investimentos', 'Investimentos'], ['precificacao', 'Precificação']].map(function (a) {
+    return '<div class="chips setor-abas fin-abas">' + [['financeiro', 'Painel'], ['lancamentos', 'Lançamentos'], ['aportes', 'Aportes e retiradas'], ['investimentos', 'Investimentos']].map(function (a) {
       return '<a class="toggle" href="#/' + a[0] + '"' + (a[0] === on ? ' aria-pressed="true" aria-current="page"' : '') + '>' + esc(NOMES_CUSTOM[a[0]] || a[1]) + '</a>';
     }).join('') + '</div>';
   }
@@ -415,6 +412,13 @@
     if (Math.abs(d) < 0.05) return 'Igual a ' + esc(rotulo);
     return '<span class="delta ' + ((invert ? d < 0 : d > 0) ? 'up' : 'down') + '">' + (d > 0 ? '+' : '−') + fmtPct(Math.abs(d)) + '</span> vs ' + esc(rotulo);
   }
+  function finMov(attr, rot, v, sub) { return '<button type="button" class="card fin-mov" ' + attr + '><span>' + esc(rot) + '</span><b' + (v < 0 ? ' class="neg"' : '') + '>' + esc(brl(v).replace('-', '−')) + '</b><small>' + esc(sub) + '</small></button>'; }
+  /** Do número do Painel para a aba dele, no mesmo período. */
+  ACT['fin-mov'] = function (el) {
+    var v = el.getAttribute('data-v'), F = v === 'aportes' ? UI.apo : UI.inv;
+    F.ano = UI.fin.ano; F.per = UI.fin.per; if (v === 'aportes') { F.tipo = el.getAttribute('data-t'); F.socio = ''; } else { F.cat = F.status = ''; }
+    go('#/' + v);
+  };
   function linhaValor(rot, v, cls) { return '<div><span>' + esc(rot) + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(brl(v).replace('-', '−')) + '</b></div>'; }
 
   VIEWS.financeiro = function () {
@@ -429,13 +433,13 @@
           '<p class="small muted" style="margin-top:16px">Dica: no app do banco, exporte o extrato em <b>OFX</b> (ou CSV) e importe aqui. O app separa receitas e despesas e sugere as categorias.</p></div>'
       };
     }
-    var hoje = todayISO(), agora = ym(new Date()), caixa = UI.fin.regime === 'caixa', ano = UI.fin.ano;
+    var hoje = todayISO(), agora = ym(new Date()), ano = UI.fin.ano;
     var months = finMonths(), span = months.length, rot = finPeriodLabel();
     var t = finTotals(months);
     var antes = months.map(function (k) { return ymAdd(k, -span); }), p = finTotals(antes), rotAntes = perRotulo(antes);
     // O ano inteiro, mês a mês (gráficos)
     var meses = ymRange(ano + '-01', ano + '-12'), tm = meses.map(function (k) { return finTotals([k]); }), ta = finTotals(meses);
-    var ate = caixa && ano === agora.slice(0, 4) ? meses.filter(function (k) { return k <= agora; }).length : 12; // mini-gráfico não desenha meses que ainda não chegaram
+    var ate = ano === agora.slice(0, 4) ? meses.filter(function (k) { return k <= agora; }).length : 12; // mini-gráfico não desenha meses que ainda não chegaram
     var serie = function (campo) { return tm.slice(0, ate).map(function (x) { return x[campo]; }); };
     var lastK = months[span - 1], dSaldo = lastK >= agora ? hoje : lastDayISO(lastK), saldo = saldoAte(dSaldo);
     var fimMedia = lastK > agora ? agora : lastK, ult12 = ymRange(ymAdd(fimMedia, -11), fimMedia).map(function (k) { return finTotals([k]).despesa; }).filter(function (v) { return v > 0; });
@@ -464,10 +468,14 @@
       finCard('k-res' + (t.lucro < 0 ? ' neg' : ''), 'Resultado líquido', brl(t.lucro), 'Margem do período', anelMargem(t.margem), null).replace(/<\/div>$/, '<div class="viz spark" data-chart="sp-res"></div></div>') +
       finCard('k-pend', 'Pendências', brl(t.aReceber + t.aPagar), '<span class="fk-par"><span>A receber</span><b>' + esc(brl(t.aReceber)) + '</b></span><span class="fk-par"><span>A pagar</span><b>' + esc(brl(t.aPagar)) + '</b></span>', '', spark('s4', 'pend', 'Em aberto')) +
       '</div>';
+    // Entra e sai do caixa sem ser receita nem despesa: vem direto das abas Aportes e retiradas e Investimentos.
+    var movs = '<div class="grid grid-4 fin-movs">' + finMov('data-act="fin-saldo" data-d="' + dSaldo + '"', 'Saldo em caixa', saldo, 'Em ' + fmtDate(dSaldo)) +
+      finMov('data-act="fin-mov" data-v="aportes" data-t="aporte"', 'Aportes', t.aporte, 'Entrou do sócio') + finMov('data-act="fin-mov" data-v="aportes" data-t="retirada"', 'Retiradas', t.retirada, 'Saiu para o sócio') +
+      finMov('data-act="fin-mov" data-v="investimentos"', 'Investimentos', t.investimento, t.invAberto ? brl(t.invAberto) + ' a pagar' : 'Pago no período') + '</div>';
     FIN_CHARTS['sp-res'] = spark('s3', 'lucro', 'Resultado');
 
-    var verbos = caixa ? ['Recebimentos', 'Pagamentos'] : ['Receitas', 'Despesas'];
-    var c1 = chartBox('recdesp', 'Receitas e despesas', 'Comparativo mês a mês · ' + (caixa ? 'o que foi recebido e pago' : 'pela data do lançamento'), legendItem('s1', 'Receitas') + legendItem('s2', 'Despesas'), function (el) {
+    var verbos = ['Recebimentos', 'Pagamentos'];
+    var c1 = chartBox('recdesp', 'Receitas e despesas', 'O que foi recebido e pago, mês a mês', legendItem('s1', 'Receitas') + legendItem('s2', 'Despesas'), function (el) {
       drawGrouped(el, meses, [{ cls: 's1', label: 'Receitas', values: tm.map(function (x) { return x.receita; }) }, { cls: 's2', label: 'Despesas', values: tm.map(function (x) { return x.despesa; }) }]);
     }, { h: 260 }).replace('<div class="viz-legend">', '<div class="fin-tot">' + linhaValor('Receitas ' + ano, ta.receita, 'in') + linhaValor('Despesas ' + ano, ta.despesa, 'out') + linhaValor('Resultado ' + ano, ta.lucro) + '</div><div class="viz-legend">');
     var c2 = chartBox('lucro', 'Lucro mês a mês', 'Receitas menos despesas', legendItem('s1', 'Lucro') + legendItem('s2', 'Prejuízo'), function (el) {
@@ -477,7 +485,7 @@
     var c3 = chartBox('saldo', 'Saldo em caixa', 'No fim de cada mês, com aportes, retiradas e investimentos', '', function (el) {
       drawLine(el, mesesSaldo, mesesSaldo.map(function (k) { return saldoAte(k === agora ? hoje : lastDayISO(k)); }), 'Saldo');
     }).replace('<div class="viz"', '<div class="fin-tot">' + linhaValor('Em ' + fmtDate(dSaldo), saldo) + '<button class="btn btn-sm" data-act="fin-saldo" data-d="' + dSaldo + '">Ver a conta</button></div><div class="viz"');
-    var circ = '<section class="card"><div class="card-head"><div><h2>Composição do período</h2><div class="tiny muted">' + (caixa ? 'Receitas e despesas realizadas' : 'Receitas e despesas lançadas') + '</div></div></div>' + rosca([['s1', 'Receitas', t.receita], ['s2', 'Despesas', t.despesa]], 'Resultado', t.lucro) + '</section>';
+    var circ = '<section class="card"><div class="card-head"><div><h2>Composição do período</h2><div class="tiny muted">' + 'Receitas e despesas realizadas' + '</div></div></div>' + rosca([['s1', 'Receitas', t.receita], ['s2', 'Despesas', t.despesa]], 'Resultado', t.lucro) + '</section>';
     var lista = function (titulo, obj, total, cls, vazio, extra) { return '<section class="card"><div class="card-head"><h2>' + titulo + '</h2></div>' + hbars(obj, total, cls, 7, vazio) + (extra || '') + '</section>'; };
     var clis = lista(verbos[0] + ' por cliente', t.porCliente, t.receita, 's1', 'Sem receitas no período.', t.receita ? concentracao(t) : '');
     var forn = lista(verbos[1] + ' por fornecedor', t.porFornecedor, t.despesa, 's2', 'Sem despesas no período.');
@@ -502,11 +510,10 @@
       indic('Reserva de emergência', mediaDesp ? fmtPct(Math.min(999, pct(saldo, mediaDesp * res))) : '—', 'Meta de ' + res + ' meses de despesas (' + brl(mediaDesp * res, true) + ')') +
       '</div></section>';
 
-    var body = finAbas('financeiro') + finFiltros('Dados de: <b>' + esc(rot) + '</b>', filtroPeriodo('fin') + ddFiltro('ff.regime', 'Regime', 'fin', 'regime') + '<button class="btn" data-act="fin-atualiza">' + icon('refresh') + 'Atualizar</button>') +
-      finBlocks({ alertas: alerts, kpis: kpis, recdesp: c1, rosca: circ, lucro: c2, saldo: c3, composicao: comp, categorias: cats, clientes: clis, fornecedores: forn, servicos: serv, contas: contas, dre: dre, indicadores: ind });
+    var body = finAbas('financeiro') + finFiltros('Dados de: <b>' + esc(rot) + '</b>', filtroPeriodo('fin')) +
+      finBlocks({ alertas: alerts, kpis: kpis, movimentos: movs, recdesp: c1, rosca: circ, lucro: c2, saldo: c3, composicao: comp, categorias: cats, clientes: clis, fornecedores: forn, servicos: serv, contas: contas, dre: dre, indicadores: ind });
     return { title: 'Financeiro', actions: finActions(), body: body, wide: true, mount: mountCharts };
   };
-  ACT['fin-atualiza'] = function () { sync(true); toast('Atualizando os dados.'); };
   function finActions() {
     return '<button class="btn" data-act="fin-cfg" aria-label="Configurar">' + icon('gear') + '<span class="hide-mobile">Configurar</span></button>' +
       '<button class="btn" data-act="fin-export">' + icon('download') + '<span class="hide-mobile">Exportar</span></button>' +
@@ -637,7 +644,7 @@
   /* Tabelas do financeiro: o que é escolha é menu suspenso e salva na hora; tocar na linha abre o lançamento. */
   var LANC_TAB = [{ k: 'data', t: 'Data' }, { k: 'descricao', t: 'Descrição' }, { k: 'valor', t: 'Valor' }, { k: 'tipo', t: 'Tipo' }, { k: 'categoria', t: 'Categoria' }, { k: 'nome', t: 'Cliente / fornecedor' }, { k: 'status', t: 'Situação' }, { k: 'forma', t: 'Forma' }, { k: 'natureza', t: 'Fixa ou variável' }];
   var APO_TAB = [{ k: 'data', t: 'Data' }, { k: 'descricao', t: 'Descrição' }, { k: 'valor', t: 'Valor' }, { k: 'tipo', t: 'Movimento' }, { k: 'nome', t: 'Sócio' }, { k: 'categoria', t: 'Motivo' }, { k: 'status', t: 'Situação' }, { k: 'forma', t: 'Forma' }];
-  var INV_TAB = [{ k: 'data', t: 'Data' }, { k: 'descricao', t: 'Descrição' }, { k: 'valor', t: 'Valor' }, { k: 'categoria', t: 'Categoria' }, { k: 'nome', t: 'Fornecedor' }, { k: 'status', t: 'Situação' }, { k: 'forma', t: 'Forma' }];
+  var INV_TAB = [{ k: 'data', t: 'Data' }, { k: 'descricao', t: 'Descrição' }, { k: 'valor', t: 'Valor' }, { k: 'categoria', t: 'Categoria' }, { k: 'status', t: 'Situação' }, { k: 'forma', t: 'Forma' }];
   var LANC_CEL = (function () {
     var dd = function (lista, l, k, cheio) { return '<td>' + ddBtn(lista, l[k], false, 'data-ent="lancamentos" data-id="' + l.id + '" data-k="' + k + '"' + (cheio ? ' data-cheio="1"' : '')) + '</td>'; };
     return {
@@ -655,7 +662,7 @@
   function finTabela(id, def, list, max, vazio) {
     if (!list.length) return '<div class="empty card">' + vazio + '</div>';
     var cols = tabCols(id, def);
-    return '<div class="table-wrap cp-table fin-table"><table><thead><tr data-sort="tab:' + id + '" data-sort-axis="x">' + tabHead(id, cols) + '</tr></thead><tbody>' + list.slice(0, max).map(function (l) {
+    return '<div class="table-wrap cp-table fin-table"><table data-cartao="' + id + '"><thead><tr data-sort="tab:' + id + '" data-sort-axis="x">' + tabHead(id, cols) + '</tr></thead><tbody>' + list.slice(0, max).map(function (l) {
       return '<tr data-act="fin-edit" data-id="' + l.id + '">' + cols.map(function (c) { return c.extra ? tabExtra('lancamentos', l, c) : LANC_CEL[c.k](l); }).join('') + '<td></td></tr>';
     }).join('') + '</tbody></table></div>' + (list.length > max ? '<div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn" data-act="fin-mais">Mostrar mais (' + (list.length - max) + ')</button></div>' : '');
   }
@@ -693,11 +700,7 @@
     var F = UI.apo, per = noPeriodo(F), todos = lancs().filter(function (l) { return l.tipo === 'aporte' || l.tipo === 'retirada'; });
     var list = todos.filter(function (l) { return per(l) && (!F.tipo || l.tipo === F.tipo) && (!F.socio || l.cliente === F.socio); }).sort(porData);
     var ap = somaTipo(list, 'aporte'), re = somaTipo(list, 'retirada'), cap = num(finCfg().capital_social);
-    var ajuda = '<details class="card fin-ajuda"' + (todos.length ? '' : ' open') + '><summary>Como usar esta aba</summary><ul>' +
-      '<li><b>Aporte</b>: dinheiro seu que você coloca na conta da empresa. Exemplo: passou R$ 2.000 da conta pessoal para a da empresa.</li>' +
-      '<li><b>Retirada</b>: lucro que sai da empresa para você. O pró-labore não entra aqui, ele é despesa.</li>' +
-      '<li>Nada daqui aumenta as receitas nem as despesas, e não muda o resultado do Painel. Só muda o <b>saldo em caixa</b>, porque o dinheiro entrou ou saiu da conta.</li></ul></details>';
-    var body = finAbas('aportes') + finFiltros('Dados de: <b>' + esc(perRotulo(perMeses(F))) + '</b>', filtroPeriodo('apo', true) + ddFiltro('ff.mov', 'Movimento', 'apo', 'tipo', 'Todos') + ddFiltro('ff.socio', 'Sócio', 'apo', 'socio', 'Todos')) + ajuda +
+    var body = finAbas('aportes') + finFiltros('Dados de: <b>' + esc(perRotulo(perMeses(F))) + '</b>', filtroPeriodo('apo', true) + ddFiltro('ff.mov', 'Movimento', 'apo', 'tipo', 'Todos') + ddFiltro('ff.socio', 'Sócio', 'apo', 'socio', 'Todos')) +
       '<div class="fin-sum">' + caixinha('Aportes', ap, '', 'Entrou do sócio') + caixinha('Retiradas', re, '', 'Saiu para o sócio') + caixinha('Aportes menos retiradas', ap - re, '', ap >= re ? 'Você colocou mais do que tirou' : 'Você tirou mais do que colocou') + caixinha('Capital social', cap, '', cap ? 'Do contrato social' : 'Informe em Configurar') + '</div>' +
       finTabela('aportes', APO_TAB, list, list.length, '<p>Nenhum aporte ou retirada aqui.</p><div class="btn-row" style="justify-content:center"><button class="btn btn-primary" data-act="fin-new" data-t="aporte">' + icon('plus') + 'Aporte</button><button class="btn" data-act="fin-new" data-t="retirada">' + icon('plus') + 'Retirada</button></div>');
     return { title: 'Aportes e retiradas', body: body, wide: true, actions: '<button class="btn" data-act="fin-cfg" aria-label="Configurar">' + icon('gear') + '<span class="hide-mobile">Configurar</span></button><button class="btn" data-act="fin-new" data-t="retirada">' + icon('plus') + 'Retirada</button><button class="btn btn-primary" data-act="fin-new" data-t="aporte">' + icon('plus') + 'Aporte</button>' };
@@ -705,13 +708,12 @@
 
   VIEWS.investimentos = function () {
     var F = UI.inv, per = noPeriodo(F), todos = lancs().filter(function (l) { return l.tipo === 'investimento'; });
-    var list = todos.filter(function (l) { return per(l) && statusOk(l, F.status) && (!F.cat || l.categoria === F.cat) && (!F.fornecedor || l.cliente === F.fornecedor); }).sort(porData);
-    var tot = somaTipo(list, 'investimento'), pend = somaTipo(list, 'investimento', 'pendente'), porCat = {}, porForn = {};
-    list.forEach(function (l) { var v = Math.abs(num(l.valor)), c = l.categoria || 'A classificar', n = l.cliente || 'Sem fornecedor informado'; porCat[c] = (porCat[c] || 0) + v; porForn[n] = (porForn[n] || 0) + v; });
-    var body = finAbas('investimentos') + finFiltros('Dados de: <b>' + esc(perRotulo(perMeses(F))) + '</b>', filtroPeriodo('inv', true) + ddFiltro('ff.catinv', 'Categoria', 'inv', 'cat', 'Todas') + ddFiltro('ff.fornecedor', 'Fornecedor', 'inv', 'fornecedor', 'Todos') + ddFiltro('ff.status', 'Situação', 'inv', 'status', 'Todas')) +
-      '<p class="small muted fin-nota">O que a empresa compra para crescer: equipamentos, móveis, site, capacitação. Fica fora das despesas e do resultado do Painel; só muda o saldo em caixa.</p>' +
+    var list = todos.filter(function (l) { return per(l) && statusOk(l, F.status) && (!F.cat || l.categoria === F.cat); }).sort(porData);
+    var tot = somaTipo(list, 'investimento'), pend = somaTipo(list, 'investimento', 'pendente'), porCat = {};
+    list.forEach(function (l) { var v = Math.abs(num(l.valor)), c = l.categoria || 'A classificar'; porCat[c] = (porCat[c] || 0) + v; });
+    var body = finAbas('investimentos') + finFiltros('Dados de: <b>' + esc(perRotulo(perMeses(F))) + '</b>', filtroPeriodo('inv', true) + ddFiltro('ff.catinv', 'Categoria', 'inv', 'cat', 'Todas') + ddFiltro('ff.status', 'Situação', 'inv', 'status', 'Todas')) +
       '<div class="fin-sum">' + caixinha('Investido', tot) + caixinha('Pago', tot - pend) + caixinha('A pagar', pend) + caixinha('Investimentos', String(list.length)) + '</div>' +
-      (list.length ? '<div class="home-grid" style="margin-bottom:14px"><div class="hb"><section class="card"><div class="card-head"><h2>Por categoria</h2></div>' + hbars(porCat, tot, 's3', 7, '') + '</section></div><div class="hb"><section class="card"><div class="card-head"><h2>Por fornecedor</h2></div>' + hbars(porForn, tot, 's3', 7, '') + '</section></div></div>' : '') +
+      (list.length ? '<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>Por categoria</h2></div>' + hbars(porCat, tot, 's3', 7, '') + '</section>' : '') +
       finTabela('investimentos', INV_TAB, list, list.length, '<p>Nenhum investimento aqui.</p><div class="btn-row" style="justify-content:center"><button class="btn btn-primary" data-act="fin-new" data-t="investimento">' + icon('plus') + 'Investimento</button></div>');
     return { title: 'Investimentos', body: body, wide: true, actions: finAcoes('investimento', 'Investimento') };
   };
@@ -735,10 +737,10 @@
       '<div class="field"><label for="f-data">' + (pend ? 'Vencimento' : 'Data') + '</label><input id="f-data" type="date" data-bind="data" value="' + esc(d.data || '') + '"></div>' +
       (d.tipo === 'despesa' ? dd('Fixa ou variável', 'fi.nat', 'natureza', true, '', natureza(d)) : '') +
       dd(quem === 'socio' ? 'Motivo' : 'Categoria', listaCat(d), 'categoria') +
-      dd(quem === 'cliente' ? 'Cliente' : quem === 'socio' ? 'Sócio' : 'Fornecedor', 'fi.' + quem, 'cliente') +
+      (d.tipo === 'investimento' ? '' : dd(quem === 'cliente' ? 'Cliente' : quem === 'socio' ? 'Sócio' : 'Fornecedor', 'fi.' + quem, 'cliente')) +
       dd('Forma de pagamento', 'fi.forma', 'forma') +
       dd('Situação', listaStatus(d), 'status', true) +
-      (pend ? '' : '<div class="field"><label for="f-pago">' + (recebe ? 'Recebido em' : 'Pago em') + '</label><input id="f-pago" type="date" value="' + esc(d.pago_em || d.data || '') + '"><div class="help">É o dia que vale no regime de caixa.</div></div>') +
+      (pend ? '' : '<div class="field"><label for="f-pago">' + (recebe ? 'Recebido em' : 'Pago em') + '</label><input id="f-pago" type="date" value="' + esc(d.pago_em || d.data || '') + '"></div>') +
       (!d.id ? dd('Repetir', 'fi.rep', '_rep', true, 'Cria os próximos meses como “' + (recebe ? 'a receber' : 'a pagar') + '”.') : '') + extras +
       '<div class="field full"><span class="field-label">Comprovantes, notas e fotos</span><div class="anexos">' + (LEITURA && !anexos.length ? '<span class="tiny muted">Nenhum comprovante.</span>' : '') + anexos.map(function (a, i) {
         var img = /^image\//.test(a.tipo || '');

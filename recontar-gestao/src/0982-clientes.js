@@ -20,12 +20,12 @@
   /** Tira da tela o que grava. Quem garante é o servidor; aqui é para não aparecer botão que não funciona. */
   function soLeitura(raiz) {
     if (!LEITURA || !raiz) return;
-    $all('[data-act="fin-new"],[data-act="fin-import"],[data-act="fin-cfg"],[data-act="fin-save"],[data-act="fin-del"],[data-act="fin-dup"],[data-act="fin-anexo-del"],[data-act="pc-abrir"].btn,[data-act="pc-usar"],[data-act="pc-mais"],[data-act="pc-tira"],[data-act="pc-emais"],[data-act="pc-etira"],[data-act="pc-del"],[data-act="pc-salvar"],.ctl-col-add,label.btn > input[data-fin-file]', raiz).forEach(function (b) { (b.closest('label.btn') || b).remove(); });
+    $all('[data-act="fin-new"],[data-act="fin-import"],[data-act="fin-cfg"],[data-act="fin-save"],[data-act="fin-del"],[data-act="fin-dup"],[data-act="fin-anexo-del"],.ctl-col-add,label.btn > input[data-fin-file]', raiz).forEach(function (b) { (b.closest('label.btn') || b).remove(); });
     $all('[data-act="tc-col"]', raiz).forEach(function (b) { var s = document.createElement('span'); s.textContent = b.textContent; s.className = 'th-fixo'; b.replaceWith(s); });
     $all('[data-sort]', raiz).forEach(function (b) { b.removeAttribute('data-sort'); });
     $all('.dd[data-ent],.dd[data-draft]:not([data-livre])', raiz).forEach(function (b) { var s = document.createElement('span'); s.className = 'dd dd-travado'; s.innerHTML = b.innerHTML; b.replaceWith(s); }); // texto, para o toque abrir a linha
     $all('[data-pct]', raiz).forEach(function (i) { i.disabled = true; });
-    if (UI.draftKey === '~lanc' || UI.draftKey === '~preco') $all('.sheet-body input,.sheet-body textarea', raiz).forEach(function (i) { i.disabled = true; });
+    if (UI.draftKey === '~lanc') $all('.sheet-body input,.sheet-body textarea', raiz).forEach(function (i) { i.disabled = true; });
   }
 
   /* ------------------------------------------------------------------ */
@@ -53,7 +53,7 @@
     });
     var cols = tabCols('documentos', DOC_TAB);
     var body = finFiltros('<input class="search" type="search" placeholder="Buscar documento…" data-filter="docs.busca" value="' + esc(F.busca) + '">', ddFiltro('doc.ano', 'Ano', 'docs', 'ano') + ddFiltro('doc.catf', 'Categoria', 'docs', 'cat', 'Todas') + ddFiltro('doc.lado', 'Enviado por', 'docs', 'lado', 'Todos')) +
-      (list.length ? '<div class="table-wrap cp-table fin-table doc-table"><table><thead><tr data-sort="tab:documentos" data-sort-axis="x">' + tabHead('documentos', cols) + '</tr></thead><tbody>' + list.map(function (d) {
+      (list.length ? '<div class="table-wrap cp-table fin-table doc-table"><table data-cartao="documentos"><thead><tr data-sort="tab:documentos" data-sort-axis="x">' + tabHead('documentos', cols) + '</tr></thead><tbody>' + list.map(function (d) {
         return '<tr data-act="doc-abrir" data-id="' + d.id + '">' + cols.map(function (c) { return c.extra ? tabExtra('documentos', d, c) : DOC_CEL[c.k](d); }).join('') + '<td></td></tr>';
       }).join('') + '</tbody></table></div>' :
         '<div class="empty card"><p>' + (todos.length ? 'Nenhum documento com esses filtros.' : LEITURA ? 'Nenhum documento ainda. Coloque aqui guias, certidões e o que o cliente precisar baixar.' : 'Nenhum documento ainda. Envie notas, extratos e contratos; o que a contabilidade colocar também aparece aqui.') + '</p></div>');
@@ -145,7 +145,7 @@
     var list = todos.filter(function (c) { return (!F.status || c.status === F.status) && (!q || slugify([c.nome, c.pessoa, c.email].join(' ')).indexOf(q) >= 0); });
     var def = CLI_TAB.filter(function (c) { return g || c.k !== 'email'; }), cols = g ? tabCols('clientes', def) : def;
     var body = (todos.length ? finFiltros('<input class="search" type="search" placeholder="Buscar cliente…" data-filter="clis.busca" value="' + esc(F.busca) + '">', ddFiltro('cli.status', 'Acesso', 'clis', 'status', 'Todos')) : '') +
-      (list.length ? '<div class="table-wrap cp-table fin-table"><table><thead><tr' + (g ? ' data-sort="tab:clientes" data-sort-axis="x">' + tabHead('clientes', cols) : '>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('')) + '</tr></thead><tbody>' + list.map(function (c) {
+      (list.length ? '<div class="table-wrap cp-table fin-table"><table data-cartao="clientes"><thead><tr' + (g ? ' data-sort="tab:clientes" data-sort-axis="x">' + tabHead('clientes', cols) : '>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('')) + '</tr></thead><tbody>' + list.map(function (c) {
         return '<tr' + (g ? ' data-act="cli-abrir" data-id="' + c.id + '"' : '') + '>' + cols.map(function (k) { return k.extra ? tabExtra('clientes', c, k) : CLI_CEL[k.k](c); }).join('') + (g ? '<td></td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty card"><p>' + (todos.length ? 'Nenhum cliente com esses filtros.' : g ? 'Nenhum cliente ainda. Toque em <b>Novo cliente</b>, informe o e-mail dele e envie o link de acesso.' : 'Nenhum cliente foi liberado para você. Fale com a gerente.') + '</p></div>');
     return { title: 'Clientes', body: body, wide: true, actions: g ? '<button class="btn" data-act="cli-config" aria-label="Configurar">' + icon('gear') + '<span class="hide-mobile">Configurar</span></button><button class="btn btn-primary" data-act="cli-abrir">' + icon('plus') + '<span class="hide-mobile">Novo cliente</span></button>' : '' };

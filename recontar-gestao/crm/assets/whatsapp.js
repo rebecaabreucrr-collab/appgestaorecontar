@@ -12,7 +12,7 @@ function alertMsg(message,isError=false){const box=el('#wa-feedback');if(!box)re
 function asDate(s){if(!s)return'—';const d=new Date(String(s).replace(' ','T')+'Z');return Number.isNaN(d.getTime())?'—':d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}
 function relativeSeconds(sec){sec=Math.max(0,Number(sec||0));const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);return h?`${h}h ${m}min`:`${m}min`;}
 function statusLabel(s){return ({accepted:'Aceita',sent:'Enviada',delivered:'Entregue',read:'Lida',failed:'Falhou',received:'Recebida',app_sent:'Enviada pelo app'}[s]||s||'—');}
-function shell(){return `<div class="pagehead"><div><h1>Atendimento</h1><p>Inbox do WhatsApp oficial integrada ao relacionamento comercial do CRM.</p></div></div>
+function shell(){return `<div class="pagehead"><div><h1>Atendimento</h1></div></div>
 <div class="rcrm-wa-banner"><b>Atendimento individual.</b> O CRM não faz disparos em massa. Mensagens livres respeitam a janela de atendimento; fora dela, use somente templates aprovados.</div>
 <div class="rcrm-wa-stats">
  <div><strong id="wa-state">Verificando…</strong><small>Status da integração</small></div>

@@ -7,17 +7,19 @@
       UI._eqLoad = true;
       api('GET', 'equipe').then(function (l) { UI.equipe = l; UI._eqLoad = false; if (UI.route.name === 'equipe') renderView(); }, function (e) { UI._eqLoad = false; fail(e); });
     }
-    var M = CFG.modulosAcesso || {};
-    var lista = !UI.equipe ? '<p class="muted">Carregando…</p>' : !UI.equipe.length ? '<div class="empty card"><p>Ninguém cadastrado ainda. Toque em <b>Novo responsável</b>.</p></div>' :
-      '<div class="list card" style="padding:4px 12px">' + UI.equipe.map(function (p) {
-        return '<div class="row" data-act="eq-abrir" data-id="' + p.id + '"><span class="module-ico">' + icon('users') + '</span><div class="grow"><div class="title">' + esc(p.nome) + '</div>' +
-          '<div class="tiny muted">Usuário: ' + esc(p.usuario) + (p.email ? ' · ' + esc(p.email) : '') + '</div><div class="chips" style="margin-top:6px">' +
-          (p.acesso.length ? p.acesso.map(function (k) { return chip(opcNome('eq.acesso', k), opcCor('eq.acesso', k)); }).join('') : chip('Sem acesso a nada ainda', 'gray')) + '</div></div>' + icon('next') + '</div>';
-      }).join('') + '</div>';
+    var linha = function (p, attr, chips, seta) {
+      return '<div class="row"' + attr + '><span class="module-ico">' + icon('users') + '</span><div class="grow"><div class="title">' + esc(p.nome) + (p.gerente ? ' <span class="tiny muted">(você)</span>' : '') + '</div>' +
+        '<div class="tiny muted">Login: <b>' + esc(p.usuario) + '</b>' + (p.email ? ' · ' + esc(p.email) : '') + '</div><div class="chips" style="margin-top:6px">' + chips + '</div></div>' + seta + '</div>';
+    };
+    var outros = (UI.equipe || []).filter(function (p) { return !p.gerente; });
+    var lista = !UI.equipe ? '<p class="muted">Carregando…</p>' : '<div class="list card" style="padding:4px 12px">' + UI.equipe.map(function (p) {
+      return p.gerente ? linha(p, ' style="cursor:default"', chip('Gerente, vê tudo', 'blue', true), '') : linha(p, ' data-act="eq-abrir" data-id="' + p.id + '"',
+        p.acesso.length ? p.acesso.map(function (k) { return chip(opcNome('eq.acesso', k), opcCor('eq.acesso', k)); }).join('') : chip('Sem acesso a nada ainda', 'gray'), icon('next'));
+    }).join('') + '</div>' + (outros.length ? '' : '<p class="small muted" style="margin-top:12px">Só você por enquanto. Toque em <b>Novo responsável</b> para dar acesso a alguém da equipe.</p>');
     return {
       title: 'Equipe',
       actions: '<button class="btn btn-primary" data-act="eq-abrir">' + icon('plus') + '<span class="hide-mobile">Novo responsável</span></button>',
-      body: '<p class="small muted">Cada responsável entra no app com o próprio usuário e senha e só vê o que você liberar. Você, como gerente, vê tudo. Os nomes aparecem em <b>Responsável</b> nos compromissos.</p>' + lista
+      body: lista
     };
   };
   ACT['eq-abrir'] = function (el) {

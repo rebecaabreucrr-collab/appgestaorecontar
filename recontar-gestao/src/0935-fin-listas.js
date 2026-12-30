@@ -39,7 +39,21 @@
   listaFixa('ff.ano', finAnos);
   listaFixa('ff.anot', function () { return [['todos', 'Todos']].concat(finAnos()); });
   listaFixa('ff.per', [['ano', 'Ano todo']].concat([1, 2, 3, 4].map(function (n) { return ['t' + n, n + 'º trimestre']; }), MESES.map(function (m, i) { return [pad(i + 1), m.charAt(0).toUpperCase() + m.slice(1)]; })));
-  listaFixa('ff.regime', [['caixa', 'Caixa'], ['competencia', 'Competência']]);
+  // "O que eu gostei" também é menu suspenso; a lista é a mesma das Etiquetas.
+  OPC_ADAPT['ref.gostei'] = { tirar: true, get: function () { return gosteiList().map(function (t) { return { t: t, c: 'pink' }; }); }, set: function (list) {
+    var antes = gosteiList().slice(), n = list.map(function (o) { return o.t; });
+    return api('POST', 'settings', { listas_patch: { gostei: n }, listas_base: { gostei: antes } }).then(function (st) { S.settings = st; }, fail);
+  } };
+  // Central de tarefas
+  listaFixa('tf.mes', function () { return CP_MESES.map(function (m, i) { return [pad(i + 1), m]; }); });
+  listaFixa('tf.ano', function () {
+    var o = {}; o[new Date().getFullYear()] = 1;
+    S.controles.forEach(function (c) { if (c.ano) o[c.ano] = 1; }); S.compromissos.forEach(function (c) { if (c.prazo) o[c.prazo.slice(0, 4)] = 1; });
+    return Object.keys(o).sort().reverse().map(function (a) { return [a, a]; });
+  });
+  listaFixa('tf.setor', function () { return tfSetores().map(function (s) { return [s.k, s.t]; }); });
+  listaFixa('cpf.setor', function () { return opcoes('cp.setores').map(function (o) { return [o.t, o.t]; }); });
+  listaFixa('cpf.mes', function () { return CP_MESES.map(function (m) { return [m, m]; }); });
   listaFixa('ff.tipo', [['receita', 'Receitas'], ['despesa', 'Despesas'], ['fixa', 'Despesas fixas'], ['variavel', 'Despesas variáveis']]);
   listaFixa('ff.mov', [['aporte', 'Aportes'], ['retirada', 'Retiradas']]);
   listaFixa('ff.status', [['pago', 'Pago ou recebido'], ['pendente', 'Em aberto'], ['vencido', 'Vencido']]);
@@ -113,7 +127,6 @@
     if (k === 'cliente' && v) F.fornecedor = '';
     if (k === 'fornecedor' && v) F.cliente = '';
   };
-  FILTRO_MUDOU.fin = function (k, v) { if (k === 'regime') try { localStorage.setItem('rcg_regime', v); } catch (e) { /* sem armazenamento */ } };
   /** Nomes que vieram do extrato entram na lista do menu, para escolher da próxima vez. */
   function guardarNomes(items) {
     var c = (S.settings.custom || {}).opcoes || {};

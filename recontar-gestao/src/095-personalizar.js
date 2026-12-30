@@ -4,23 +4,22 @@
   var PAGES = {
     inicio: ['Início', 'home'], agenda: ['Agenda', 'calendar'], marketing: ['Marketing', 'zap'],
     conteudos: ['Conteúdos', 'kanban'], biblioteca: ['Biblioteca', 'bookmark'], financeiro: ['Financeiro', 'money'],
-    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], precificacao: ['Precificação', 'tag'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Agendamentos', 'calendar'], compromissos: ['Compromissos', 'kanban'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
+    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Reuniões', 'calendar'], tarefas: ['Central de tarefas', 'check'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'brief'], equipe: ['Equipe', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
   };
   var BLOCOS = {
     atalhos: ['Atalhos', 'Botões rápidos: novo conteúdo, novo lançamento, importar extrato'],
     hoje: ['Hoje', 'Compromissos do Google Agenda e posts do dia'],
     financeiro: ['Resumo financeiro do mês', 'Receitas, despesas, lucro e saldo em caixa'],
     contas: ['Contas a pagar e a receber', 'Vencidas e próximos 7 dias'],
-    compromissos: ['Compromissos do mês', 'O que está em aberto nos setores'],
+    tarefas: ['Resumo das tarefas do mês', 'O que falta, o que atrasou e o que já foi enviado em todos os setores'],
     prazos: ['Próximos prazos fiscais', 'Datas fiscais dos próximos 15 dias'],
     marketing: ['Marketing da semana', 'Meta de posts, em produção e ideias'],
     posts: ['Próximos posts', 'Conteúdos com data marcada'],
     grafico: ['Gráfico receitas × despesas', 'Últimos 6 meses'],
-    reunioes: ['Próximas reuniões', 'Agendamentos do Calendly'],
-    setores: ['Pendências dos setores', 'O que falta no Controle de atividades do mês (Fiscal e DP)'],
+    reunioes: ['Próximas reuniões', 'Quem marcou pelo seu link'],
     leads: ['Leads novos', 'Quem chegou pelo site, Instagram, Google ou indicação']
   };
-  var BLOCOS_ORDEM = ['atalhos', 'hoje', 'compromissos', 'setores', 'leads', 'financeiro', 'contas', 'prazos', 'marketing', 'posts', 'grafico', 'reunioes'];
+  var BLOCOS_ORDEM = ['atalhos', 'financeiro', 'tarefas', 'hoje', 'leads', 'contas', 'prazos', 'marketing', 'posts', 'grafico', 'reunioes'];
   var BLOCOS_OFF = ['atalhos', 'posts', 'grafico', 'reunioes'];
   var MOD_ALL = MODULOS.slice();
   var UI_DEF = { letra: 'sistema', fonte: '14', densidade: 'normal', cantos: 'redondo', fundo: '#FBF6F8', menu: 'claro', home: 'inicio', plus: 'escolher', tabs: ['inicio', 'agenda', 'conteudos', 'financeiro'], modulos: ['marketing', 'financeiro', 'comercial', 'escritorio'], ocultos: [], blocos: BLOCOS_ORDEM.slice(), blocos_off: BLOCOS_OFF.slice() };
@@ -106,11 +105,7 @@
         (gOn() ? '' : S.conteudos.filter(function (c) { return c.data_planejada === hI && (c.etapa === 'Pronto' || c.etapa === 'Postado'); }).map(contentRow).join(''));
       return { html: blk('Hoje', '<a class="btn btn-sm btn-ghost" href="#/agenda">' + (gOn() ? 'Ver agenda' : 'Conectar Google Agenda') + '</a>', html ? '<div class="list">' + html + '</div>' : '<div class="empty" style="padding:18px"><p>Nada marcado para hoje </p></div>') };
     },
-    compromissos: function () {
-      var p = cpPainel();
-      UI.cpQuadroHome = p.quadro;
-      return { wide: true, html: blk('Compromissos do mês', '<button class="btn btn-sm btn-primary" data-act="cp-new">' + icon('plus') + 'Novo</button>', p.html) };
-    },
+    tarefas: function () { return { wide: true, html: tarefasResumo() }; },
     prazos: function () {
       var hoje = new Date(new Date().toDateString());
       var prazos = S.datas.map(function (d) { return { d: d, w: nextOccurrence(d, hoje) }; }).filter(function (x) { return isFiscal(x.d) && x.w && daysBetween(hoje, x.w) <= 15; }).sort(function (a, b) { return a.w - b.w; });
@@ -127,7 +122,8 @@
         indic('Receitas', brl(t.receita), meta ? fmtPct(pct(t.receita, meta)) + ' da meta' : (t.aReceber ? brl(t.aReceber, true) + ' a receber' : 'no mês')) +
         indic('Despesas', brl(t.despesa), t.aPagar ? brl(t.aPagar, true) + ' a pagar' : 'fixas ' + brl(t.fixa, true)) +
         indic(t.lucro >= 0 ? 'Lucro' : 'Prejuízo', brl(t.lucro), 'margem ' + fmtPct(t.margem)) +
-        indic('Saldo em caixa', brl(saldoAte(todayISO())), 'pago e recebido até hoje') + '</div>' +
+        indic('Saldo em caixa', brl(saldoAte(todayISO())), 'pago e recebido até hoje') +
+        (t.aporte ? indic('Aportes', brl(t.aporte), 'entrou do sócio') : '') + (t.retirada ? indic('Retiradas', brl(t.retirada), 'saiu para o sócio') : '') + (t.investimento ? indic('Investimentos', brl(t.investimento), 'pago no mês') : '') + '</div>' +
         (meta ? '<div class="progress"><span style="width:' + Math.min(100, pct(t.receita, meta)) + '%"></span></div>' : '')) };
     },
     contas: function () {
@@ -164,18 +160,7 @@
           var d = parseISO(e.data);
           return '<div class="row" style="cursor:default"><div class="date-badge"><b>' + d.getDate() + '</b><span>' + MES_CURTO[d.getMonth()] + '</span></div><div class="grow"><div class="title">' + esc(e.inicio + ' · ' + e.nome) + '</div><div class="tiny muted">' + esc(arr(e.quem).map(function (q) { return q.nome; }).join(', ')) + '</div></div></div>';
         }).join('') + '</div>';
-      return { html: blk('Próximas reuniões', '<a class="btn btn-sm btn-ghost" href="#/agendamentos">Agendamentos</a>', inner) };
-    },
-    setores: function () {
-      var h = new Date(), ano = h.getFullYear(), mes = h.getMonth() + 1;
-      var linhas = ['fiscal', 'dp'].filter(function (setor) { return podeVer('processos/' + setor); }).map(function (setor) {
-        var pg = pgByChave(setor), cols = ctlCols(setor) || [], l = ctlLinhas(setor, ano, mes), pend = 0;
-        l.forEach(function (x) { cols.forEach(function (c) { if (CTL_PEND.indexOf((x.valores || {})[c.k]) >= 0) pend++; }); });
-        return '<a class="row" href="#/processos/ctl-' + setor + '?a=' + ano + '&m=' + mes + '"><div class="grow"><div class="title">' + esc(pg ? pg.titulo : setor) + '</div><div class="tiny muted">' +
-          (l.length ? l.length + (l.length === 1 ? ' empresa' : ' empresas') + ' em ' + CP_MESES[mes - 1] : 'Mês ainda não começado') + '</div></div>' +
-          (pend ? chip(pend + (pend === 1 ? ' pendência' : ' pendências'), 'red', true) : (l.length ? chip('Tudo em dia', 'green', true) : '')) + '</a>';
-      }).join('');
-      return { html: blk('Pendências dos setores', '<a class="btn btn-sm btn-ghost" href="#/processos">Setores</a>', '<div class="list">' + linhas + '</div>') };
+      return { html: blk('Próximas reuniões', '<a class="btn btn-sm btn-ghost" href="#/agendamentos">Abrir</a>', inner) };
     },
     leads: function () {
       if (!RCG.crm) return { html: '' };
@@ -199,15 +184,14 @@
     var u = uiCfg();
     var hoje = new Date();
     var nome = CFG.userName ? ', ' + CFG.userName : '';
-    var BLOCO_MOD = { hoje: 'agenda', compromissos: 'compromissos', setores: 'processos', leads: 'crm', financeiro: 'financeiro', contas: 'financeiro', grafico: 'financeiro', prazos: 'agenda', marketing: 'marketing', posts: 'marketing', reunioes: 'agendamentos' };
+    var BLOCO_MOD = { hoje: 'agenda', tarefas: 'tarefas', leads: 'crm', financeiro: 'financeiro', contas: 'financeiro', grafico: 'financeiro', prazos: 'agenda', marketing: 'marketing', posts: 'marketing', reunioes: 'agendamentos' };
     var blocks = u.blocos.filter(function (k) { return u.blocos_off.indexOf(k) < 0 && BLOCO_HTML[k] && (!BLOCO_MOD[k] || podeVer(BLOCO_MOD[k])); }).map(function (k) {
       var b = BLOCO_HTML[k]();
       return '<div class="hb' + (b.wide ? ' hb-wide' : '') + '" data-b="' + k + '">' + b.html + '</div>';
     }).join('');
-    var body = '<div class="hero"><div><h2>' + esc(NOMES.saudacao) + esc(nome) + '!</h2><p>' + esc(DIAS[hoje.getDay()]) + ', ' + hoje.getDate() + ' de ' + MESES[hoje.getMonth()] + '</p></div>' +
-      (CFG.gerente ? '<a class="btn btn-sm" href="#/config?s=inicio">' + icon('gear') + 'Personalizar</a>' : '') + '</div>' +
-      (blocks ? '<div class="home-grid section">' + blocks + '</div>' : '<div class="empty card section"><p>Todos os blocos estão escondidos. Escolha o que mostrar em <a href="#/config?s=inicio">Personalizar</a>.</p></div>');
-    return { title: 'Início', body: body, mount: function (root) { mountCharts(root); var q = UI.cpQuadroHome && $('[data-b=compromissos]', root); if (q) cpMountQuadro(q); } };
+    var body = '<div class="hero"><div><h2>' + esc(NOMES.saudacao) + esc(nome) + '!</h2><p>' + esc(DIAS[hoje.getDay()]) + ', ' + hoje.getDate() + ' de ' + MESES[hoje.getMonth()] + '</p></div>' + '</div>' +
+      (blocks ? '<div class="home-grid section">' + blocks + '</div>' : '<div class="empty card section"><p>Todos os blocos estão escondidos. Escolha o que mostrar em <a href="#/config?s=inicio">Configurações</a>.</p></div>');
+    return { title: 'Início', body: body, mount: mountCharts };
   };
 
   /* ------------------------------------------------------------------ */

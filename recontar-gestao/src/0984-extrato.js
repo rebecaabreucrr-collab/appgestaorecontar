@@ -336,21 +336,21 @@
       toast((n === 1 ? '1 lançamento guardado' : n + ' lançamentos guardados') + (nf ? ' e ' + nf + (nf === 1 ? ' parcela lançada' : ' parcelas lançadas') + ' nos próximos meses' : '') + '.' + (sem ? ' ' + sem + ' para classificar.' : ''));
       if (meses.length) { var um = meses[meses.length - 1]; UI.lan = lanLimpo(); UI.lan.ano = um.slice(0, 4); UI.lan.per = um.slice(5); }
       if (meses.length) UI.exp = { de: meses[0], ate: meses[meses.length - 1], passo: true };
-      go('#/documento');
+      UI.docAbrir = true; go('#/lancamentos');
     }).catch(function (e) { fail(e); renderView(); });
   };
 
   /* ================================================================== */
-  /* Documento: aparece na tela como vai sair                             */
+  /* Documento: abre por cima da página, como vai sair                    */
   /* ================================================================== */
-  UI.doc = { resumo: 1, cat: 1, lanc: 1, aberto: 1, dre: 0, fotos: 1, ordem: 'data' };
+  UI.doc = { resumo: 1, graf: 1, cat: 1, lanc: 1, aberto: 1, dre: 0, fotos: 1, ordem: 'data' };
   listaFixa('ex.ordem', [['data', 'Por data'], ['cat', 'Por categoria']]);
   function exNomeDe(l) { return l.banco && l.descricao === l.banco ? exLimpo(l.banco) : l.descricao || l.categoria || FIN_TIPO_NOME[l.tipo] || ''; }
   function rangeName(r) { return r.de === r.ate ? r.de : r.de + '_a_' + r.ate; }
   function expRow(act, ico, t, d) { return '<div class="row" data-act="' + act + '"><span class="module-ico">' + icon(ico) + '</span><div class="grow"><div class="title">' + esc(t) + '</div><div class="tiny muted">' + esc(d) + '</div></div>' + icon('next') + '</div>'; }
   ACT['fin-export'] = function () {
     var ms = perMeses({ lancamentos: UI.lan, aportes: UI.apo, investimentos: UI.inv }[UI.route.name] || UI.fin) || perMeses(UI.fin);
-    UI.exp = { de: ms[0], ate: ms[ms.length - 1] }; go('#/documento');
+    UI.exp = { de: ms[0], ate: ms[ms.length - 1] }; docJanela();
   };
   function docDados() {
     if (!UI.exp) { var k = ym(new Date()), ks = lancs().filter(function (l) { return !isPend(l) && l.data && l.data.slice(0, 7) <= k; }).map(function (l) { return l.data.slice(0, 7); }).sort(); UI.exp = { de: ks.pop() || k }; UI.exp.ate = UI.exp.de; }
@@ -361,7 +361,7 @@
     r.L = lancs().filter(function (l) { var d = dataCaixa(l); return !isPend(l) && d && d >= ini && d <= fim; }).sort(ord(dataCaixa));
     r.A = lancs().filter(function (l) { return isPend(l) && l.data && l.data >= ini && (l.data <= fim || l.parcela); }).sort(ord(function (l) { return l.data; }));
     r.L.forEach(function (l) { var v = Math.abs(num(l.valor)), k = exGrupo(l) + '|' + (l.categoria || 'A classificar'); if (sinal(l) > 0) r.ent += v; else r.sai += v; if (!l.categoria) r.sem++; r.cat[k] = (r.cat[k] || 0) + v; });
-    r.t = finTotals(ymRange(de, ate), 'caixa');
+    r.t = finTotals(ymRange(de, ate));
     r.saldo = (f.saldo_data || num(f.saldo_inicial)) && (!f.saldo_data || f.saldo_data <= ini) ? saldoAte(iso(addDays(parseISO(ini), -1))) : null;
     r.nome = CLI ? CLI.nome : CFG.marca || 'Financeiro';
     return r;
@@ -375,9 +375,10 @@
   function docFolha(r) {
     var D = UI.doc, t = r.t, m = function (v) { return esc(brl(v).replace('-', '−')); }, fotos = [], res = t.lucro < 0 ? 'Prejuízo' : 'Lucro';
     var h = '<header><div><h1>' + esc(r.nome) + '</h1><p>Relatório financeiro. ' + esc(r.rotulo) + '</p></div><p class="ger">Gerado em ' + fmtDate(todayISO()) + '</p></header>';
-    if (D.resumo) h += '<h2>Resumo</h2><div class="kp"><div><span>Receitas</span><b class="e">' + m(t.receita) + '</b></div><div><span>Despesas</span><b class="s">' + m(t.despesa) + '</b></div><div><span>' + res + '</span><b>' + m(t.lucro) + '</b></div><div><span>Investimentos</span><b>' + m(t.investimento) + '</b></div></div>' +
+    if (D.resumo) h += '<h2>Resumo</h2><div class="kp"><div><span>Receitas</span><b class="e">' + m(t.receita) + '</b></div><div><span>Despesas</span><b class="s">' + m(t.despesa) + '</b></div><div><span>' + res + '</span><b>' + m(t.lucro) + '</b></div><div><span>Investimentos</span><b>' + m(t.investimento) + '</b></div>' + (t.aporte || t.retirada ? '<div><span>Aportes</span><b>' + m(t.aporte) + '</b></div><div><span>Retiradas</span><b>' + m(t.retirada) + '</b></div>' : '') + '</div>' +
       (r.saldo !== null ? '<table class="cx"><tbody><tr><td>Saldo no início</td><td class="n">' + m(r.saldo) + '</td></tr><tr><td>Tudo que entrou</td><td class="n">' + m(r.ent) + '</td></tr><tr><td>Tudo que saiu</td><td class="n">' + m(-r.sai) + '</td></tr><tr class="tt"><td>Saldo no fim</td><td class="n">' + m(r.saldo + r.ent - r.sai) + '</td></tr></tbody></table>' : '') +
       (r.sem ? '<p class="av">' + (r.sem === 1 ? '1 lançamento ainda está' : r.sem + ' lançamentos ainda estão') + ' sem categoria.</p>' : '');
+    if (D.graf) h += docGraficos(r);
     if (D.dre) h += '<h2>DRE simplificada</h2>' + dreTable(t).replace('class="table-wrap dre"', 'class="dre-f"');
     if (D.cat && r.L.length) h += '<h2>Por categoria</h2><table><tbody>' + docGrupos(r).map(function (x) {
       return '<tr class="tt"><td>' + EX_GR[x.g][0] + '</td><td class="n">' + m(x.t) + '</td><td class="n p"></td></tr>' + x.c.map(function (k) { return '<tr><td class="in1">' + esc(k.slice(x.g.length + 1)) + '</td><td class="n">' + m(r.cat[k]) + '</td><td class="n p">' + Math.round(100 * r.cat[k] / x.t) + '%</td></tr>'; }).join('');
@@ -399,17 +400,49 @@
     if (D.fotos && fotos.length) h += '<h2>Comprovantes (' + fotos.length + ')</h2><div class="fotos">' + fotos.map(function (x) { return '<figure><img src="' + esc(anexoUrl(x[0])) + '" alt=""><figcaption>' + fmtDate(x[1].data) + ', ' + esc(exNomeDe(x[1])) + ', ' + m(Math.abs(num(x[1].valor))) + '</figcaption></figure>'; }).join('') + '</div>';
     return h;
   }
-  VIEWS.documento = function () {
-    var r = docDados(), D = UI.doc, passo = UI.exp.passo;
-    var anexos = r.L.concat(r.A).some(function (l) { return arr(l.anexos).length; });
-    return { title: 'Documento', wide: true, back: '#/lancamentos',
-      actions: '<button class="btn" data-act="fin-exp-xlsx">' + icon('download') + 'Planilha</button><button class="btn btn-primary" data-act="fin-exp-pdf">' + icon('download') + 'PDF</button>',
-      body: finAbas('lancamentos') + (passo ? exPassos(2) : '') + '<div class="fin-bar doc-op"><div class="chips">' + [['resumo', 'Resumo'], ['cat', 'Por categoria'], ['lanc', 'Lançamentos'], ['aberto', 'A pagar e a receber'], ['dre', 'DRE'], ['fotos', 'Comprovantes']].map(function (x) { return '<button class="toggle" data-act="doc-parte" data-v="' + x[0] + '" aria-pressed="' + !!D[x[0]] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="fin-filtros">' + ddFiltro('ff.mes', 'De', 'exp', 'de') + ddFiltro('ff.mes', 'Até', 'exp', 'ate') + ddFiltro('ex.ordem', 'Lançamentos', 'doc', 'ordem') + '</div></div>' +
-        '<div class="folha-fundo"><article class="folha">' + docFolha(r) + '</article></div>' +
-        '<div class="btn-row doc-mais"><button class="btn btn-sm" data-act="fin-exp-ofx">Baixar arquivo OFX</button>' + (anexos ? '<button class="btn btn-sm" data-act="fin-exp-anexos">Baixar comprovantes</button>' : '') + '</div>' };
-  };
-  ACT['doc-parte'] = function (el) { var k = el.getAttribute('data-v'); UI.doc[k] = !UI.doc[k]; renderView(); };
+  /** Gráficos do documento, desenhados no tamanho da folha. Com um mês só, mostra os 6 últimos para dar comparação. */
+  function docGraficos(r) {
+    var ms = ymRange(r.de, r.ate), curto = ms.length < 3; if (curto) ms = ymRange(ymAdd(r.ate, -5), r.ate);
+    if (ms.length > 24) ms = ms.slice(-24);
+    var tm = ms.map(function (k) { return finTotals([k]); }), t = r.t, hoje = todayISO(), agora = ym(new Date());
+    var svg = function (w, h, fn) { var el = { clientWidth: w, clientHeight: h, innerHTML: '' }; fn(el); return '<div class="viz">' + el.innerHTML + '</div>'; };
+    var fig = function (tit, sub, dentro, cls) { return '<section class="gf' + (cls ? ' ' + cls : '') + '"><h3>' + esc(tit) + '</h3>' + (sub ? '<p>' + sub + '</p>' : '') + dentro + '</section>'; };
+    var leg = function (a) { return '<div class="gf-leg">' + a.map(function (x) { return '<span><i class="sw ' + x[0] + '"></i>' + x[1] + '</span>'; }).join('') + '</div>'; };
+    var out = '';
+    if (tm.some(function (x) { return x.receita || x.despesa; })) out += fig('Receitas e despesas', curto ? 'Últimos 6 meses' : 'Mês a mês', leg([['s1', 'Receitas'], ['s2', 'Despesas']]) + svg(700, 210, function (el) {
+      drawGrouped(el, ms, [{ cls: 's1', label: 'Receitas', values: tm.map(function (x) { return x.receita; }) }, { cls: 's2', label: 'Despesas', values: tm.map(function (x) { return x.despesa; }) }]);
+    }), 'larga');
+    if (t.receita || t.despesa) out += fig('Composição do período', '', rosca([['s1', 'Receitas', t.receita], ['s2', 'Despesas', t.despesa]], 'Resultado', t.lucro));
+    if (t.despesa) out += fig('Maiores despesas', 'Por categoria', hbars(t.porCat, t.despesa, 's2', 6, ''));
+    var sm = ms.filter(function (k) { return k <= agora; });
+    if (sm.length > 1) out += fig('Saldo em caixa', 'No fim de cada mês', svg(700, 180, function (el) { drawLine(el, sm, sm.map(function (k) { return saldoAte(k === agora ? hoje : lastDayISO(k)); }), 'Saldo'); }), 'larga');
+    return out ? '<h2>Gráficos</h2><div class="gfs">' + out.replace(/ data-tip="[^"]*"/g, '') + '</div>' : '';
+  }
+  var DOC_PARTES = [['resumo', 'Resumo'], ['graf', 'Gráficos'], ['cat', 'Por categoria'], ['lanc', 'Lançamentos'], ['aberto', 'A pagar e a receber'], ['dre', 'DRE'], ['fotos', 'Comprovantes']];
+  function docCorpo() {
+    var r = docDados(), D = UI.doc;
+    return (UI.exp.passo ? exPassos(2) : '') + '<div class="doc-op"><div class="chips">' + DOC_PARTES.map(function (x) { return '<button class="toggle" data-act="doc-parte" data-v="' + x[0] + '" aria-pressed="' + !!D[x[0]] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="fin-filtros">' + ddFiltro('ff.mes', 'De', 'exp', 'de') + ddFiltro('ff.mes', 'Até', 'exp', 'ate') + ddFiltro('ex.ordem', 'Lançamentos', 'doc', 'ordem') + '</div></div>' +
+      '<div class="folha-fundo"><article class="folha">' + docFolha(r) + '</article></div>';
+  }
+  function docTemAnexo() { var r = docDados(); return r.L.concat(r.A).some(function (l) { return arr(l.anexos).length; }); }
+  /** Abre por cima da página em que a pessoa está; o fundo fica embaçado. */
+  function docJanela() {
+    docDados();
+    var ov = openSheet('Exportar', docCorpo(), '<button class="btn btn-ghost" data-act="fin-exp-ofx">Arquivo OFX</button><button class="btn btn-ghost" data-act="fin-exp-anexos"' + (docTemAnexo() ? '' : ' hidden') + '>Baixar comprovantes</button><span class="grow"></span>' +
+      '<button class="btn" data-act="fin-exp-xlsx">' + icon('download') + 'Planilha</button><button class="btn btn-primary" data-act="fin-exp-pdf">' + icon('download') + 'PDF</button>', function () { if (UI.exp) UI.exp.passo = false; });
+    ov.className += ' overlay-janela'; $('.sheet', ov).className += ' janela';
+    $('.sheet-head h2', ov).insertAdjacentHTML('afterend', '<button class="btn btn-ghost btn-icon hide-mobile" data-act="doc-cheia" aria-label="Aumentar ou diminuir a janela" title="Aumentar ou diminuir a janela">' + icon('cheia') + '</button>');
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
+  /** Mudou uma opção ou um filtro: redesenha só o que está dentro da janela. */
+  function docPinta() {
+    var j = $('.janela .sheet-body'); if (!j) return;
+    var y = j.scrollTop; j.innerHTML = docCorpo(); j.scrollTop = y;
+    $('.janela [data-act="fin-exp-anexos"]').hidden = !docTemAnexo();
+  }
+  ACT['doc-cheia'] = function () { $('.janela').classList.toggle('cheia'); };
+  ACT['doc-parte'] = function (el) { var k = el.getAttribute('data-v'); UI.doc[k] = !UI.doc[k]; docPinta(); };
   ACT['fin-exp-pdf'] = function () {
     var r = docDados(), nome = 'Financeiro ' + r.nome + ' ' + rangeName(r);
     if (!navigator.standalone) { // o nome da página vira o nome do arquivo

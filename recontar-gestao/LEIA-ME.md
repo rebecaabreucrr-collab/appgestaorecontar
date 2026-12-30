@@ -11,16 +11,16 @@ Aplicativo de gestão da empresa — módulos **Financeiro**, **Marketing** e **
   - **Biblioteca** — referências (links de vídeos, fotos e arquivos, em pastas) e ganchos.
 - **Agenda** — todas as agendas do Google, com as cores e os prazos fiscais.
 - **Datas estratégicas** — prazos fiscais e datas boas para conteúdo, num lugar só.
-- **Comercial** — agendamentos pelo Calendly.
+- **Comercial** — CRM e Reuniões (Calendly).
 - **Financeiro**
-  - **Painel financeiro** — filtros de ano, período e regime (Caixa ou Competência); receitas, despesas, resultado líquido com a margem e pendências; comparativo mês a mês; composição do período; recebimentos por cliente, pagamentos por fornecedor e os dois por categoria; saldo em caixa, DRE e indicadores.
+  - **Painel financeiro** — filtros de ano e período; saldo em caixa, aportes, retiradas e investimentos do período; receitas, despesas, resultado líquido com a margem e pendências; comparativo mês a mês; composição do período; recebimentos por cliente, pagamentos por fornecedor e os dois por categoria; saldo em caixa, DRE e indicadores.
   - **Lançamentos** — só receitas (com cliente) e despesas (com fornecedor), em tabela com menus suspensos.
   - **Aportes e retiradas** — dinheiro que o sócio coloca ou tira. Não entra em receita, despesa nem resultado; só no saldo em caixa.
   - **Investimentos** — equipamentos, móveis, site e capacitação, por categoria e fornecedor. Também fora do resultado.
   - Categoria, cliente, fornecedor, sócio e forma de pagamento se criam, colorem, tiram e ordenam no próprio menu. **Caixa** conta o que foi pago ou recebido, no dia em **Pago em / Recebido em**; **Competência** conta tudo pela data do lançamento.
-- **Início**: o bloco **Compromissos do mês** fica aqui, com Tabela e Quadro.
+- **Início**: resumo do financeiro, das tarefas dos setores e do dia.
 - **Setores**
-  - **Compromissos do mês** — copiado do Notion (Rebeca Contabilidade HQ), com os mesmos campos: Serviço, Responsável, Setor, Prazo, Status, Classificação, Mês e Tipo de atividade. Fica no Início, com duas visualizações: **Tabela** e **Quadro** (colunas por status, desliza para o lado no computador e no celular, com setas no computador). Compromisso com prazo entra sozinho no Google Agenda (agenda principal), como evento de dia inteiro no dia do prazo; mudou o prazo ou o nome, o evento acompanha; concluído, sem prazo ou excluído, sai da agenda (se voltar a ficar em aberto, entra de novo).
+  - **Central de tarefas** — junta o Controle de atividades de todos os setores e as tarefas do escritório: a fazer, atrasadas, prontas para enviar e enviadas, por setor e por empresa. Tabela e Quadro mostram as tarefas do escritório.
   - Cada setor tem seu item no menu e abre como pasta: **Fiscal e Tributário**, **Departamento Pessoal**, **Contábil** (ainda vazio) e **Societário**. Fiscal e DP têm o **Controle de atividades** de 2026 (uma tabela por mês, com os status em cores; mudou o status, já salva) e **Sites relevantes**. Societário tem **Abertura de empresa** (Checklist e Brasília/DF), **Órgãos regulamentadores** (CRP, CRN e CREA) e **Cadastro Fiscal do autônomo - CF/DF**. Todas as páginas podem ser editadas (botão do lápis) e você pode criar páginas novas. Nas listas com caixinha (checklist), marcar já salva.
   - **Mês novo no controle:** abra o mês vazio e toque em **Copiar as empresas do mês anterior**. Vêm as empresas, a observação, Pró labore/Funcionário e o que não muda (________, SUSPENSO, SÓ ANO QUE VEM); os status do mês começam em branco.
 - **Clientes** — próximo módulo (em breve).
@@ -68,7 +68,7 @@ Cada conteúdo abre numa página só, que vai crescendo junto com a etapa: na **
 
 ## Personalizar o app
 
-Em **Configurações** (ou no botão **Personalizar** do Início):
+Em **Configurações**:
 - **Aparência:** marca, cores, tema, tipo de letra e tamanho do texto.
 - **Tela inicial** e **Painel financeiro:** marque o que aparece; segure e arraste para mudar a ordem.
 - **DNA de marca** e **Metas.**
@@ -112,7 +112,7 @@ Pronto: abre em tela cheia, com ícone próprio, respeitando a Dynamic Island e 
 
 ## 4. Google Agenda — entrar com o e-mail que você quiser
 
-Na página **Agenda**, siga os passos de **Conectar Google Agenda** (ponte do Apps Script, 5 minutos) ou use **Conectar com Google**, escolha a conta (ex.: rebecaacontadora@gmail.com) e autorize. Para trocar de e-mail depois: **Trocar de conta**.
+Na página **Agenda**, siga os passos de **Conectar Google Agenda** (ponte do Apps Script, 5 minutos) ou use **Conectar com Google**, escolha a conta (ex.: conta Google da agenda) e autorize. Para trocar de e-mail depois: **Trocar de conta**.
 
 Com a agenda conectada:
 - a página **Agenda** (e o **Início**) mostra todas as suas agendas com as cores e a divisão “Minhas agendas / Outras agendas” do Google;
@@ -152,7 +152,7 @@ Ficam todas em um lugar: menu **Datas estratégicas**. Cada data diz embaixo par
 
 ## Comercial (Calendly)
 
-Em **Comercial → Agendamentos**: seu link do Calendly e os tipos de reunião, com botões **Copiar** e **Enviar no WhatsApp**. Para ver no app as próximas reuniões e quem marcou: no Calendly, **Integrações → API e webhooks → Gerar token**, e cole em **Configurações → Comercial**.
+Em **Comercial → Reuniões**: seu link do Calendly, com botões **Copiar** e **Enviar no WhatsApp**. Para ver no app as próximas reuniões e quem marcou: no Calendly, **Integrações → API e webhooks → Gerar token**, e cole em **Configurações → Comercial**.
 
 ## 5. Roteiros com o seu projeto do Claude (“Roteiro - Instagram”)
 
@@ -187,7 +187,7 @@ Gerar o roteiro sem sair do app exigiria a API da Anthropic, que é cobrada à p
 
 **Saldo em caixa:** é o que deveria estar na conta da empresa. Soma o saldo inicial com tudo o que já foi recebido ou pago desde aquela data (meses anteriores, aportes, investimentos e retiradas), não só o mês da tela. O que está em aberto não entra. Toque em **Ver a conta ›** para conferir parte por parte; em **Acertar com o banco**, digite o saldo que aparece no app do banco e o app ajusta para bater.
 
-**Exportar:** abre o **Documento**, que aparece na tela como vai sair. Escolha o período e o que entra (resumo, por categoria, lançamentos, a pagar e a receber, DRE, comprovantes) e baixe em:
+**Exportar:** abre uma janela por cima da página em que você está, com o documento como vai sair. Escolha o período e o que entra (resumo, gráficos, por categoria, lançamentos, a pagar e a receber, DRE, comprovantes) e baixe em:
 - **PDF** (abre a impressão; escolha "Salvar como PDF");
 - **Planilha** do Excel (.xlsx), com fórmulas e abas de resumo, lançamentos e contas em aberto;
 - **OFX** e **comprovantes**, embaixo do documento.
@@ -211,7 +211,7 @@ Não use “Excluir” no plugin se quiser manter os dados — faça antes um ba
 O JavaScript fica em `src/` e é unido em `assets/app.js` com `./build.sh`. Não há dependências externas nem etapa de build com npm. API REST em `/wp-json/rcg/v1/` (exige login e permissão `rcg_manage`).
 
 ## 1.18.0 — CRM na aba Comercial
-- O CRM Comercial (antigo plugin "RECONTAR — CRM Comercial" 4.7.2) agora vem dentro deste plugin e abre em Comercial > CRM. A aba Agendamentos mantém o Calendly.
+- O CRM Comercial (antigo plugin "RECONTAR — CRM Comercial" 4.7.2) agora vem dentro deste plugin e abre em Comercial > CRM. A página Reuniões mantém o Calendly.
 - Os dados continuam nas mesmas tabelas (wp_rcrm_*): nada se perde.
 - Se o plugin "RECONTAR — CRM Comercial" separado ainda estiver ativo, ele é usado no lugar do embutido. Depois de instalar esta versão, pode desativar e excluir o plugin separado.
 - O CRM também abre em tela cheia em /comercial.
@@ -219,11 +219,11 @@ O JavaScript fica em `src/` e é unido em `assets/app.js` com `./build.sh`. Não
 ## Captação automática pela Receita (CRM > Comercial > Prospecção)
 Empresas novas do DF, nos CNAEs configurados no CRM, entram sozinhas na Captação pelos dados abertos da Receita Federal. O processamento roda de graça no GitHub Actions toda segunda-feira. Passo a passo em `crm/tools/COMO-USAR.txt`.
 
-## Comercial: CRM e Agendamentos
-São duas páginas no menu. O CRM é desenhado dentro da própria página do app (sem janela embutida): trocar de página e voltar não recarrega. Agendamentos tem o link do Calendly, os tipos de reunião e as próximas reuniões.
+## Comercial: CRM e Reuniões
+São duas páginas no menu. O CRM é desenhado dentro da própria página do app (sem janela embutida): trocar de página e voltar não recarrega. Reuniões tem o link do Calendly e as próximas reuniões. O Dashboard do CRM é uma página só: números, funil, o que fazer agora, metas do mês e origem dos leads.
 
 ## Setores
-Cada setor abre com abas no topo (como a Biblioteca). Fiscal e Tributário e Departamento Pessoal abrem direto no Controle de atividades; Societário abre em Abertura de empresa. "Nova aba" cria uma página nova no setor.
+Cada setor abre com abas no topo. Fiscal e Tributário e Departamento Pessoal abrem no Controle de atividades. As outras abas são **blocos de notas**: pastas, notas separadas por ano, busca e texto que salva sozinho (Título, Lista, Tarefa, Negrito e Tabela). "Nova aba" cria outra aba. A Biblioteca do Marketing funciona do mesmo jeito.
 
 ## CRM: Base cadastral (Leads)
 A primeira aba do CRM é a Base cadastral. Em Leads ficam todos os contatos, com a origem (Site, Indicação, Prospecção ativa, Bio do Instagram, Google, Outro) e filtro por origem. Na tabela dá para abrir, editar e excluir cada lead, e criar um novo.
@@ -234,7 +234,7 @@ A Administração do CRM fica em Configurações > Administração do CRM.
 Clique no bloco de informações para editar ali mesmo. No Controle de atividades, clique no nome de uma coluna para mudar ou tirar, e em "+ Coluna" para criar.
 
 ## Tabelas com cabeçalho editável
-Compromissos do mês, Conteúdos (lista), Controle de atividades e Leads do CRM: clique no nome de uma coluna para renomear, mudar a ordem ou tirar; "+ Coluna" cria uma coluna nova (texto que se preenche na própria tabela) ou traz de volta uma que foi tirada.
+Tarefas do escritório, Conteúdos (lista), Controle de atividades e Leads do CRM: clique no nome de uma coluna para renomear, mudar a ordem ou tirar; "+ Coluna" cria uma coluna nova (texto que se preenche na própria tabela) ou traz de volta uma que foi tirada.
 
 ## Reunião marcada pelo site
 Quem agenda a conversa gratuita pelo chat do site recebe no lead o dia, a hora e o link do Meet (lido do Calendly de hora em hora, pelo e-mail da pessoa). Todas as respostas do formulário e do chat vão para as observações do lead.
@@ -249,7 +249,7 @@ Em todas as listas e tabelas que têm ordem (tela inicial, painel financeiro, et
 Ganhou as abas Etiquetas (dos conteúdos) e CTAs (sugestões de CTA), que antes ficavam nas Configurações.
 
 ## Menus suspensos com cores
-Status, setor, classificação, tipo, mês e responsável dos Compromissos, e etapa, plataformas, perfis, formato, linha e objetivos dos Conteúdos, são menus suspensos na própria tabela e na janela. No menu: escrever e Enter cria uma opção; a bolinha troca a cor (9 cores ou um código); o × tira a opção; segurando, muda a ordem. Colunas novas viram menu suspenso também e aparecem na janela.
+Status, setor, classificação, tipo, mês e responsável das tarefas, e etapa, plataformas, perfis, formato, linha e objetivos dos Conteúdos, são menus suspensos na própria tabela e na janela. No menu: escrever e Enter cria uma opção; a bolinha troca a cor (9 cores ou um código); o × tira a opção; segurando, muda a ordem. Colunas novas viram menu suspenso também e aparecem na janela.
 Compromisso tem o campo "Como fazer / observações". Conteúdo abre numa janela na própria página ("Abrir completo" leva ao editor); em "Minha ordem (arrastar)" as linhas se arrastam.
 
 ## Equipe
@@ -268,16 +268,5 @@ Endereço: `seusite/cliente` (se o site já tiver uma página com esse nome, o a
 - Quem administra o site e a hospedagem tem acesso técnico ao banco de dados. O "nunca edita" vale para o aplicativo.
 
 Teste da separação entre clientes (só em site de teste): `WP=/caminho php tests/clientes.php`.
-
-## Financeiro > Precificação
-Existe no Gestão e na área de cada cliente que usa o Financeiro. Na área do cliente, a gerente e a equipe só veem e exportam.
-- Voltada para **serviços**. **Sua hora de trabalho** = (despesas fixas + pró-labore e salários do mês) ÷ horas de atendimento do mês. "Usar os meus lançamentos" preenche os gastos e os impostos com a média dos últimos 12 meses fechados.
-- **Preço sugerido do serviço** = (tempo × custo da hora + outros gastos) ÷ (100% − impostos − cartão − comissão − lucro). O tempo é informado por etapas (1,5 ou 1h30 ou 45 min).
-- **Como você cobra** (por serviço, por mês, por hora, por sessão) é menu suspenso; só identifica o preço.
-- **Produto** continua possível em Tipo: em vez da hora, as despesas fixas entram por percentual.
-- **Situação**: Na meta (cobra o sugerido ou mais), Abaixo da meta, Prejuízo (abaixo do menor preço sem prejuízo), Falta o tempo.
-- Cada item pode ter percentuais próprios; vazio usa os da empresa.
-- Exporta em PDF ou planilha o que está na tela.
-- Os preços do Gestão entram no backup do app; os dos clientes, não (vale o backup da hospedagem).
 
 Em Equipe, "O que pode ver" e "Quais clientes pode abrir" são menus suspensos de marcar; o × da etiqueta tira.

@@ -23,6 +23,9 @@ class RCG_REST {
 		if ( 'arquivos' === $entity && RCG_Equipe::pode( 'financeiro' ) ) {
 			return true; // comprovantes dos lançamentos
 		}
+		if ( 'paginas' === $entity && RCG_Equipe::pode( 'marketing' ) ) {
+			return true; // blocos de notas criados na Biblioteca (setor "marketing")
+		}
 		return 'tudo' === $m ? RCG_Equipe::gerente() : RCG_Equipe::pode( $m );
 	}
 	/** Controle de atividades e páginas: só os setores liberados. */
@@ -30,7 +33,11 @@ class RCG_REST {
 		if ( ! in_array( $entity, array( 'controles', 'paginas' ), true ) || ! is_array( $item ) ) {
 			return true;
 		}
-		return in_array( (string) ( isset( $item['setor'] ) ? $item['setor'] : '' ), RCG_Equipe::setores(), true );
+		$setor = (string) ( isset( $item['setor'] ) ? $item['setor'] : '' );
+		if ( 'marketing' === $setor ) {
+			return 'paginas' === $entity && RCG_Equipe::pode( 'marketing' );
+		}
+		return in_array( $setor, RCG_Equipe::setores(), true );
 	}
 	public static function perm_ent( WP_REST_Request $req ) {
 		if ( ! self::can_manage() || ! self::pode_ent( $req['entity'] ) ) {
@@ -831,7 +838,7 @@ class RCG_REST {
 		$pick  = function ( $v, $ok, $def ) {
 			return in_array( $v, $ok, true ) ? $v : $def;
 		};
-		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'aportes', 'investimentos', 'precificacao', 'comercial', 'crm', 'agendamentos', 'compromissos', 'processos', 'config' );
+		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'aportes', 'investimentos', 'comercial', 'crm', 'agendamentos', 'tarefas', 'processos', 'config' );
 		$keys  = function ( $list, $ok, $max ) {
 			$out = array();
 			foreach ( is_array( $list ) ? array_slice( $list, 0, $max ) : array() as $x ) {
@@ -842,7 +849,7 @@ class RCG_REST {
 			}
 			return $out;
 		};
-		$blocos = array( 'atalhos', 'financeiro', 'hoje', 'compromissos', 'contas', 'prazos', 'marketing', 'posts', 'grafico', 'reunioes', 'setores', 'leads' );
+		$blocos = array( 'atalhos', 'financeiro', 'hoje', 'tarefas', 'contas', 'prazos', 'marketing', 'posts', 'grafico', 'reunioes', 'leads' );
 		$mods   = array( 'marketing', 'financeiro', 'comercial', 'escritorio' );
 		$tabs   = array();
 		foreach ( isset( $u['tabs'] ) && is_array( $u['tabs'] ) ? array_slice( $u['tabs'], 0, 4 ) : array() as $t ) {

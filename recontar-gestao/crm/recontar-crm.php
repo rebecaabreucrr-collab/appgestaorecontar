@@ -2,13 +2,13 @@
 /**
  * Plugin Name: RECONTAR — CRM Comercial
  * Description: Plataforma administrativa da RECONTAR com Dashboard, Comercial, Relacionamento, Operações, Financeiro e Administração, integrando CRM, BPM, documentos, automações, indicadores, auditoria e atualização técnica.
- * Version: 4.9.1
+ * Version: 4.10.0
  * Requires PHP: 7.4
  * Author: RECONTAR CONTABILIDADE
  * Text Domain: recontar-crm
  */
 if (!defined('ABSPATH')) exit;
-define('RCRM_VERSION','4.9.1');
+define('RCRM_VERSION','4.10.0');
 define('RCRM_DIR',plugin_dir_path(__FILE__));
 define('RCRM_URL',plugin_dir_url(__FILE__));
 require_once RCRM_DIR.'includes/honorarios-v201.php';

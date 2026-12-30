@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.30.0';
+	const DB_VERSION = '1.32.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -54,7 +54,7 @@ class RCG_DB {
 				'tipo_gancho'     => 'text',
 				'gancho'          => 'longtext',
 				'estrutura'       => 'longtext',
-				'por_que'         => 'longtext',
+				'por_que'         => 'md', // bloco de notas
 				'ideia_adaptada'  => 'longtext',
 				'potencial'       => 'text',
 				'status'          => 'text',
@@ -159,6 +159,7 @@ class RCG_DB {
 				'setor'    => 'text',
 				'chave'    => 'text',
 				'pai'      => 'text',
+				'tipo'     => 'text', // 'pasta' ou 'nota'; vazio nas páginas antigas (o app decide pelo conteúdo)
 				'titulo'   => 'text',
 				'conteudo' => 'md',
 				'ordem'    => 'int',

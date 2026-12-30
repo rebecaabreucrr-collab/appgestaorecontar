@@ -35,13 +35,6 @@
     });
   }
   function cpSetores(c) { return arr(c.setores).map(function (s) { return chip(s, opcCor('cp.setores', s)); }).join(''); }
-  function cpToolbar() {
-    var opt = function (list, cur, vazio) { return '<option value="">' + vazio + '</option>' + list.map(function (o) { return '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join(''); };
-    return '<div class="toolbar cp-tools" style="margin-top:12px"><input class="search" type="search" placeholder="Buscar compromisso" aria-label="Buscar compromisso" data-filter="cp.busca" value="' + esc(UI.cp.busca) + '">' +
-      '<select data-filter="cp.setor" aria-label="Setor">' + opt(opcoes('cp.setores').map(function (o) { return o.t; }), UI.cp.setor, 'Todos os setores') + '</select>' +
-      '<select data-filter="cp.mes" aria-label="Mês">' + opt(CP_MESES, UI.cp.mes, 'Todos os meses') + '</select></div>';
-  }
-
   var CP_TAB = [{ k: 'servico', t: 'Serviço' }, { k: 'responsavel', t: 'Responsável' }, { k: 'setores', t: 'Setor' }, { k: 'prazo', t: 'Prazo' }, { k: 'status', t: 'Status' },
     { k: 'classificacao', t: 'Classificação' }, { k: 'mes', t: 'Mês' }, { k: 'tipo', t: 'Tipo de atividade' }];
   var CP_CEL = {
@@ -55,9 +48,9 @@
     tipo: function (c) { return '<td>' + cpDd(c, 'tipo') + '</td>'; }
   };
   function cpTabela(list) {
-    if (!list.length) return '<div class="empty card">Nenhum compromisso aqui.</div>';
+    if (!list.length) return '<div class="empty card">Nenhuma tarefa aqui.</div>';
     var cols = tabCols('compromissos', CP_TAB);
-    return '<div class="table-wrap cp-table"><table><thead><tr data-sort="tab:compromissos" data-sort-axis="x">' + tabHead('compromissos', cols) + '</tr></thead><tbody>' +
+    return '<div class="table-wrap cp-table"><table data-cartao="compromissos"><thead><tr data-sort="tab:compromissos" data-sort-axis="x">' + tabHead('compromissos', cols) + '</tr></thead><tbody>' +
       list.map(function (c) {
         return '<tr data-act="cp-edit" data-id="' + c.id + '">' + cols.map(function (col) { return col.extra ? tabExtra('compromissos', c, col) : CP_CEL[col.k](c); }).join('') + '<td></td></tr>';
       }).join('') + '</tbody></table></div>';
@@ -111,28 +104,6 @@
     });
   }
 
-  function getCPV() { try { return localStorage.getItem('rcg-cpv') || 'tabela'; } catch (e) { return 'tabela'; } }
-  // Fica no Início, igual à página inicial do Notion.
-  function cpPainel() {
-    var v = getCPV();
-    if (v !== 'quadro') v = 'tabela';
-    var list = cpFiltrados();
-    var seg = '<div class="seg view-switch" role="tablist">' + [['tabela', 'Tabela', 'list'], ['quadro', 'Quadro', 'kanban']].map(function (o) {
-      return '<button role="tab" aria-selected="' + (v === o[0]) + '" data-act="cpv" data-v="' + o[0] + '">' + icon(o[2]) + o[1] + '</button>';
-    }).join('') + '</div>';
-    var abertos = S.compromissos.filter(function (c) { return cpStatus(c) !== 'Concluído'; }).length;
-    return {
-      quadro: v === 'quadro',
-      html: seg + cpToolbar() + '<p class="tiny muted" style="margin:0 0 10px">' + abertos + ' em aberto de ' + S.compromissos.length + '.</p>' +
-        (v === 'quadro' ? cpQuadro(list) : cpTabela(list))
-    };
-  }
-  ACT.cpv = function (el) {
-    var v = el.getAttribute('data-v');
-    try { localStorage.setItem('rcg-cpv', v); } catch (e) { /* privado */ }
-    renderView();
-  };
-
   /* Editar compromisso (janela) */
   function cpForm() {
     var d = UI.draft;
@@ -144,12 +115,12 @@
     return '<div class="form-grid">' + inputField('Serviço', 'servico', 'text', { full: true, placeholder: 'O que precisa ser feito' }) +
       dd('Status', 'status') + dd('Responsável', 'responsavel') + dd('Setor', 'setores', true) + dd('Classificação', 'classificacao') + dd('Tipo de atividade', 'tipo') + dd('Mês', 'mes') +
       '<div class="field"><label for="cp-prazo">Prazo</label><input id="cp-prazo" type="date" data-bind="prazo" value="' + esc(d.prazo || '') + '"><span class="tiny muted">Com prazo, entra sozinho no seu Google Agenda.</span></div>' +
-      extras + inputField('Como fazer / observações', 'observacoes', 'textarea', { full: true, rows: 6, placeholder: 'Passo a passo, cuidados, o que precisa ser dito sobre este compromisso…' }) + '</div>';
+      extras + inputField('Como fazer / observações', 'observacoes', 'textarea', { full: true, rows: 6, placeholder: 'Passo a passo, cuidados, o que precisa ser lembrado…' }) + '</div>';
   }
   function cpAbrir(item) {
     UI.draft = item; UI.draftKey = '~cp';
     var foot = (item.id ? '<button class="btn btn-danger" data-act="cp-del" style="margin-right:auto">Excluir</button>' : '') + '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="cp-save">Salvar</button>';
-    openSheet(item.id ? 'Compromisso' : 'Novo compromisso', cpForm(), foot, function () { UI.draft = null; UI.draftKey = null; });
+    openSheet(item.id ? 'Tarefa' : 'Nova tarefa', cpForm(), foot, function () { UI.draft = null; UI.draftKey = null; });
   }
   ACT['cp-edit'] = function (el) { var c = byId(S.compromissos, el.getAttribute('data-id')); if (c) cpAbrir(clone(c)); };
   ACT['cp-new'] = function (el) {
@@ -163,76 +134,26 @@
     if (!d.status) d.status = 'Pendente';
     if (d.prazo && !d.mes) d.mes = CP_MESES[+d.prazo.slice(5, 7) - 1];
     el.disabled = true;
-    saveItem('compromissos', d).then(function () { gInvalidate(); closeSheet(); toast('Compromisso salvo.'); renderView(); }, function (e) { el.disabled = false; fail(e); });
+    saveItem('compromissos', d).then(function () { gInvalidate(); closeSheet(); toast('Tarefa salva.'); renderView(); }, function (e) { el.disabled = false; fail(e); });
   };
   ACT['cp-del'] = function () {
     var d = UI.draft;
-    if (!d || !d.id || !confirm('Excluir este compromisso?')) return;
-    deleteItem('compromissos', d.id).then(function () { gInvalidate(); closeSheet(); toast('Compromisso excluído.'); renderView(); }, fail);
+    if (!d || !d.id || !confirm('Excluir esta tarefa?')) return;
+    deleteItem('compromissos', d.id).then(function () { gInvalidate(); closeSheet(); toast('Tarefa excluída.'); renderView(); }, fail);
   };
 
   /* ------------------------------------------------------------------ */
   /* Setores: pastas                                                      */
   /* ------------------------------------------------------------------ */
   var PI_SETORES = ['fiscal', 'dp', 'contabil', 'societario'];
-    function pgByChave(k) { return S.paginas.filter(function (p) { return p.chave === k; })[0] || null; }
+  // "sobre-fiscal": aba Sobre o setor (o texto fica na própria página do setor). "biblioteca": raiz das abas criadas na Biblioteca.
+  function pgByChave(k) {
+    var p = S.paginas.filter(function (x) { return x.chave === k; })[0] || null, m = !p && /^sobre-(.+)$/.exec(k || '');
+    if (m) { var rz = pgByChave(m[1]); return rz ? { chave: k, pai: m[1], setor: rz.setor, titulo: 'Sobre o setor', tipo: 'pasta', _de: rz } : null; }
+    return p || (k === 'biblioteca' ? { chave: k, pai: '', setor: 'marketing', titulo: 'Biblioteca', tipo: 'pasta' } : null);
+  }
   function pgFilhas(k) { return S.paginas.filter(function (p) { return p.pai === k; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0) || a.id - b.id; }); }
   function pgRaiz(p) { var x = p, n = 0; while (x && x.pai && n++ < 20) x = pgByChave(x.pai) || null; return x || p; }
-
-  /* Texto simples das páginas: ## títulos, - listas, - [ ] tarefas, 1. passos, > destaque, | tabela |, **negrito**, links. */
-  function mdInline(s) {
-    var out = esc(s);
-    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, t, u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>'; });
-    out = out.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, function (m, p, u) {
-      var fim = (u.match(/[.,;:)]+$/) || [''])[0];
-      u = u.slice(0, u.length - fim.length);
-      return p + '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>' + fim;
-    });
-    return out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-  }
-  function mdHTML(text) {
-    var lines = String(text || '').split('\n'), html = '', i = 0, m;
-    while (i < lines.length) {
-      var l = lines[i];
-      if (/^\s*$/.test(l)) { i++; continue; }
-      if ((m = l.match(/^(#{2,4})\s+(.*)/))) { html += '<h' + (m[1].length + 1) + ' class="md-h">' + mdInline(m[2]) + '</h' + (m[1].length + 1) + '>'; i++; continue; }
-      if (/^-{3,}\s*$/.test(l)) { html += '<hr class="md-hr">'; i++; continue; }
-      if (/^>/.test(l)) {
-        var q = [];
-        while (i < lines.length && /^>/.test(lines[i])) q.push(mdInline(lines[i++].replace(/^>\s?/, '')));
-        html += '<div class="md-callout">' + q.join('<br>') + '</div>';
-        continue;
-      }
-      if (/^\|.*\|\s*$/.test(l)) {
-        var rows = [];
-        while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++].trim().slice(1, -1).split('|'));
-        html += '<div class="table-wrap md-table"><table>' + rows.map(function (r, ri) {
-          var tag = ri === 0 ? 'th' : 'td';
-          return '<tr>' + r.map(function (c) { return '<' + tag + '>' + mdInline(c.trim()) + '</' + tag + '>'; }).join('') + '</tr>';
-        }).join('') + '</table></div>';
-        continue;
-      }
-      if ((m = l.match(/^(\s*)- \[( |x)\]\s?(.*)/i))) {
-        html += '<label class="md-check' + (m[1].length ? ' sub' : '') + '"><input type="checkbox" data-act="pg-check" data-line="' + i + '"' + (m[2] !== ' ' ? ' checked' : '') + '><span>' + mdInline(m[3]) + '</span></label>';
-        i++; continue;
-      }
-      if ((m = l.match(/^(\s*)[-*]\s+(.*)/))) { html += '<div class="md-li' + (m[1].length ? ' sub' : '') + '">' + mdInline(m[2]) + '</div>'; i++; continue; }
-      if ((m = l.match(/^(\s*)(\d+)\.\s+(.*)/))) { html += '<div class="md-li num' + (m[1].length ? ' sub' : '') + '"><span class="n">' + m[2] + '.</span><span>' + mdInline(m[3]) + '</span></div>'; i++; continue; }
-      html += '<p class="md-p">' + mdInline(l) + '</p>';
-      i++;
-    }
-    return html;
-  }
-
-  // Cada setor e cada página com subpáginas aparece como uma pasta.
-  function pasta(href, titulo, sub, ico) {
-    return '<a class="pasta" href="' + href + '"><span class="pasta-ico">' + icon(ico || 'folder') + '</span><span class="pasta-t">' + esc(titulo || 'Sem título') + '</span>' +
-      (sub ? '<span class="pasta-s">' + esc(sub) + '</span>' : '') + '</a>';
-  }
-  function pgPasta(p) {
-    var n = pgFilhas(p.chave).length + (!p.pai && CTL_COLS[p.chave] ? 1 : 0);
-    return pasta('#/processos/' + encodeURIComponent(p.chave), p.titulo, n ? n + (n === 1 ? ' item' : ' itens') : (p.conteudo ? '' : 'Ainda sem informações'), 'folder');
-  }
   // Setor da rota atual, para marcar o item certo no menu.
   function setorDaRota(id) {
     if (!id) return '';
@@ -240,122 +161,6 @@
     var p = pgByChave(decodeURIComponent(id));
     return p ? pgRaiz(p).chave : '';
   }
-  // Abas do setor no topo (como na Biblioteca): Controle de atividades, Sites relevantes...
-  function setorAbas(raiz) {
-    var abas = [];
-    if (CTL_COLS[raiz.chave]) abas.push({ k: 'ctl', t: 'Controle de atividades', href: '#/processos/ctl-' + raiz.chave });
-    pgFilhas(raiz.chave).forEach(function (f) { abas.push({ k: f.chave, t: f.titulo, href: '#/processos/' + encodeURIComponent(f.chave) }); });
-    if (raiz.conteudo) abas.push({ k: 'sobre', t: 'Sobre o setor', href: '#/processos/' + encodeURIComponent(raiz.chave) + '?sobre=1' });
-    return abas;
-  }
-  function setorBarra(raiz, ativa) {
-    return '<div class="chips setor-abas">' + setorAbas(raiz).map(function (a) {
-      return '<a class="toggle" href="' + a.href + '" aria-pressed="' + (a.k === ativa) + '">' + esc(a.t) + '</a>';
-    }).join('') + '<button class="toggle" data-act="pg-new" data-pai="' + esc(raiz.chave) + '" data-setor="' + esc(raiz.setor) + '">' + icon('plus') + 'Nova aba</button></div>';
-  }
-  // Bloco de informações: clicou, já edita ali mesmo (sem botão Editar no topo).
-  function pgEditando(p) { return UI.pgEdit && UI.pgEdit.k === p.chave && UI.pgEdit.raw === UI.route.raw; }
-  function pgBloco(p, vazio) {
-    if (pgEditando(p)) {
-      return '<section class="card pg-editor"><div class="form-grid">' +
-        '<label class="field full"><span class="field-label">Título</span><input id="pe-t" type="text" value="' + esc(p.titulo) + '"></label>' +
-        '<label class="field full"><span class="field-label">Informações</span><textarea id="pe-c" class="tall" rows="14">' + esc(p.conteudo || '') + '</textarea>' +
-        '<span class="tiny muted">## Título · - item · - [ ] tarefa · 1. passo · &gt; destaque · **negrito** · | tabela | · links aparecem sozinhos</span></label></div>' +
-        '<div class="btn-row" style="margin-top:12px">' + (p.pai ? '<button class="btn btn-danger" data-act="pe-del" data-k="' + esc(p.chave) + '" style="margin-right:auto">Excluir</button>' : '') +
-        '<button class="btn" data-act="pe-cancel">Cancelar</button><button class="btn btn-primary" data-act="pe-save" data-k="' + esc(p.chave) + '">Salvar</button></div></section>';
-    }
-    return '<section class="card md pg-bloco" data-k="' + esc(p.chave) + '" tabindex="0" role="button" aria-label="Editar ' + esc(p.titulo) + '">' +
-      (p.conteudo ? mdHTML(p.conteudo) : '<p class="muted" style="margin:0">' + (vazio || 'Clique aqui para escrever.') + '</p>') + '</section>';
-  }
-  function pgAbrirEditor(k) {
-    UI.pgEdit = { k: k, raw: UI.route.raw }; renderView();
-    var t = $('#pe-c'); if (t) { t.focus(); autoGrow(t); }
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.pg-bloco');
-    if (!b || e.target.closest('a, input, button, label, select, textarea')) return;
-    pgAbrirEditor(b.getAttribute('data-k'));
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('pg-bloco')) pgAbrirEditor(e.target.getAttribute('data-k'));
-  });
-  ACT['pe-cancel'] = function () { UI.pgEdit = null; renderView(); };
-  ACT['pe-save'] = function (el) {
-    var p = pgByChave(el.getAttribute('data-k')), t = $('#pe-t').value.trim();
-    if (!p) return;
-    if (!t) { toast('Dê um título.', true); return; }
-    el.disabled = true;
-    api('PUT', 'paginas/' + p.id, { titulo: t, conteudo: $('#pe-c').value }).then(function (sv) {
-      Object.assign(p, sv); UI.pgEdit = null; toast('Salvo.'); renderView();
-    }, function (er) { el.disabled = false; fail(er); });
-  };
-  ACT['pe-del'] = function (el) {
-    var p = pgByChave(el.getAttribute('data-k'));
-    if (!p) return;
-    if (pgFilhas(p.chave).length) { toast('Exclua as pastas de dentro primeiro.', true); return; }
-    if (!confirm('Excluir "' + p.titulo + '"?')) return;
-    deleteItem('paginas', p.id).then(function () { UI.pgEdit = null; toast('Excluído.'); go('#/processos/' + encodeURIComponent(p.pai)); }, fail);
-  };
-  VIEWS.processos = function (r) {
-    if (r.id && r.id.indexOf('ctl-') === 0) {
-      var setor = r.id.slice(4), rz = pgByChave(setor), cv = ctlView(r, setor);
-      if (!rz) return cv;
-      return { title: rz.titulo, wide: true, mount: cv.mount, body: setorBarra(rz, 'ctl') + cv.body };
-    }
-    if (!r.id) {
-      return { title: 'Setores', body: '<div class="pastas">' + PI_SETORES.map(pgByChave).filter(Boolean).map(pgPasta).join('') + '</div>' };
-    }
-    var p = pgByChave(decodeURIComponent(r.id));
-    if (!p) return { title: 'Página não encontrada', back: '#/processos', body: '<div class="empty card">Essa página não existe mais.</div>' };
-    var raiz = pgRaiz(p);
-    if (!p.pai) {
-      // Abrir o setor já mostra a primeira aba (no Fiscal e no DP, o Controle de atividades).
-      var abas = setorAbas(raiz).filter(function (a) { return a.k !== 'sobre'; });
-      if (r.q.sobre) return { title: raiz.titulo, body: setorBarra(raiz, 'sobre') + pgBloco(raiz) };
-      if (!abas.length) return { title: raiz.titulo, body: setorBarra(raiz, '') + pgBloco(raiz, 'Ainda sem informações. Clique aqui para escrever sobre o setor, ou use "Nova aba".') };
-      return VIEWS.processos({ name: r.name, id: abas[0].k === 'ctl' ? 'ctl-' + raiz.chave : abas[0].k, q: {}, raw: r.raw });
-    }
-    // Aba do setor: bloco de informações + pastas. Pasta: só o bloco (sem subpáginas).
-    var topo = p, n = 0;
-    while (topo.pai && topo.pai !== raiz.chave && n++ < 20) topo = pgByChave(topo.pai) || raiz;
-    var filhas = pgFilhas(p.chave), funda = p.pai !== raiz.chave;
-    var trilha = [], x = p; n = 0;
-    while (funda && x && x.pai && x.pai !== raiz.chave && n++ < 20) { x = pgByChave(x.pai); if (x) trilha.unshift('<a href="#/processos/' + encodeURIComponent(x.chave) + '">' + esc(x.titulo) + '</a>'); }
-    var add = funda ? '' : '<button class="pasta pasta-add" data-act="pg-new" data-pai="' + esc(p.chave) + '" data-setor="' + esc(raiz.setor) + '">' + icon('plus') + '<span class="pasta-t">Nova pasta</span></button>';
-    var pastas = filhas.length || add ? '<div class="pastas" style="margin-top:14px">' + filhas.map(pgPasta).join('') + add + '</div>' : '';
-    return {
-      title: raiz.titulo, back: funda ? '#/processos/' + encodeURIComponent(p.pai) : null,
-      body: setorBarra(raiz, topo.chave) + (funda ? '<nav class="tiny muted pg-trilha">' + trilha.join(' / ') + (trilha.length ? ' / ' : '') + '<b>' + esc(p.titulo) + '</b></nav>' : '') + pgBloco(p) + pastas
-    };
-  };
-  ACT['pg-check'] = function (el) {
-    var p = pgByChave(decodeURIComponent(UI.route.id || '')), i = +el.getAttribute('data-line');
-    if (!p) return;
-    var lines = String(p.conteudo).split('\n');
-    lines[i] = lines[i].replace(/- \[( |x)\]/i, el.checked ? '- [x]' : '- [ ]');
-    p.conteudo = lines.join('\n');
-    api('PUT', 'paginas/' + p.id, { conteudo: p.conteudo }).then(function (s) { Object.assign(p, s); }, function (e) { el.checked = !el.checked; fail(e); });
-  };
-  function pgAbrir(item) {
-    UI.draft = item; UI.draftKey = '~pg';
-    var foot = '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="pg-save">Salvar</button>';
-    openSheet(item.pai && pgByChave(item.pai) && !pgByChave(item.pai).pai ? 'Nova aba' : 'Nova pasta', '<div class="form-grid">' + inputField('Título', 'titulo', 'text', { full: true }) +
-      inputField('Conteúdo', 'conteudo', 'textarea', { full: true, tall: true, rows: 16, help: '## Título · - item · - [ ] tarefa · 1. passo · &gt; destaque · **negrito** · | tabela | · links aparecem sozinhos' }) + '</div>', foot, function () { UI.draft = null; UI.draftKey = null; });
-  }
-  ACT['pg-new'] = function (el) {
-    var pai = el.getAttribute('data-pai');
-    pgAbrir({ setor: el.getAttribute('data-setor'), chave: 'p' + Date.now().toString(36), pai: pai, titulo: '', conteudo: '', ordem: 1000 + pgFilhas(pai).length });
-  };
-  ACT['pg-save'] = function (el) {
-    var d = UI.draft;
-    if (!String(d.titulo || '').trim()) { toast('Dê um título à página.', true); return; }
-    el.disabled = true;
-    saveItem('paginas', d).then(function (s) {
-      closeSheet(); toast('Página salva.');
-      if (!d.id) go('#/processos/' + encodeURIComponent(s.chave)); else renderView();
-    }, function (e) { el.disabled = false; fail(e); });
-  };
-
   /* ------------------------------------------------------------------ */
   /* Controle de atividades (Fiscal e DP)                                 */
   /* ------------------------------------------------------------------ */
@@ -443,12 +248,19 @@
     var anoSel = '<select data-act-change="ctl-ano" data-setor="' + setor + '" aria-label="Ano" style="width:auto">' + anos.map(function (a) { return '<option' + (a === ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>';
     var pend = 0;
     linhas.forEach(function (l) { cols.forEach(function (c) { if (CTL_PEND.indexOf((l.valores || {})[c.k]) >= 0) pend++; }); });
+    // No celular: mês em menu suspenso e um cartão por empresa.
+    if (ehCel()) {
+      meses = '';
+      anoSel = '<select data-act-change="ctl-mes" data-setor="' + setor + '" data-a="' + ano + '" aria-label="Mês">' + CP_MESES.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (mes === i + 1 ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' + anoSel;
+    }
     var tabela;
     if (!linhas.length) {
       var ant = mes === 1 ? ctlLinhas(setor, ano - 1, 12) : ctlLinhas(setor, ano, mes - 1);
       tabela = '<div class="empty card"><p style="margin:0 0 12px">Nenhuma empresa em ' + CP_MESES[mes - 1] + ' de ' + ano + '.</p>' +
         (ant.length ? '<button class="btn btn-primary" data-act="ctl-copiar" data-setor="' + setor + '" data-a="' + ano + '" data-m="' + mes + '">Copiar as ' + ant.length + ' empresas de ' + CP_MESES[(mes + 10) % 12] + '</button> ' : '') +
         '<button class="btn" data-act="ctl-add" data-setor="' + setor + '" data-a="' + ano + '" data-m="' + mes + '">+ Empresa</button></div>';
+    } else if (ehCel()) {
+      tabela = ctlCartoes(linhas, cols) + '<div class="btn-row" style="margin-top:12px"><button class="linkbtn-add" data-act="ctl-add" data-setor="' + setor + '" data-a="' + ano + '" data-m="' + mes + '">+ Empresa</button><button class="linkbtn-add" data-act="ctl-colunas" data-setor="' + setor + '">Atividades</button></div>';
     } else {
       tabela = '<div class="table-wrap ctl-wrap"><table class="ctl-table"><thead><tr data-sort="ctl:' + setor + '" data-sort-axis="x"><th class="ctl-emp">Nome da empresa</th>' + cols.map(function (c, i) { return '<th data-sort-item><button class="ctl-col" data-act="ctl-col" data-setor="' + setor + '" data-i="' + i + '" title="Toque para alterar ou tirar; segure e arraste para mudar a ordem">' + esc(c.t) + '</button></th>'; }).join('') +
         '<th><button class="ctl-col ctl-col-add" data-act="ctl-col" data-setor="' + setor + '" data-i="-1">+ Coluna</button></th></tr></thead><tbody>' +
@@ -467,7 +279,7 @@
     return {
       title: 'Controle de atividades', wide: true, back: '#/processos/' + setor,
       mount: function (root) { var a = $('.ctl-meses [aria-selected="true"]', root), seg = $('.ctl-meses', root); if (a && seg) seg.scrollLeft = a.offsetLeft - seg.clientWidth / 2 + a.offsetWidth / 2; },
-      body: '<div class="toolbar">' + anoSel + '<span class="small muted">' + linhas.length + (linhas.length === 1 ? ' empresa' : ' empresas') + (pend ? ' · <b class="ctl-pend">' + pend + (pend === 1 ? ' pendência' : ' pendências') + '</b>' : '') + '</span></div>' +
+      body: '<div class="toolbar ctl-tools">' + anoSel + '<span class="small muted">' + linhas.length + (linhas.length === 1 ? ' empresa' : ' empresas') + (pend ? ' · <b class="ctl-pend">' + pend + (pend === 1 ? ' pendência' : ' pendências') + '</b>' : '') + '</span></div>' +
         meses + '<div style="margin-top:12px">' + tabela + '</div>'
     };
   }
@@ -482,6 +294,7 @@
     var el = e.target;
     if (!el.getAttribute) return;
     if (el.getAttribute('data-act-change') === 'ctl-ano') { go('#/processos/ctl-' + el.getAttribute('data-setor') + '?a=' + el.value + '&m=' + (+(UI.route.q.m) || new Date().getMonth() + 1)); return; }
+    if (el.getAttribute('data-act-change') === 'ctl-mes') { go('#/processos/ctl-' + el.getAttribute('data-setor') + '?a=' + el.getAttribute('data-a') + '&m=' + el.value); return; }
     var id = el.getAttribute('data-ctl');
     if (!id) return;
     var l = byId(S.controles, id);

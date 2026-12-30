@@ -30,12 +30,13 @@
    */
   function busy() {
     var a = document.activeElement;
-    return UI.dirty || $('.overlay') || $('.prompter') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+    return UI.dirty || NB.pend || (a && a.isContentEditable) || $('.overlay') || $('.prompter') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
   function sync(force) {
     if (!S.loaded || syncing || !navigator.onLine) return;
     if (!force && Date.now() - lastSync < 20000) return;
     syncing = true;
+    var desde = Date.now();
     api('GET', 'bootstrap').then(function (data) {
       if (data.version && CFG.version && data.version !== CFG.version && !UI.dirty) {
         location.reload();
@@ -44,7 +45,7 @@
       var sig = JSON.stringify([DATA_KEYS.map(function (k) { return data[k]; }), data.dna, data.settings]);
       lastSync = Date.now();
       if (sig === dataSig) return;
-      if (busy()) { lastSync = 0; return; } // tenta de novo depois, sem atrapalhar quem está digitando
+      if (busy() || NB.em > desde) { lastSync = 0; return; } // tenta de novo depois, sem atrapalhar quem está digitando
       applyData(data);
       if (UI.draftKey && UI.draftKey.charAt(0) !== '~') UI.draftKey = null; // recarrega o item aberto
       render(false);

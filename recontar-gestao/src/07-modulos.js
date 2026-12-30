@@ -122,40 +122,7 @@
   };
 
 
-  /* ================================================================== */
-  /* Biblioteca: ganchos + estudos                                         */
-  /* ================================================================== */
-  var V_GANCHOS = VIEWS.ganchos, V_EST = VIEWS.estudos;
-  VIEWS.biblioteca = function (r) {
-    if (r.q.f && UI.bf._q !== r.raw) { UI.bf.f = r.q.f; UI.bf._q = r.raw; }
-    var f = UI.bf.f || 'tudo';
-    if (['tudo', 'ganchos', 'estudos'].indexOf(f) < 0) f = 'tudo';
-    var filtros = [['tudo', 'Tudo', 0], ['ganchos', 'Ganchos', S.ganchos.length], ['estudos', 'Estudos', S.pautas.length]];
-    var bar = '<div class="chips" style="margin-bottom:14px">' + filtros.map(function (x) {
-      return '<button class="toggle" aria-pressed="' + (f === x[0]) + '" data-act="bf" data-f="' + x[0] + '">' + x[1] + (x[2] ? ' · ' + x[2] : '') + '</button>';
-    }).join('') + '</div>';
-    var body, actions;
-    if (f === 'ganchos') { var g = V_GANCHOS(r); body = g.body; actions = g.actions; }
-    else if (f === 'estudos') { var es = V_EST(r); body = es.body; actions = es.actions; }
-    else {
-      var gs = S.ganchos.slice().sort(function (a, b) { return (b.favorito - a.favorito) || (b.usos - a.usos); }).slice(0, 6);
-      var ps = S.pautas.slice(0, 4);
-      body = '<p class="small muted" style="margin-top:-4px">Tudo o que inspira os seus conteúdos em um só lugar: frases de abertura (ganchos) e seus estudos.</p>' +
-        '<section class="card section"><div class="card-head"><h2>' + icon('zap') + ' Ganchos</h2><button class="btn btn-sm btn-ghost" data-act="bf" data-f="ganchos">Ver todos (' + S.ganchos.length + ')</button></div><div class="list">' +
-        gs.map(function (h) { return '<div class="hook"><div class="txt">' + esc(h.texto) + '<div class="src">' + chip(h.tipo, TIPO_COR[h.tipo]) + '</div></div><a class="btn btn-sm btn-primary" href="#/conteudo/novo?gancho=' + h.id + '">Usar</a></div>'; }).join('') + '</div></section>' +
-        '<section class="section"><div class="section-head"><h2>Estudos</h2><button class="btn btn-sm btn-ghost" data-act="bf" data-f="estudos">Ver todos (' + S.pautas.length + ')</button></div><div class="grid grid-2">' +
-        ps.map(function (p) { return '<a class="card" href="#/estudo/' + p.id + '" style="text-decoration:none;color:inherit;display:block">' + chip(p.categoria || 'Geral', 'blue') + '<h3 style="margin-top:6px">' + esc(p.titulo) + '</h3></a>'; }).join('') + '</div></section>';
-      actions = '<button class="btn btn-primary" data-act="bib-add">' + icon('plus') + '<span class="hide-mobile">Adicionar</span></button>';
-    }
-    return { title: 'Biblioteca', actions: actions, body: bar + body };
-  };
-  ACT.bf = function (el) { UI.bf.f = el.getAttribute('data-f'); UI.bf._q = location.hash; renderView(true); };
-  ACT['bib-add'] = function () {
-    openSheet('Adicionar à biblioteca', '<div class="menu-grid">' +
-      '<a href="#" data-act="bib-add-hook">' + icon('zap') + '<span>Gancho</span></a>' +
-      '<a href="#/estudo/novo" data-act="close-sheet-nav">' + icon('book') + '<span>Estudo</span></a></div>');
-  };
-  ACT['bib-add-hook'] = function () { closeSheet(); ACT['edit-hook']({ getAttribute: function () { return null; } }); };
+  var V_GANCHOS = VIEWS.ganchos; // aba Ganchos da Biblioteca
 
   /* ================================================================== */
   /* Claude: projeto "Roteiro - Instagram"                                */
