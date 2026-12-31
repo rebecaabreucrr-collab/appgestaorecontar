@@ -2479,7 +2479,7 @@
   VIEWS.agendamentos = VIEWS.comercial;
   VIEWS.comercial = function (r) { location.replace(r.q.aba === 'agenda' ? '#/agendamentos' : '#/crm'); return { title: '' }; };
   // Script: item próprio no menu; as partes são desenhadas pelo módulo do CRM.
-  var SCRIPT_IR = { ativa: 'ativa', abordagens: 'abordagem', modelos: 'modelos', objecoes: 'objecoes' };
+  var SCRIPT_IR = { ativa: 'ativa', modelos: 'modelos', objecoes: 'objecoes' };
   VIEWS.script = function () {
     if (!RCG.crm) return { title: 'Script', body: '<div class="empty card"><p>O Script não está disponível para o seu usuário.</p></div>' };
     return { title: 'Script', wide: true, crm: 'script', body: '' };
@@ -2515,7 +2515,7 @@
     if (!on) { scriptDesenha(); return; }
     // Base (abas do CRM) ou Administração (sem as abas): troca só quando muda.
     h.classList.toggle('crm-admin', on !== 'base');
-    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : 'ativa') : '';
+    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : 'modelos') : '';
     if (UI.crmModo === on && (!parte || parte === UI.scriptS)) { scriptDesenha(); return; }
     var ir = parte ? SCRIPT_IR[parte] : on === 'administracao' ? on : UI.crmModo ? 'relacionamento' : '', vez = UI.crmIndo = (UI.crmVez = (UI.crmVez || 0) + 1);
     UI.crmModo = on; if (parte) UI.scriptS = parte;
@@ -3938,7 +3938,7 @@
   }
   // Mudar o nome de uma categoria ou forma de pagamento: fica junto da cor, e os lançamentos que já usam acompanham.
   function ddTemNome(lista, t) {
-    var x = /^x\.(conteudos|referencias|compromissos)\.(.+)$/.exec(lista); if (x && !NOMEAR[lista]) NOMEAR[lista] = [x[1], 'extras', x[2]];
+    var x = /^x\.(conteudos|referencias|compromissos|modelos)\.(.+)$/.exec(lista); if (x && !NOMEAR[lista]) NOMEAR[lista] = [x[1], 'extras', x[2]];
     return !!NOMEAR[lista] && !(lista === 'ct.plataformas' && PLAT_NOME[t]) || /^fi\.(cat\.|forma$)/.test(lista);
   }
   var FILTROS_NOME = [['gc.tipo', 'gf', 'tipo'], ['ct.objetivos', 'ctaf', 'tipo'], ['crm.seg', 'mdf', 'seg'], ['crm.tipo', 'mdf', 'tipo'], ['crm.canal', 'mdf', 'canal']];
@@ -5097,11 +5097,11 @@
     var d = function (n) { return String(n.it.updated_at || n.it.created_at || '').slice(0, 10); };
     notas.sort(function (a, b) { return d(a) < d(b) ? 1 : d(a) > d(b) ? -1 : (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; });
     var lista = '<aside class="nb-lista"><div class="nb-cab">' + (o.voltar ? '<a class="nb-volta" href="' + esc(o.voltar.href) + '">' + icon('back') + esc(o.voltar.t) + '</a>' : '') +
-      '<div class="nb-tl"><div class="grow"><h2>' + esc(o.titulo) + '</h2><span class="tiny muted">' + (o.so ? '' : nbQtd(o.notas.length, 'nota', 'notas')) + (o.pastas.length && !o.dentro ? (o.so ? '' : ' · ') + nbQtd(o.pastas.length, 'pasta', 'pastas') : '') + (o.nArq ? ' · ' + nbQtd(o.nArq, 'arquivo', 'arquivos') : '') + '</span></div>' +
-      '<button class="btn btn-primary btn-icon" ' + o.nova + ' aria-label="' + (o.so ? 'Nova pasta' : 'Nova nota') + '" title="' + (o.so ? 'Nova pasta' : 'Nova nota') + '">' + icon('plus') + '</button>' +
+      '<div class="nb-tl"><div class="grow"><h2>' + esc(o.titulo) + '</h2><span class="tiny muted">' + nbQtd(o.notas.length, 'nota', 'notas') + (o.pastas.length ? ' · ' + nbQtd(o.pastas.length, 'pasta', 'pastas') : '') + (o.nArq ? ' · ' + nbQtd(o.nArq, 'arquivo', 'arquivos') : '') + '</span></div>' +
+      '<button class="btn btn-primary btn-icon" ' + o.nova + ' aria-label="Nova nota" title="Nova nota">' + icon('plus') + '</button>' +
       (o.menu ? '<button class="btn btn-ghost btn-icon" ' + o.menu + ' aria-label="Opções">' + icon('dots') + '</button>' : '') + '</div></div>' +
       (o.filtros || '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>') +
-      (o.pastas.length && !q ? (o.so || o.dentro ? '' : '<h3 class="nb-h">Pastas</h3>') + '<div class="nb-grupo">' + o.pastas.map(function (p) { return '<a class="nb-pasta" href="' + esc(p.href) + '">' + icon(p.i || 'folder') + '<span class="grow">' + esc(p.t) + '</span><small>' + (p.n || '') + '</small>' + icon('next') + '</a>'; }).join('') + '</div>' : '') +
+      (o.pastas.length && !q ? '<h3 class="nb-h">Pastas</h3><div class="nb-grupo">' + o.pastas.map(function (p) { return '<a class="nb-pasta" href="' + esc(p.href) + '">' + icon('folder') + '<span class="grow">' + esc(p.t) + '</span><small>' + (p.n || '') + '</small>' + icon('next') + '</a>'; }).join('') + '</div>' : '') +
       (notas.length ? (o.pastas.length && !q ? '<h3 class="nb-h">Notas</h3>' : '') + '<div class="nb-grupo nb-notas">' + notas.map(function (n) {
         var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent;
         return '<a class="nb-it" href="' + esc(n.href) + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time></a>';
@@ -5118,7 +5118,7 @@
         '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.it[nbCampo(n.ent)]) + '</div>' + (n.pe || '') + '</div>' +
         '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + edBotoes() + '</div></div></section>';
     }
-    return '<div class="nb' + (o.so ? ' nb-so' : '') + (n && !o.sozinha ? ' nb-aberta' : '') + '">' + lista + nota + '</div>';
+    return '<div class="nb' + (n && !o.sozinha ? ' nb-aberta' : '') + '">' + lista + nota + '</div>';
   }
   function nbMount(root) {
     var ed = $('.nb-ed', root); if (!ed) return;
@@ -5135,7 +5135,7 @@
   /* ------------------------------------------------------------------ */
   function pgHref(k, eu) {
     var p = pgByChave(k), rz = p && pgRaiz(p);
-    if (rz && rz.chave === 'script') return k === 'script' ? '#/script' : '#/script?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
+    if (rz && rz.chave === 'script') return '#/script?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
     if (rz && rz.chave === 'biblioteca') return '#/biblioteca?f=' + encodeURIComponent(pgTopo(p).chave) + '&c=' + encodeURIComponent(k) + (eu ? '&eu=1' : '');
     return '#/processos/' + encodeURIComponent(k) + (eu ? '?eu=1' : '');
   }
@@ -5161,8 +5161,6 @@
       return '<a class="toggle" href="' + a.href + '" aria-pressed="' + (a.k === ativa) + '">' + esc(a.t) + '</a>';
     }).join('') + '<button class="toggle" data-act="pg-pasta" data-pai="' + esc(raiz.chave) + '">' + icon('plus') + 'Nova aba</button></div>';
   }
-  // Script: a pasta Prospecção ativa e, dentro dela, a Central, os Modelos e as Objeções.
-  var SCRIPT_DENTRO = { script: [['Prospecção ativa', 'ativa', 'folder']], 'script-ativa': [['Central de primeiras abordagens', 'abordagens', 'file'], ['Modelos', 'modelos', 'file'], ['Objeções', 'objecoes', 'file']] };
   /** Bloco de notas de uma página: pasta (lista) ou nota (aberta). */
   function pgCaderno(p, eu) {
     var past = pgEhPasta(p), F = past ? p : pgByChave(p.pai), notas = pgNotas(F.chave), ab = null, auto = false;
@@ -5170,16 +5168,16 @@
     else if (eu && (F._de || F).id) ab = { ent: 'paginas', it: F._de || F, nome: F._de ? F.titulo : '' };
     else if (!ehCel() && notas.length) { ab = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; })[0]; auto = true; }
     if (ab) ab.menu = 'data-act="pg-menu" data-k="' + esc(ab.nome ? F.chave : ab.it.chave) + '" data-nota="1"';
-    var raiz = pgRaiz(p), aba = !F.pai || (F.pai === raiz.chave && raiz.chave !== 'script'), pai = pgByChave(F.pai);
+    var raiz = pgRaiz(p), aba = F.pai === raiz.chave || !F.pai, pai = pgByChave(F.pai);
     var fecha = pgHref(F.chave);
     return {
       back: !past || eu ? fecha : aba ? null : pgHref(F.pai), mount: nbMount,
       body: nbTela({
-        dentro: F.chave === 'script-ativa', titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai) }, fechar: fecha, sozinha: auto, aberta: ab,
+        titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai) }, fechar: fecha, sozinha: auto, aberta: ab,
         menu: F._de || !F.id ? '' : 'data-act="pg-menu" data-k="' + esc(F.chave) + '"',
-        pastas: (SCRIPT_DENTRO[F.chave] || []).map(function (x) { return { t: x[0], href: '#/script?s=' + x[1], i: x[2], n: x[1] === 'ativa' ? pgNotas('script-ativa', true).length : 0 }; }).concat(pgFilhas(F.chave).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave) }; })),
-        notas: notas, todas: pgNotas(F.chave, true).concat(F.chave === 'script' ? pgNotas('script-ativa', true) : []),
-        so: F.chave === 'script', nova: 'data-act="' + (F.chave === 'script' ? 'pg-pasta' : 'pg-nota') + '" data-pai="' + esc(F.chave) + '"', novaPasta: F.chave === 'script' ? '' : 'data-act="pg-pasta" data-pai="' + esc(F.chave) + '"'
+        pastas: pgFilhas(F.chave).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave) }; }),
+        notas: notas, todas: pgNotas(F.chave, true),
+        nova: 'data-act="pg-nota" data-pai="' + esc(F.chave) + '"', novaPasta: 'data-act="pg-pasta" data-pai="' + esc(F.chave) + '"'
       })
     };
   }
@@ -5219,7 +5217,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'nb-nome') { e.preventDefault(); ACT['nb-ok']($('[data-act="nb-ok"]')); } });
   ACT['pg-pasta'] = function (el) {
     var pai = el.getAttribute('data-pai'), aba = !pgByChave(pai).pai; nbGuarda();
-    nbPedeNome(aba && pai !== 'script' ? 'Nova aba' : 'Nova pasta', '', function (n) { return pgCriar({ pai: pai, tipo: 'pasta', titulo: n }).then(function (s) { go(pgHref(s.chave)); }); });
+    nbPedeNome(aba ? 'Nova aba' : 'Nova pasta', '', function (n) { return pgCriar({ pai: pai, tipo: 'pasta', titulo: n }).then(function (s) { go(pgHref(s.chave)); }); });
   };
   function pgDentro(k) { return pgFilhas(k).reduce(function (a, f) { return a.concat(pgDentro(f.chave), [f]); }, []); }
   function pgPastas(raiz, fora) { // pastas para onde dá para mover
@@ -5240,7 +5238,7 @@
     }
     var raiz = pgRaiz(p), aba = p.pai === raiz.chave, ehNota = !pgEhPasta(p), eu = nota && !ehNota;
     var mover = aba || eu ? '' : '<label class="field full"><span class="field-label">Pasta</span><select id="nb-dest">' + pgPastas(raiz.chave, p.chave).map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === p.pai ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>';
-    nbPedeNome(eu || ehNota ? 'Nota' : aba && raiz.chave !== 'script' ? 'Aba' : 'Pasta', ehNota ? nbNome('paginas', p) : p.titulo, function (n) {
+    nbPedeNome(eu || ehNota ? 'Nota' : aba ? 'Aba' : 'Pasta', ehNota ? nbNome('paginas', p) : p.titulo, function (n) {
       var d = { titulo: n }, s = $('#nb-dest'); if (s && s.value) d.pai = s.value; if (ehNota && n === nbNome('paginas', p)) delete d.titulo;
       return api('PUT', 'paginas/' + p.id, d).then(function (sv) { Object.assign(p, sv); renderView(); });
     }, mover, '<button class="btn btn-danger" data-act="' + (eu ? 'pg-limpa' : 'pg-del') + '" data-k="' + esc(p.chave) + '" style="margin-right:auto">Excluir</button>');
@@ -5254,7 +5252,7 @@
     var dentro = pgDentro(p.chave), raiz = pgRaiz(p).chave, pai = p.pai;
     if (!confirm('Excluir "' + nbNome('paginas', p) + '"' + (dentro.length ? ' e tudo o que tem dentro (' + nbQtd(dentro.length, 'item', 'itens') + ')' : '') + '?')) return;
     dentro.concat([p]).reduce(function (a, x) { return a.then(function () { return deleteItem('paginas', x.id); }); }, Promise.resolve()).then(function () {
-      closeSheet(); toast('Excluído.'); go(pai === raiz && raiz !== 'script' ? (raiz === 'biblioteca' ? '#/biblioteca?f=referencias' : '#/processos/' + raiz) : pgHref(pai));
+      closeSheet(); toast('Excluído.'); go(pai === raiz ? (raiz === 'biblioteca' ? '#/biblioteca?f=referencias' : '#/processos/' + raiz) : pgHref(pai));
     }, fail);
   };
   /* ================================================================== */
@@ -5604,7 +5602,7 @@
   } };
 
   /* ================================================================== */
-  /* Script: Prospecção ativa e Modelos em bloco de notas           */
+  /* Script: Modelos em bloco de notas (e as notas antigas)         */
   /* ================================================================== */
   S.modelos = [];
   UI.mdf = { busca: '', seg: '', tipo: '', canal: '' };
@@ -5616,7 +5614,7 @@
       return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok) throw new Error((d && d.message) || 'Erro ' + r.status); return d; });
     });
   }
-  function mdDe(x) { return { titulo: x.title, conteudo: x.content, segment: x.segment, category: x.category, channel: x.channel, updated_at: x.updated_at || '' }; }
+  function mdDe(x) { return { titulo: x.title, conteudo: x.content, segment: x.segment, category: x.category, channel: x.channel, extras: x.extras || {}, updated_at: x.updated_at || '' }; }
   function mdItem(x) { if (!MD_IDS[x.id]) MD_IDS[x.id] = ++MD_N; return Object.assign({ id: MD_IDS[x.id], key: x.id }, mdDe(x)); }
   function mdCarrega() { return crmApi('GET', 'scripts').then(function (l) { var p = NB.pend && NB.pend.ent === 'modelos' ? NB.pend : null; S.modelos = arr(l).map(mdItem); if (p) Object.assign(byId(S.modelos, p.id) || {}, p.d); }); }
   function mdApaga(it) { return crmApi('DELETE', 'script/' + it.key).then(function () { S.modelos = S.modelos.filter(function (x) { return x !== it; }); }); }
@@ -5627,18 +5625,22 @@
     Object.keys(d).forEach(function (k) { o[MD_CAMPOS[k] || k] = d[k]; }); if (o.segment) o.vertical = o.segment;
     return crmApi('POST', 'script/' + it.key, o).then(mdDe);
   }
+  var MD_FILTRO = { segment: ['seg', 'Segmento', 'Segmento'], category: ['tipo', 'Tipo de mensagem', 'Tipo'], channel: ['canal', 'Canal principal', 'Canal de interação'] };
   function mdTela(q) {
+    var cols = tabCols('modelos.nota', CP_MODELO);
+    Object.keys(MD_FILTRO).forEach(function (k) { if (!cols.some(function (c) { return c.k === k; })) UI.mdf[MD_FILTRO[k][0]] = ''; });
     var f = UI.mdf, b = slugify(f.busca), href = function (it) { return '#/script?s=modelos&n=' + it.key; };
     var notas = S.modelos.filter(function (m) { return (!f.seg || m.segment === f.seg) && (!f.tipo || m.category === f.tipo) && (!f.canal || m.channel === f.canal) && (!b || slugify([m.titulo, m.conteudo, m.segment].join(' ')).indexOf(b) >= 0); })
       .map(function (m) { return { ent: 'modelos', it: m, href: href(m) }; });
     var x = q.n ? S.modelos.filter(function (m) { return m.key === q.n; })[0] : null, auto = false;
     if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
-    var prop = function (rot, lista, k) { return '<div class="nb-prop"><span>' + rot + '</span>' + ddBtn(lista, x[k], false, 'data-ent="modelos" data-id="' + x.id + '" data-k="' + k + '"') + '</div>'; };
+    // Os filtros acompanham os campos: mudou o nome, muda aqui; tirou o campo, sai o filtro.
+    var filtro = function (c) { var d = MD_FILTRO[c.k]; return d ? ddFiltro(c.l, c.t === d[1] ? d[2] : c.t, 'mdf', d[0], 'Todos') : ''; };
     return { mount: nbMount, body: '<div class="vista-bar md-bar"><input class="search" type="search" placeholder="Buscar" aria-label="Buscar" data-filter="mdf.busca" value="' + esc(f.busca) + '">' +
-      ddFiltro('crm.seg', 'Segmento', 'mdf', 'seg', 'Todos') + ddFiltro('crm.tipo', 'Tipo', 'mdf', 'tipo', 'Todos') + ddFiltro('crm.canal', 'Canal de interação', 'mdf', 'canal', 'Todos') + '</div>' +
+      cols.map(filtro).join('') + '</div>' +
       nbTela({ titulo: 'Modelos', voltar: null, fechar: '#/script?s=modelos', sozinha: auto, pastas: [], notas: notas, filtros: ' ', filtrado: !!(b || f.seg || f.tipo || f.canal), nova: 'data-act="md-nova"',
         aberta: x ? { ent: 'modelos', it: x, rotulo: 'Nome da mensagem', menu: 'data-act="md-del" data-id="' + x.id + '"', icone: 'trash',
-          props: '<div class="nb-props nb-tres">' + prop('Segmento', 'crm.seg', 'segment') + prop('Tipo de mensagem', 'crm.tipo', 'category') + prop('Canal principal', 'crm.canal', 'channel') + '</div>' } : null }) };
+          props: camposTela('modelos.nota', CP_MODELO, x, function (k) { return 'data-ent="modelos" data-id="' + x.id + '" data-k="' + k + '"'; }) } : null }) };
   }
   ACT['md-nova'] = function (el) {
     el.disabled = true; nbGuarda(); var f = UI.mdf;
@@ -5655,16 +5657,16 @@
     var h = $('#crm-nb'); if (!h) return;
     if (!UI.crmNb || $('#crm-host').hidden) { h.innerHTML = ''; return; }
     var q = UI.route.q.s === UI.crmNb ? UI.route.q : {}, p = q.c && pgByChave(q.c);
-    var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave(UI.route.q.s ? 'script-ativa' : 'script'), q.eu);
+    var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave('script-ativa'), q.eu);
     h.innerHTML = out.body; if (out.mount) out.mount(h);
   }
   // O CRM avisa qual parte está aberta ('' = uma parte do próprio CRM); o endereço acompanha.
-  window.RCG_SCRIPT = { onde: function (s) {
+  window.RCG_SCRIPT = { temNotas: function () { return pgFilhas('script-ativa').length > 0; }, onde: function (s) {
     var r = UI.route || {}, nota = s === 'ativa' || s === 'modelos'; if (UI.crmIndo || (r.name !== 'crm' && r.name !== 'script')) return;
     if (UI.crmNb && UI.crmNb !== s) nbGuarda();
     UI.crmNb = nota ? s : ''; if (s) UI.scriptS = s;
     if ((r.name === 'script') !== !!s) { UI.crmModo = s ? 'script' : 'base'; go(s ? '#/script?s=' + s : '#/crm'); }
-    else if (s && r.q.s !== s && (r.q.s || s !== 'ativa')) { history.replaceState(null, '', location.pathname + location.search + '#/script?s=' + s); UI.route = parseHash(); UI.lastHash = location.hash; }
+    else if (s && r.q.s !== s) { history.replaceState(null, '', location.pathname + location.search + '#/script?s=' + s); UI.route = parseHash(); UI.lastHash = location.hash; }
     if (s === 'modelos') mdCarrega().then(function () { if (UI.crmNb === s) scriptDesenha(); }, fail); else scriptDesenha();
   } };
   /* ================================================================== */
@@ -5674,6 +5676,7 @@
   var CP_PLANO = [{ k: 'plataformas', t: 'Plataformas', l: 'ct.plataformas', m: 1 }, { k: 'perfis', t: 'Perfil do Instagram', l: 'ct.perfis', m: 1 }, { k: 'formatos', t: 'Formato', l: 'ct.formatos', m: 1 }, { k: 'ig_tipo', t: 'No Instagram', l: 'ct.ig', cheio: 1 },
     { k: 'linha_editorial', t: 'Linha editorial', l: 'ct.linha_editorial' }, { k: 'objetivos', t: 'Objetivo', l: 'ct.objetivos', m: 1 }, { k: 'referencia_url', t: 'Referência', l: 'ct.ref', link: 1 }];
   var CP_NOTA = [{ k: 'link', t: 'Link', l: 'ref.link', link: 1 }, { k: 'criador', t: 'Perfil', l: 'ref.perfil' }, { k: 'tags', t: 'O que gostei', l: 'ref.gostei', m: 1 }, { k: 'ideia_adaptada', t: 'Como adaptar', l: 'ref.adapt' }];
+  var CP_MODELO = [{ k: 'segment', t: 'Segmento', l: 'crm.seg' }, { k: 'category', t: 'Tipo de mensagem', l: 'crm.tipo' }, { k: 'channel', t: 'Canal principal', l: 'crm.canal' }];
   /** id: onde ficam salvos ("conteudos.plano"); alvo(k): atributos do menu; it: o item. */
   function camposTela(id, def, it, alvo) {
     var ent = id.split('.')[0], ex = it.extras && !Array.isArray(it.extras) ? it.extras : {};
@@ -7716,8 +7719,8 @@
     if (data.agora) { var sv = new Date(data.agora.replace(' ', 'T')); S.fusoDif = Math.round((sv - Date.now()) / 60000); }
     applyCustom();
     dataSig = JSON.stringify([DATA_KEYS.map(function (k) { return data[k]; }), data.dna, data.settings]);
-    // Nota do CRM que perdeu a pasta (erro de versões antigas ao mudar o nome) volta para a Prospecção ativa.
-    arr(S.paginas).forEach(function (p) { if (p.setor === 'crm' && !p.pai) p.pai = 'script-ativa'; });
+    // Nota ou pasta do Script fora do lugar (versões antigas) volta para a Prospecção ativa.
+    arr(S.paginas).forEach(function (p) { if (p.setor === 'crm' && p.chave !== 'script' && p.chave !== 'script-ativa' && (!p.pai || p.pai === 'script')) p.pai = 'script-ativa'; });
     lastSync = Date.now();
   }
   function loadAll() {

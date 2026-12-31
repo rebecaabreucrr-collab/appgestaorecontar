@@ -308,3 +308,9 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 ## 1.36.4
 
 - Script: Prospecção ativa é uma pasta; dentro dela ficam Central de primeiras abordagens, Modelos e Objeções (além das notas). O conteúdo de cada parte não mudou.
+
+## 1.36.5
+
+- Script: abas Modelos e Objeções (notas antigas de Prospecção ativa continuam numa aba, só enquanto existirem).
+- Central de primeiras abordagens voltou para CRM > Captação.
+- Modelos: Segmento, Tipo de mensagem e Canal principal são campos editáveis como no marketing (mudar o nome, criar, excluir, arrastar); os filtros acompanham.

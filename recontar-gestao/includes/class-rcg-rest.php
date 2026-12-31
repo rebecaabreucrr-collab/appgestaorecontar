@@ -474,7 +474,7 @@ class RCG_REST {
 		if ( RCG_Fin::$cliente ) {
 			return in_array( $k, array( 'fi', 'lancamentos', 'aportes', 'investimentos', 'pc', 'precos', 'doc', 'documentos' ), true );
 		}
-		$m = array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'ref' => 'referencias', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos', 'pc' => 'precos' );
+		$m = array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'ref' => 'referencias', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos', 'pc' => 'precos', 'modelos' => 'crm' );
 		$k = isset( $m[ $k ] ) ? $m[ $k ] : $k; // troca o nome inteiro, nunca um pedaço
 		return self::pode_ent( $k );
 	}

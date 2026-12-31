@@ -5,6 +5,7 @@
   var CP_PLANO = [{ k: 'plataformas', t: 'Plataformas', l: 'ct.plataformas', m: 1 }, { k: 'perfis', t: 'Perfil do Instagram', l: 'ct.perfis', m: 1 }, { k: 'formatos', t: 'Formato', l: 'ct.formatos', m: 1 }, { k: 'ig_tipo', t: 'No Instagram', l: 'ct.ig', cheio: 1 },
     { k: 'linha_editorial', t: 'Linha editorial', l: 'ct.linha_editorial' }, { k: 'objetivos', t: 'Objetivo', l: 'ct.objetivos', m: 1 }, { k: 'referencia_url', t: 'Referência', l: 'ct.ref', link: 1 }];
   var CP_NOTA = [{ k: 'link', t: 'Link', l: 'ref.link', link: 1 }, { k: 'criador', t: 'Perfil', l: 'ref.perfil' }, { k: 'tags', t: 'O que gostei', l: 'ref.gostei', m: 1 }, { k: 'ideia_adaptada', t: 'Como adaptar', l: 'ref.adapt' }];
+  var CP_MODELO = [{ k: 'segment', t: 'Segmento', l: 'crm.seg' }, { k: 'category', t: 'Tipo de mensagem', l: 'crm.tipo' }, { k: 'channel', t: 'Canal principal', l: 'crm.canal' }];
   /** id: onde ficam salvos ("conteudos.plano"); alvo(k): atributos do menu; it: o item. */
   function camposTela(id, def, it, alvo) {
     var ent = id.split('.')[0], ex = it.extras && !Array.isArray(it.extras) ? it.extras : {};

@@ -298,8 +298,10 @@ function rcrm_normalize_script_item($item){
     $channel=sanitize_text_field($item['channel'] ?? 'WhatsApp');
     $content=mb_substr(wp_check_invalid_utf8(str_replace(chr(0),'',str_replace('&amp;','&',(string)($item['content'] ?? '')))),0,8000); // texto puro: o app sempre mostra escapado
     $favorite=!empty($item['favorite']) ? 1 : 0;
+    $extras=[]; // campos que a equipe criou no modelo
+    foreach(array_slice((array)($item['extras'] ?? []),0,40,true) as $k=>$v){ $k=sanitize_key((string)$k); if($k!=='' && is_scalar($v) && (string)$v!=='') $extras[$k]=mb_substr(sanitize_text_field((string)$v),0,200); }
     $active=1; // todo modelo da lista pode ser usado
-    return ['id'=>$id,'title'=>$title,'segment'=>$segment?:'Geral','vertical'=>$vertical?:'Geral','category'=>$category?:'Primeiro contato','channel'=>$channel?:'WhatsApp','favorite'=>$favorite,'active'=>$active,'content'=>$content,'updated_at'=>preg_replace('/[^0-9 :-]/','',(string)($item['updated_at'] ?? ''))];
+    return ['id'=>$id,'title'=>$title,'segment'=>$segment?:'Geral','vertical'=>$vertical?:'Geral','category'=>$category?:'Primeiro contato','channel'=>$channel?:'WhatsApp','favorite'=>$favorite,'active'=>$active,'content'=>$content,'extras'=>(object)$extras,'updated_at'=>preg_replace('/[^0-9 :-]/','',(string)($item['updated_at'] ?? ''))];
 }
 function rcrm_get_scripts(){
     $items=get_option('rcrm_message_templates',[]);

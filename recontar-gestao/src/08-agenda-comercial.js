@@ -306,7 +306,7 @@
   VIEWS.agendamentos = VIEWS.comercial;
   VIEWS.comercial = function (r) { location.replace(r.q.aba === 'agenda' ? '#/agendamentos' : '#/crm'); return { title: '' }; };
   // Script: item próprio no menu; as partes são desenhadas pelo módulo do CRM.
-  var SCRIPT_IR = { ativa: 'ativa', abordagens: 'abordagem', modelos: 'modelos', objecoes: 'objecoes' };
+  var SCRIPT_IR = { ativa: 'ativa', modelos: 'modelos', objecoes: 'objecoes' };
   VIEWS.script = function () {
     if (!RCG.crm) return { title: 'Script', body: '<div class="empty card"><p>O Script não está disponível para o seu usuário.</p></div>' };
     return { title: 'Script', wide: true, crm: 'script', body: '' };
@@ -342,7 +342,7 @@
     if (!on) { scriptDesenha(); return; }
     // Base (abas do CRM) ou Administração (sem as abas): troca só quando muda.
     h.classList.toggle('crm-admin', on !== 'base');
-    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : 'ativa') : '';
+    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : 'modelos') : '';
     if (UI.crmModo === on && (!parte || parte === UI.scriptS)) { scriptDesenha(); return; }
     var ir = parte ? SCRIPT_IR[parte] : on === 'administracao' ? on : UI.crmModo ? 'relacionamento' : '', vez = UI.crmIndo = (UI.crmVez = (UI.crmVez || 0) + 1);
     UI.crmModo = on; if (parte) UI.scriptS = parte;

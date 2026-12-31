@@ -11,8 +11,8 @@
     if (data.agora) { var sv = new Date(data.agora.replace(' ', 'T')); S.fusoDif = Math.round((sv - Date.now()) / 60000); }
     applyCustom();
     dataSig = JSON.stringify([DATA_KEYS.map(function (k) { return data[k]; }), data.dna, data.settings]);
-    // Nota do CRM que perdeu a pasta (erro de versões antigas ao mudar o nome) volta para a Prospecção ativa.
-    arr(S.paginas).forEach(function (p) { if (p.setor === 'crm' && !p.pai) p.pai = 'script-ativa'; });
+    // Nota ou pasta do Script fora do lugar (versões antigas) volta para a Prospecção ativa.
+    arr(S.paginas).forEach(function (p) { if (p.setor === 'crm' && p.chave !== 'script' && p.chave !== 'script-ativa' && (!p.pai || p.pai === 'script')) p.pai = 'script-ativa'; });
     lastSync = Date.now();
   }
   function loadAll() {
