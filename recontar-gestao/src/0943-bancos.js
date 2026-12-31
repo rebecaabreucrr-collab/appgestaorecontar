@@ -252,7 +252,7 @@
     var h = $('#crm-nb'); if (!h) return;
     if (!UI.crmNb || $('#crm-host').hidden) { h.innerHTML = ''; return; }
     var q = UI.route.q.s === UI.crmNb ? UI.route.q : {}, p = q.c && pgByChave(q.c);
-    var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave('script-ativa'), q.eu);
+    var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave(UI.route.q.s ? 'script-ativa' : 'script'), q.eu);
     h.innerHTML = out.body; if (out.mount) out.mount(h);
   }
   // O CRM avisa qual parte está aberta ('' = uma parte do próprio CRM); o endereço acompanha.
@@ -261,6 +261,6 @@
     if (UI.crmNb && UI.crmNb !== s) nbGuarda();
     UI.crmNb = nota ? s : ''; if (s) UI.scriptS = s;
     if ((r.name === 'script') !== !!s) { UI.crmModo = s ? 'script' : 'base'; go(s ? '#/script?s=' + s : '#/crm'); }
-    else if (s && r.q.s !== s) { history.replaceState(null, '', location.pathname + location.search + '#/script?s=' + s); UI.route = parseHash(); UI.lastHash = location.hash; }
+    else if (s && r.q.s !== s && (r.q.s || s !== 'ativa')) { history.replaceState(null, '', location.pathname + location.search + '#/script?s=' + s); UI.route = parseHash(); UI.lastHash = location.hash; }
     if (s === 'modelos') mdCarrega().then(function () { if (UI.crmNb === s) scriptDesenha(); }, fail); else scriptDesenha();
   } };

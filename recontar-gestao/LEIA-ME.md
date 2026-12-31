@@ -304,3 +304,7 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 ## 1.36.3
 
 - Quadro: a coluna de destino não se desalinha mais enquanto o cartão é arrastado.
+
+## 1.36.4
+
+- Script: Prospecção ativa é uma pasta; dentro dela ficam Central de primeiras abordagens, Modelos e Objeções (além das notas). O conteúdo de cada parte não mudou.

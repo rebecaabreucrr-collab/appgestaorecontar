@@ -342,7 +342,7 @@
     if (!on) { scriptDesenha(); return; }
     // Base (abas do CRM) ou Administração (sem as abas): troca só quando muda.
     h.classList.toggle('crm-admin', on !== 'base');
-    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : UI.scriptS || 'ativa') : '';
+    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : 'ativa') : '';
     if (UI.crmModo === on && (!parte || parte === UI.scriptS)) { scriptDesenha(); return; }
     var ir = parte ? SCRIPT_IR[parte] : on === 'administracao' ? on : UI.crmModo ? 'relacionamento' : '', vez = UI.crmIndo = (UI.crmVez = (UI.crmVez || 0) + 1);
     UI.crmModo = on; if (parte) UI.scriptS = parte;

@@ -1357,3 +1357,5 @@ input[type="text"].cel-preco { width: 104px; min-height: 34px; padding: 4px 8px;
 .mk-n span { font-size: 13px; font-weight: 600; color: var(--muted); } .mk-n strong { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; } .mk-n small { font-size: 12.5px; color: var(--muted); } .mk-n small.alerta { color: var(--danger); font-weight: 600; }
 @media (max-width: 700px) { .grid.mk-tres { gap: 8px; } .mk-n { padding: 12px 10px 12px 12px; } .mk-n strong { font-size: 24px; } }
 .board { align-items: stretch; min-height: 55vh; }
+.nb-so > .nb-sem { visibility: hidden; } .script-volta { margin: 0 0 10px; }
+.nb-busca + .nb-grupo { margin-top: 12px; } .nb-so .nb-tl { align-items: center; } .nb-so .nb-tl h2 { display: none; } .nb-so .nb-tl .tiny { font-size: 14px; }
