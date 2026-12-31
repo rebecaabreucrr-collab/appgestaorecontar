@@ -9,7 +9,7 @@
     'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos',
     'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Reuniões',
     'm:escritorio': 'Setores', tarefas: 'Central de tarefas',
-    'processos/fiscal': 'Fiscal e Tributário', 'processos/dp': 'Departamento Pessoal', 'processos/contabil': 'Contábil', 'processos/societario': 'Societário'
+    'processos/fiscal': 'Fiscal e Tributário', 'processos/dp': 'Departamento Pessoal', 'processos/contabil': 'Contábil', 'processos/societario': 'Societário', 'processos/escritorio': 'Escritório'
   };
   var NOMES = Object.assign({}, DEF_NOMES), NOMES_CUSTOM = {};
   var PAGES_DEF = clone(PAGES);

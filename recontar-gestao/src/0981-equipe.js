@@ -39,7 +39,7 @@
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="eq-salvar" data-id="' + (id || '') + '">Salvar</button>', function () { UI.draft = prev; UI.draftKey = prevKey; });
   };
   /* O que pode ver e quais clientes: menus suspensos de marcar, separados por grupo. */
-  var EQ_GRUPOS = [['Geral', /^(?!crm|agendamentos|setor:|cli:)/, 'blue'], ['Comercial', /^(crm|agendamentos)$/, 'purple'], ['Setores', /^setor:/, 'green'], ['Clientes', /^cli:/, 'pink']];
+  var EQ_GRUPOS = [['Geral', /^(?!crm|agendamentos|setor:|compromissos|cli:)/, 'blue'], ['Comercial', /^(crm|agendamentos)$/, 'purple'], ['Setores', /^(setor:|compromissos$)/, 'green'], ['Clientes', /^cli:/, 'pink']];
   OPC_ADAPT['eq.acesso'] = { fixa: true, tirar: true, get: function () {
     var M = CFG.modulosAcesso || {}, out = [];
     EQ_GRUPOS.forEach(function (g) { Object.keys(M).forEach(function (k) { if (g[1].test(k)) out.push({ t: k, c: g[2], g: g[0] }); }); });

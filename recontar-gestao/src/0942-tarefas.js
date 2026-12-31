@@ -1,7 +1,6 @@
   /* ================================================================== */
-  /* Central de tarefas: junta o Controle de atividades dos setores e as  */
-  /* tarefas do escritório. O que falta, o que atrasou e o que foi        */
-  /* enviado, no mês escolhido.                                           */
+  /* Central de tarefas: visão geral do Controle de atividades de cada    */
+  /* setor e das tarefas do Escritório, só do mês e ano escolhidos.       */
   /* ================================================================== */
   var TF_HOJE = new Date();
   UI.tar = { ano: String(TF_HOJE.getFullYear()), mes: pad(TF_HOJE.getMonth() + 1), setor: '', busca: '', ver: 'falta', max: 30 };
@@ -17,40 +16,29 @@
     if (/^(EMITID|FEIT)/.test(v) && col.o.some(function (o) { return /^ENVIAD/i.test(o); })) return 'pronto';
     return 'feito';
   }
-  var TF_CP = { 'Fiscal': 'fiscal', 'DP': 'dp', 'Contábil': 'contabil', 'Societário': 'societario' };
-  function tfSetorNome(k) { var p = PI_SETORES.indexOf(k) >= 0 && pgByChave(k); return p ? p.titulo : k === '-' ? 'Sem setor' : k; }
-  function tfCpSetores(c) { var l = arr(c.setores).map(function (s) { return TF_CP[s] || s; }); return l.length ? l : ['-']; }
-  function tfSetores() {
-    var ks = Object.keys(CTL_COLS).filter(function (s) { return podeVer('processos/' + s); });
-    PI_SETORES.forEach(function (s) { if (ks.indexOf(s) < 0 && podeVer('processos/' + s)) ks.push(s); });
-    S.compromissos.forEach(function (c) { tfCpSetores(c).forEach(function (s) { if (ks.indexOf(s) < 0) ks.push(s); }); });
-    return ks.map(function (k) { return { k: k, t: tfSetorNome(k) }; });
-  }
-  /** Tudo o que existe no mês, em uma lista só. item: {tipo, setores, emp, t, e (estado), atraso, mes, ...} */
+  function tfSetores() { return PI_SETORES.filter(function (s) { return podeVer('processos/' + s); }).map(function (k) { return { k: k, t: pgByChave(k).titulo }; }); }
+  /** Só o que é do mês e ano escolhidos. item: {tipo, setores, emp, t, e (estado), atraso, mes, ...} */
   function tfItens(ano, mes) {
     var chave = ano + '-' + mes, agora = ym(new Date()), hoje = todayISO(), out = [];
     S.controles.forEach(function (l) {
-      var k = l.ano + '-' + pad(l.mes), cols = CTL_COLS[l.setor] && ctlCols(l.setor);
-      if (!cols || k > chave || !podeVer('processos/' + l.setor)) return;
+      var cols = CTL_COLS[l.setor] && ctlCols(l.setor);
+      if (!cols || l.ano + '-' + pad(l.mes) !== chave || !podeVer('processos/' + l.setor)) return;
       cols.forEach(function (c) {
-        var v = (l.valores || {})[c.k] || '', e = ctlEstado(c, v), veio = k < chave;
-        if (e === 'na') return;
-        // De meses anteriores só vem o que foi marcado como não feito: mês antigo em branco não é pendência.
-        if (veio && (e !== 'fazer' || !v || chave > agora || k < ymAdd(chave, -12))) return;
-        out.push({ tipo: 'ctl', id: l.id, col: c, setores: [l.setor], emp: l.empresa, t: c.t, v: v, e: e, atraso: e === 'fazer' && k < agora, mes: k, veio: veio });
+        var v = (l.valores || {})[c.k] || '', e = ctlEstado(c, v);
+        if (e !== 'na') out.push({ tipo: 'ctl', id: l.id, col: c, setores: [l.setor], emp: l.empresa, t: c.t, v: v, e: e, atraso: e === 'fazer' && chave < agora, mes: chave });
       });
     });
     if (podeVer('compromissos')) S.compromissos.forEach(function (c) {
-      var k = c.prazo ? c.prazo.slice(0, 7) : c.mes ? agora.slice(0, 4) + '-' + pad(CP_MESES.indexOf(c.mes) + 1) : agora;
-      var e = cpStatus(c) === 'Concluído' ? 'feito' : 'fazer', atraso = e === 'fazer' && !!c.prazo && c.prazo < hoje;
-      if (k !== chave && !(atraso && k < chave && chave <= agora)) return;
-      out.push({ tipo: 'cp', id: c.id, c: c, setores: tfCpSetores(c), emp: '', t: c.servico || 'Sem título', e: e, atraso: atraso, mes: k, veio: k !== chave });
+      if (cpQuando(c) !== chave) return;
+      var e = cpStatus(c) === 'Concluído' ? 'feito' : 'fazer';
+      out.push({ tipo: 'cp', id: c.id, c: c, setores: ['escritorio'], emp: '', t: c.servico || 'Sem título', e: e, atraso: e === 'fazer' && (c.prazo ? c.prazo < hoje : chave < agora), mes: chave });
     });
     return out;
   }
+  /** Cada tarefa conta uma vez: a fazer, atrasada, pronta ou feita. */
   function tfConta(l) {
     var n = { total: l.length, fazer: 0, pronto: 0, feito: 0, atraso: 0 };
-    l.forEach(function (i) { n[i.e]++; if (i.atraso) n.atraso++; });
+    l.forEach(function (i) { n[i.atraso ? 'atraso' : i.e]++; });
     n.pct = n.total ? Math.round(100 * n.feito / n.total) : 0;
     return n;
   }
@@ -60,7 +48,7 @@
   }
   function tfBarra(n) {
     var p = function (c, v) { return v ? '<span class="' + c + '" style="flex:' + v + '"></span>' : ''; };
-    return '<div class="tf-barra" role="img" aria-label="' + n.feito + ' concluídas, ' + n.pronto + ' prontas para enviar, ' + n.fazer + ' a fazer">' + p('ok', n.feito) + p('pr', n.pronto) + p('fz', n.fazer) + '</div>';
+    return '<div class="tf-barra" role="img" aria-label="' + n.feito + ' concluídas, ' + n.pronto + ' prontas para enviar, ' + n.fazer + ' a fazer, ' + n.atraso + ' atrasadas">' + p('ok', n.feito) + p('pr', n.pronto) + p('at', n.atraso) + p('fz', n.fazer) + '</div>';
   }
   /** Resumo do Início, no mesmo jeito do financeiro. */
   function tarefasResumo() {
@@ -76,23 +64,23 @@
     return '<select class="ctl-sel c-' + (CTL_COR[i.v] || 'none') + '" data-ctl="' + i.id + '" data-k="' + esc(c.k) + '" aria-label="' + esc(c.t + ' de ' + i.emp) + '"><option value="">A fazer</option>' + opts.map(function (o) { return '<option' + (o === i.v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
   }
   function tfLinha(i) {
-    var et = i.atraso ? chip(i.tipo === 'cp' ? 'Venceu ' + fmtDateShort(i.c.prazo) : 'De ' + CP_MESES[+i.mes.slice(5) - 1].toLowerCase(), 'red', true) : i.tipo === 'cp' && i.c.prazo ? '<span class="tiny muted">Prazo ' + fmtDateShort(i.c.prazo) + '</span>' : '';
-    if (i.tipo === 'ctl') return '<div class="tf-l"><div class="grow"><span class="tf-t">' + esc(i.t) + '</span> <span class="tf-set">' + esc(tfSetorNome(i.setores[0])) + '</span>' + et + '</div>' + tfSelect(i) + '</div>';
+    var et = i.atraso ? chip(i.tipo === 'cp' && i.c.prazo ? 'Venceu ' + fmtDateShort(i.c.prazo) : 'Atrasada', 'red', true) : i.tipo === 'cp' && i.c.prazo ? '<span class="tiny muted">Prazo ' + fmtDateShort(i.c.prazo) + '</span>' : '';
+    if (i.tipo === 'ctl') return '<div class="tf-l"><div class="grow"><span class="tf-t">' + esc(i.t) + '</span> <span class="tf-set">' + esc(pgByChave(i.setores[0]).titulo) + '</span>' + et + '</div>' + tfSelect(i) + '</div>';
     return '<div class="tf-l tf-cp" data-act="cp-edit" data-id="' + i.id + '"><div class="grow"><span class="tf-t">' + esc(i.t) + '</span> ' + et + '</div>' + ddBtn('cp.status', cpStatus(i.c), false, 'data-ent="compromissos" data-id="' + i.id + '" data-k="status" data-cheio="1"') + '</div>';
   }
   var TF_VER = [['falta', 'A fazer'], ['atraso', 'Atrasadas'], ['pronto', 'Prontas para enviar'], ['feito', 'Enviadas e concluídas']];
-  function tfPega(l, v) { return l.filter(function (i) { return v === 'atraso' ? i.atraso : v === 'falta' ? i.e === 'fazer' : i.e === v; }); }
+  function tfPega(l, v) { return l.filter(function (i) { return v === 'atraso' ? i.atraso : v === 'falta' ? i.e === 'fazer' && !i.atraso : i.e === v; }); }
   function tfGeral(itens) {
     var F = UI.tar, sel = F.setor ? itens.filter(function (i) { return i.setores.indexOf(F.setor) >= 0; }) : itens, n = tfConta(sel);
     var num = function (v, rot, x, sub, cls) { return '<button type="button" class="card tf-num ' + cls + '" data-act="tf-ver" data-v="' + v + '" aria-pressed="' + (F.ver === v) + '"><span>' + rot + '</span><b>' + x + '</b><small>' + sub + '</small></button>'; };
     var topo = '<div class="tf-topo"><div class="card tf-pct">' + tfAnel(n.pct) + '<div><b>' + n.feito + ' de ' + n.total + '</b><span>feitas em ' + CP_MESES[+F.mes - 1].toLowerCase() + '</span></div></div>' +
       num('falta', 'A fazer', n.fazer, 'falta começar ou terminar', 'fz') + num('atraso', 'Atrasadas', n.atraso, n.atraso ? 'passaram do prazo' : 'nenhuma fora do prazo', 'at') + num('pronto', 'Prontas', n.pronto, 'falta enviar', 'pr') + num('feito', 'Enviadas', n.feito, 'enviadas ou concluídas', 'ok') + '</div>';
     // por setor: escolhe o setor; a seta abre o controle dele
-    var setores = tfSetores().map(function (s) { return { s: s, n: tfConta(itens.filter(function (i) { return i.setores.indexOf(s.k) >= 0; })) }; }).filter(function (x) { return x.n.total || CTL_COLS[x.s.k]; });
-    var h = '<section class="card tf-setores"><div class="card-head"><h2>Por setor</h2></div><div class="tf-leg"><span><i class="ok"></i>Feito</span><span><i class="pr"></i>Falta enviar</span><span><i class="fz"></i>A fazer</span></div>' + setores.map(function (x) {
+    var setores = tfSetores().map(function (s) { return { s: s, n: tfConta(itens.filter(function (i) { return i.setores.indexOf(s.k) >= 0; })) }; });
+    var h = '<section class="card tf-setores"><div class="card-head"><h2>Por setor</h2></div><div class="tf-leg"><span><i class="ok"></i>Feito</span><span><i class="pr"></i>Falta enviar</span><span><i class="fz"></i>A fazer</span><span><i class="at"></i>Atrasado</span></div>' + setores.map(function (x) {
       var semMes = CTL_COLS[x.s.k] && !ctlLinhas(x.s.k, +F.ano, +F.mes).length, ant = semMes && +F.mes > 1 ? ctlLinhas(x.s.k, +F.ano, +F.mes - 1).length : semMes ? ctlLinhas(x.s.k, +F.ano - 1, 12).length : 0;
       return '<div class="tf-setor"><button type="button" class="tf-s" data-act="tf-setor" data-k="' + esc(x.s.k) + '" aria-pressed="' + (F.setor === x.s.k) + '"><span class="tf-st"><b>' + esc(x.s.t) + '</b><small>' + (x.n.total ? x.n.feito + ' de ' + x.n.total + (x.n.atraso ? ' · <em>' + nbQtd(x.n.atraso, 'atrasada', 'atrasadas') + '</em>' : '') : 'Sem tarefas no mês') + '</small></span>' + tfBarra(x.n) + '</button>' +
-        (ant ? '<button class="btn btn-sm" data-act="ctl-copiar" data-setor="' + x.s.k + '" data-a="' + F.ano + '" data-m="' + (+F.mes) + '">Começar o mês</button>' : CTL_COLS[x.s.k] ? '<a class="btn btn-sm btn-ghost btn-icon" href="#/processos/ctl-' + x.s.k + '?a=' + F.ano + '&m=' + (+F.mes) + '" aria-label="Abrir o controle de ' + esc(x.s.t) + '">' + icon('next') + '</a>' : '') + '</div>';
+        (ant ? '<button class="btn btn-sm" data-act="ctl-copiar" data-setor="' + x.s.k + '" data-a="' + F.ano + '" data-m="' + (+F.mes) + '">Começar o mês</button>' : '<a class="btn btn-sm btn-ghost btn-icon" href="#/processos/' + (x.s.k === 'escritorio' ? 'escritorio-tarefas' : 'ctl-' + x.s.k) + '?a=' + F.ano + '&m=' + (+F.mes) + '" aria-label="Abrir ' + esc(x.s.t) + '">' + icon('next') + '</a>') + '</div>';
     }).join('') + '</section>';
     // a lista: por empresa, juntando todos os setores
     var q = slugify(F.busca), l = tfPega(sel, F.ver).filter(function (i) { return !q || slugify(i.emp + ' ' + i.t).indexOf(q) >= 0; }), gr = {}, ordem = [];
@@ -110,26 +98,18 @@
       (ordem.length > F.max ? '<div class="btn-row" style="justify-content:center"><button class="btn" data-act="tf-mais">Mostrar mais (' + (ordem.length - F.max) + ')</button></div>' : '') + '</section>';
     return topo + '<div class="tf-corpo">' + h + lista + '</div>';
   }
-  function getTFV() { var v = ''; try { v = localStorage.getItem('rcg-tfv'); } catch (e) { /* privado */ } return podeVer('compromissos') && /^(tabela|quadro)$/.test(v) ? v : 'geral'; }
-  function setTFV(v) { try { localStorage.setItem('rcg-tfv', v); } catch (e) { /* privado */ } }
   VIEWS.tarefas = function (r) {
-    var F = UI.tar, v = getTFV();
-    if (r.q.ver && F._q !== r.raw) { F.ver = r.q.ver; F._q = r.raw; F.setor = ''; v = 'geral'; setTFV(v); }
-    var pode = podeVer('compromissos');
-    var abas = pode ? '<div class="seg view-switch" role="tablist">' + [['geral', 'Visão geral', 'chart'], ['tabela', 'Tabela', 'list'], ['quadro', 'Quadro', 'kanban']].map(function (o) {
-      return '<button role="tab" aria-selected="' + (v === o[0]) + '" data-act="tfv" data-v="' + o[0] + '">' + icon(o[2]) + o[1] + '</button>';
-    }).join('') + '</div>' : '';
-    var acts = pode ? '<button class="btn btn-primary" data-act="cp-new">' + icon('plus') + '<span class="hide-mobile">Nova tarefa</span></button>' : '';
-    var busca = function (f, ph, val) { return '<input class="search" type="search" placeholder="' + ph + '" data-filter="' + f + '" value="' + esc(val) + '">'; };
-    if (v === 'geral') {
-      return { title: 'Central de tarefas', wide: true, actions: acts, body: abas + finFiltros(busca('tar.busca', 'Buscar empresa ou tarefa…', F.busca), ddFiltro('tf.mes', 'Mês', 'tar', 'mes') + ddFiltro('tf.ano', 'Ano', 'tar', 'ano') + ddFiltro('tf.setor', 'Setor', 'tar', 'setor', 'Todos')) + tfGeral(tfItens(F.ano, F.mes)) };
-    }
-    // Tabela e Quadro: as tarefas do escritório, editáveis
-    var list = cpFiltrados();
-    return { title: 'Central de tarefas', wide: true, actions: acts, mount: v === 'quadro' ? cpMountQuadro : null,
-      body: abas + finFiltros(busca('cp.busca', 'Buscar tarefa…', UI.cp.busca), ddFiltro('cpf.setor', 'Setor', 'cp', 'setor', 'Todos') + ddFiltro('cpf.mes', 'Mês', 'cp', 'mes', 'Todos')) + (v === 'quadro' ? cpQuadro(list) : cpTabela(list)) };
+    var F = UI.tar;
+    if (r.q.ver && F._q !== r.raw) { var h = new Date(); F.ver = r.q.ver; F._q = r.raw; F.setor = ''; F.ano = String(h.getFullYear()); F.mes = pad(h.getMonth() + 1); }
+    return { title: 'Central de tarefas', wide: true, body: '<div class="vista-bar"><div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'tar', 'ano') + ddFiltro('tf.mes', 'Período', 'tar', 'mes') + ddFiltro('tf.setor', 'Setor', 'tar', 'setor', 'Todos') + '</div>' +
+      '<input class="search" type="search" placeholder="Buscar empresa ou tarefa…" data-filter="tar.busca" value="' + esc(F.busca) + '"></div>' + tfGeral(tfItens(F.ano, F.mes)) };
   };
-  ACT.tfv = function (el) { setTFV(el.getAttribute('data-v')); renderView(); };
+  // Trocou o mês: se a lista aberta ficou vazia, mostra a primeira que tem alguma coisa.
+  FILTRO_MUDOU.tar = function (k) {
+    var F = UI.tar, l = tfItens(F.ano, F.mes).filter(function (i) { return !F.setor || i.setores[0] === F.setor; }); F.max = 30;
+    if (k === 'setor' || tfPega(l, F.ver).length) return;
+    var v = ['falta', 'atraso', 'pronto', 'feito'].filter(function (x) { return tfPega(l, x).length; })[0]; if (v) F.ver = v;
+  };
   ACT['tf-ver'] = function (el) { var topo = el.classList.contains('tf-num'); UI.tar.ver = el.getAttribute('data-v'); UI.tar.max = 30; renderView(); if (ehCel() && topo) $('.tf-lista').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   ACT['tf-setor'] = function (el) { var k = el.getAttribute('data-k'); UI.tar.setor = UI.tar.setor === k ? '' : k; UI.tar.max = 30; renderView(); };
   ACT['tf-mais'] = function () { UI.tar.max += 100; renderView(); };

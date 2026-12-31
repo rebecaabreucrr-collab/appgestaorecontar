@@ -5,16 +5,22 @@
   /* ================================================================== */
 
   /* ---------- texto <-> tela: cada linha é um bloco ---------- */
-  // Guardado como texto simples: ## título, - item, - [ ] tarefa, 1. passo, > destaque, | tabela |, **negrito**, links.
+  // Guardado como texto simples: ## título, - item, - [ ] tarefa, 1. passo, > citação, | tabela |, links. Recuo: dois espaços por nível.
+  // Formatos dentro da linha: **negrito** ^^itálico^^ ++sublinhado++ ~~riscado~~ ==marca-texto==
+  var MD_FMT = [[/\*\*([^*]+)\*\*/g, 'b'], [/\^\^(\S|\S.*?\S)\^\^/g, 'i'], [/\+\+(\S|\S.*?\S)\+\+/g, 'u'], [/~~(\S|\S.*?\S)~~/g, 's'], [/==(\S|\S.*?\S)==/g, 'mark']];
+  var MD_MARCA = { B: '**', STRONG: '**', I: '^^', EM: '^^', U: '++', S: '~~', STRIKE: '~~', DEL: '~~', MARK: '==' };
   function mdInline(s) {
-    var out = esc(s);
-    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, t, u) { return '<a href="' + u + '" data-md="1" target="_blank" rel="noopener">' + t + '</a>'; });
-    out = out.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, function (m, p, u) {
-      var fim = (u.match(/[.,;:)]+$/) || [''])[0];
+    var fora = [], guarda = function (h) { fora.push(h); return '\u0001' + (fora.length - 1) + '\u0001'; };
+    var fmt = function (t) { MD_FMT.forEach(function (f) { t = t.replace(f[0], '<' + f[1] + '>$1</' + f[1] + '>'); }); return t; };
+    var out = esc(s).replace(/\u0001/g, '');
+    // Endereços saem antes, para um "==" no meio do link não virar marca-texto.
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, t, u) { return guarda('<a href="' + u + '" data-md="1" target="_blank" rel="noopener">') + t + guarda('</a>'); });
+    out = out.replace(/(^|[\s(*^+~=])(https?:\/\/[^\s<\u0001]+)/g, function (m, p, u) {
+      var fim = (u.match(/([.,;:)]|\*\*|\^\^|\+\+|~~)+$/) || [''])[0];
       u = u.slice(0, u.length - fim.length);
-      return p + '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>' + fim;
+      return p + guarda('<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>') + fim;
     });
-    return out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    return fmt(out).replace(/\u0001(\d+)\u0001/g, function (m, n) { return fora[+n]; });
   }
   function edLer(l) {
     var m;
@@ -25,15 +31,18 @@
     if ((m = l.match(/^(\s*)- \[( |x)\]\s?(.*)/i))) return { t: 'ck', i: m[1], on: m[2] !== ' ', x: m[3] };
     if ((m = l.match(/^(\s*)[-*]\s+(.*)/))) return { t: 'li', i: m[1], x: m[2] };
     if ((m = l.match(/^(\s*)(\d+)\.\s+(.*)/))) return { t: 'num', i: m[1], n: +m[2], x: m[3] };
+    if ((m = l.match(/^((?: {2}|\t)+)(\S.*)/))) return { t: 'p', i: m[1], x: m[2] };
     return { t: 'p', x: l };
   }
-  function edAtrs(b) {
-    return ' class="nl nl-' + b.t + (b.t === 'h' && b.n > 2 ? ' nl-h3' : '') + (b.i ? ' sub' : '') + (b.on ? ' on' : '') + '" data-t="' + b.t + '"' + (b.i ? ' data-i="' + b.i.replace(/\t/g, '  ') + '"' : '') + (b.n ? ' data-n="' + b.n + '"' : '');
+  function edRecuo(i) { return i ? Math.min(6, Math.ceil(i.replace(/\t/g, '  ').length / 2)) : 0; }
+  function edAtrs(b, est) {
+    est = (b.i ? '--rec:' + edRecuo(b.i) + ';' : '') + (est || '');
+    return ' class="nl nl-' + b.t + (b.t === 'h' && b.n > 2 ? ' nl-h3' : '') + (b.i ? ' sub' : '') + (b.on ? ' on' : '') + '" data-t="' + b.t + '"' + (b.i ? ' data-i="' + b.i.replace(/\t/g, '  ') + '"' : '') + (b.n ? ' data-n="' + b.n + '"' : '') + (est ? ' style="' + est + '"' : '');
   }
   function edBloco(l) {
     var b = edLer(l);
     if (b.t === 'hr') return '<div' + edAtrs(b) + ' data-raw="' + esc(l) + '" contenteditable="false"><hr></div>';
-    if (b.t === 'tb') return '<div' + edAtrs(b) + ' data-raw="' + esc(l) + '" style="--cels:' + b.cel.length + '">' + b.cel.map(function (c) { return '<span class="cel">' + (mdInline(c) || '<br>') + '</span>'; }).join('') + '</div>';
+    if (b.t === 'tb') return '<div' + edAtrs(b, '--cels:' + b.cel.length) + ' data-raw="' + esc(l) + '">' + b.cel.map(function (c) { return '<span class="cel">' + (mdInline(c) || '<br>') + '</span>'; }).join('') + '</div>';
     return '<div' + edAtrs(b) + ' data-raw="' + esc(l) + '">' + (mdInline(b.x) || '<br>') + '</div>';
   }
   function edHTML(txt) { return String(txt || '').replace(/\r\n?/g, '\n').split('\n').map(edBloco).join(''); }
@@ -48,7 +57,7 @@
       if (n.tagName === 'BR') { if (n.nextSibling) out += '\n'; return; }
       var d = edInline(n);
       if (/^(DIV|P)$/.test(n.tagName)) out += (out ? '\n' : '') + d;
-      else if (/^(B|STRONG)$/.test(n.tagName) && d.trim()) out += d.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1**$2**$3');
+      else if (MD_MARCA[n.tagName] && d.trim()) out += d.split('\n').map(function (l) { var k = MD_MARCA[n.tagName]; return l.trim() ? l.replace(/^(\s*)([\s\S]*?)(\s*)$/, function (m, a, t, z) { return a + k + t + k + z; }) : l; }).join('\n');
       else if (n.tagName === 'A' && n.hasAttribute('data-md') && d) out += '[' + d + '](' + n.getAttribute('href') + ')';
       else out += d;
     });
@@ -63,7 +72,7 @@
       if (t === 'hr') return '---';
       if (t === 'tb') return '| ' + [].map.call(el.querySelectorAll('.cel'), function (c) { return edInline(c).replace(/[|\n]/g, ' ').trim(); }).join(' | ') + ' |';
       var l = edInline(el).split('\n');
-      var pre = t === 'h' ? new Array(Math.max(2, n) + 1).join('#') + ' ' : t === 'li' ? i + '- ' : t === 'ck' ? i + '- [' + (el.classList.contains('on') ? 'x' : ' ') + '] ' : t === 'num' ? i + n + '. ' : t === 'q' ? '> ' : '';
+      var pre = t === 'h' ? new Array(Math.max(2, n) + 1).join('#') + ' ' : t === 'li' ? i + '- ' : t === 'ck' ? i + '- [' + (el.classList.contains('on') ? 'x' : ' ') + '] ' : t === 'num' ? i + n + '. ' : t === 'q' ? '> ' : i;
       if (t === 'h' && !l[0].trim()) pre = '';
       return pre + l.join('\n');
     }).join('\n');
@@ -90,19 +99,20 @@
   }
   function edTipo(el, t, op) {
     op = op || {};
-    var on = !!op.on, i = op.i != null ? op.i : (/^(li|ck|num)$/.test(t) ? el.getAttribute('data-i') || '' : '');
+    var on = !!op.on, i = op.i != null ? op.i : (/^(li|ck|num|p)$/.test(t) ? el.getAttribute('data-i') || '' : '');
     var n = t === 'h' ? op.n || 2 : t === 'num' ? op.n || 1 : 0;
     var tmp = document.createElement('div'); tmp.innerHTML = '<div' + edAtrs({ t: t, i: i, n: n, on: on }) + '></div>';
     [].slice.call(el.attributes).forEach(function (a) { el.removeAttribute(a.name); });
     [].forEach.call(tmp.firstChild.attributes, function (a) { el.setAttribute(a.name, a.value); });
     if (!el.firstChild) el.innerHTML = '<br>';
   }
-  function edNumeros() { // 1, 2, 3... em cada sequência de passos que foi mexida
-    var r = edRoot(), n = 0;
-    [].forEach.call(r.children, function (el) {
-      if (el.getAttribute('data-t') !== 'num') { if (el.getAttribute('data-t') !== 'li' || !el.getAttribute('data-i')) n = 0; return; }
-      if (el.getAttribute('data-i')) return;
-      n = n ? n + 1 : +el.getAttribute('data-n') || 1; if (+el.getAttribute('data-n') !== n) el.setAttribute('data-n', n);
+  function edNumeros() { // 1, 2, 3... em cada sequência de passos, por nível de recuo
+    var n = [];
+    [].forEach.call(edRoot().children, function (el) {
+      var v = edRecuo(el.getAttribute('data-i')), t = el.getAttribute('data-t');
+      if (t !== 'num') { n.length = t === 'li' || t === 'ck' ? Math.min(n.length, v) : 0; return; }
+      n.length = Math.min(n.length, v + 1); n[v] = n[v] ? n[v] + 1 : v ? 1 : +el.getAttribute('data-n') || 1;
+      if (+el.getAttribute('data-n') !== n[v]) el.setAttribute('data-n', n[v]);
     });
   }
   function edNoInicio(el) {
@@ -132,6 +142,7 @@
       } else if (/^(li|ck|num|q)$/.test(t) && !el.textContent.trim()) { edTipo(el, 'p'); edCursor(el); }
       else edCursor(edQuebra(el));
       edNumeros(); edMudou();
+    } else if (ip === 'historyUndo' || ip === 'historyRedo') { e.preventDefault(); edVolta(ip === 'historyUndo' ? -1 : 1);
     } else if (ip === 'deleteContentBackward') {
       el = edAtual(); if (!el || !edNoInicio(el)) {
         if (el && el.getAttribute('data-t') === 'tb') { var c = window.getSelection().anchorNode; c = c && (c.nodeType === 1 ? c : c.parentNode).closest('.cel'); if (c && window.getSelection().isCollapsed && edNoInicio(c)) e.preventDefault(); }
@@ -140,6 +151,7 @@
       var tp = el.getAttribute('data-t'), ant = el.previousElementSibling;
       if (tp === 'tb') { e.preventDefault(); if (!el.textContent.trim()) { var v = ant || el.nextElementSibling; el.remove(); if (v) edCursor(v, true); edMudou(); } }
       else if (tp !== 'p') { e.preventDefault(); edTipo(el, 'p'); edCursor(el); edNumeros(); edMudou(); }
+      else if (el.getAttribute('data-i')) { e.preventDefault(); edTipo(el, 'p', { i: el.getAttribute('data-i').replace(/\t/g, '  ').slice(2) }); edCursor(el); edMudou(); }
       else if (ant && /^(hr|tb)$/.test(ant.getAttribute('data-t'))) { e.preventDefault(); if (ant.getAttribute('data-t') === 'hr') { ant.remove(); edMudou(); } else if (!el.textContent.trim()) { el.remove(); edCursor(ant); edMudou(); } }
     }
   });
@@ -157,7 +169,7 @@
         if (!el.textContent) el.innerHTML = '<br>'; edCursor(el);
       }
     }
-    edMudou();
+    edMudou(/^(insertText|insertCompositionText|deleteContentBackward)$/.test(e.inputType));
   });
   document.addEventListener('paste', function (e) {
     var r = e.target.closest && e.target.closest('.nb-ed'); if (!r) return;
@@ -174,11 +186,14 @@
   });
   document.addEventListener('keydown', function (e) {
     var r = e.target.closest && e.target.closest('.nb-ed'); if (!r) { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('nb-tit')) { e.preventDefault(); var ed = edRoot(); if (ed) { ed.focus(); edCursor(ed.firstElementChild); } } return; }
+    var tc = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase();
+    if (tc === 'z' || tc === 'y') { e.preventDefault(); edVolta(tc === 'y' || e.shiftKey ? 1 : -1); return; }
+    if (tc === 'k') { e.preventDefault(); ED_FAZ.lk(); return; }
     if (e.key !== 'Tab') return;
     var el = edAtual(), t = el && el.getAttribute('data-t');
     if (t === 'tb') { e.preventDefault(); var cs = $all('.nl-tb .cel', r), a = window.getSelection().anchorNode, c = (a.nodeType === 1 ? a : a.parentNode).closest('.cel'), p = cs[cs.indexOf(c) + (e.shiftKey ? -1 : 1)]; if (p) edCursor(p); return; }
-    if (!/^(li|ck|num)$/.test(t)) return;
-    e.preventDefault(); edTipo(el, t, { i: e.shiftKey ? '' : '  ', n: +el.getAttribute('data-n') || 1, on: el.classList.contains('on') }); edMudou();
+    if (!/^(li|ck|num|p)$/.test(t)) return;
+    e.preventDefault(); edRecua(e.shiftKey ? -1 : 1);
   });
   // Quadradinho da tarefa: fica à esquerda do texto.
   document.addEventListener('click', function (e) {
@@ -186,21 +201,196 @@
     if (e.clientX - ck.getBoundingClientRect().left > 28) return;
     ck.classList.toggle('on'); edMudou();
   });
-  document.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('.nb-barra')) e.preventDefault(); }); // não perde a seleção
-  ACT['ed-fmt'] = function (el) {
-    var k = el.getAttribute('data-k'), r = edRoot(); if (!r) return;
-    if (!edAtual()) { r.focus(); edCursor(r.lastElementChild, true); }
-    if (k === 'b') { document.execCommand('bold'); edMudou(); return; }
-    var sel = edSelecionados().filter(function (x) { return !/^(tb|hr)$/.test(x.getAttribute('data-t')); }), todos = sel.length && sel.every(function (x) { return x.getAttribute('data-t') === k; });
-    if (k === 'tb') {
+  document.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('.nb-barra, .nb-topo, .nb-desf')) if (e.target.tagName !== 'INPUT') e.preventDefault(); }); // não perde a seleção
+  function edLinhas() { return edSelecionados().filter(function (x) { return !/^(tb|hr)$/.test(x.getAttribute('data-t')); }); }
+  /** Refaz a seleção depois de mexer nos blocos (o navegador perde o cursor quando um bloco muda de lugar). */
+  function edGuardaSel() { var s = window.getSelection(); return s.rangeCount ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null; }
+  function edPoeSel(g) { if (g) try { window.getSelection().setBaseAndExtent(g[0], g[1], g[2], g[3]); } catch (e) { /* o trecho saiu */ } }
+  function edRecua(d) {
+    var g = edGuardaSel();
+    edLinhas().forEach(function (x) {
+      var t = x.getAttribute('data-t'), n = Math.max(0, Math.min(6, edRecuo(x.getAttribute('data-i')) + d)); if (!/^(p|li|ck|num)$/.test(t)) return;
+      edTipo(x, t, { i: new Array(n + 1).join('  '), n: +x.getAttribute('data-n') || 1, on: x.classList.contains('on') });
+    });
+    edPoeSel(g); edNumeros(); edMudou();
+  }
+  /** Sobe ou desce as linhas escolhidas. Tabela anda inteira; dentro dela, a linha troca com a vizinha. */
+  function edMove(d) {
+    var l = edSelecionados(); if (!l.length) return;
+    var tb = function (x) { return x && x.getAttribute('data-t') === 'tb'; }, viz = d < 0 ? 'previousElementSibling' : 'nextElementSibling', g = edGuardaSel();
+    var prim = l[0], ult = l[l.length - 1], v = (d < 0 ? prim : ult)[viz];
+    if (tb(prim) && tb(ult) && !tb(v)) { while (tb(prim.previousElementSibling)) prim = prim.previousElementSibling; while (tb(ult.nextElementSibling)) ult = ult.nextElementSibling; v = (d < 0 ? prim : ult)[viz]; }
+    if (!v) return;
+    if (tb(v) && !tb(d < 0 ? prim : ult)) while (tb(v[viz])) v = v[viz];
+    var f = document.createDocumentFragment(), x = prim, prox; while (x) { prox = x === ult ? null : x.nextElementSibling; f.appendChild(x); x = prox; }
+    if (d < 0) v.before(f); else v.after(f);
+    edPoeSel(g); edNumeros(); edMudou(); edVer();
+  }
+  function edTextos(no) { var w = document.createTreeWalker(no, NodeFilter.SHOW_TEXT), o = [], n; while ((n = w.nextNode())) o.push(n); return o; }
+  /** Marca-texto: liga ou desliga no trecho escolhido, letra por letra. */
+  function edMarca() {
+    var s = window.getSelection(), r = s.rangeCount && s.getRangeAt(0); if (!r) return;
+    var m = document.createElement('mark'), z;
+    if (r.collapsed) { // sem trecho: o que escrever agora sai marcado (ou para de marcar)
+      var no = (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode).closest('.nb-ed mark');
+      z = document.createTextNode('\u200b');
+      if (no) no.after(z); else { m.appendChild(z); r.insertNode(m); }
+      s.collapse(z, 1); edEstado(); return;
+    }
+    var a = r.startContainer, b = r.endContainer, ai = r.startOffset, bi = r.endOffset;
+    if (b.nodeType === 3 && bi < b.length) b.splitText(bi);
+    if (a.nodeType === 3 && ai > 0) { var a2 = a.splitText(ai); if (b === a) b = a2; }
+    var q = document.createRange(); q.setStart(a.nodeType === 3 && ai > 0 ? a2 : a, a.nodeType === 3 ? 0 : ai);
+    if (b.nodeType === 3) q.setEnd(b, b.length); else q.setEnd(b, bi);
+    var ts = edTextos(edRoot()).filter(function (t) { return t.length && q.comparePoint(t, 0) === 0 && q.comparePoint(t, t.length) === 0; }); if (!ts.length) return;
+    var tira = ts.every(function (t) { return t.parentNode.closest('.nb-ed mark'); });
+    ts.forEach(function (t) {
+      var pai = t.parentNode.closest('.nb-ed mark');
+      if (tira) { // desmancha a marca e remarca só o que ficou de fora
+        var resto = edTextos(pai).filter(function (x) { return x !== t; });
+        while (pai.firstChild) pai.before(pai.firstChild); pai.remove();
+        resto.forEach(function (x) { if (x.length) { var k = document.createElement('mark'); x.before(k); k.appendChild(x); } });
+      } else if (!pai) { var n = document.createElement('mark'); t.before(n); n.appendChild(t); }
+    });
+    $all('mark', edRoot()).forEach(function (k) { var p = k.nextSibling; while (p && p.nodeType === 1 && p.tagName === 'MARK') { while (p.firstChild) k.appendChild(p.firstChild); p.remove(); p = k.nextSibling; } });
+    s.setBaseAndExtent(ts[0], 0, ts[ts.length - 1], ts[ts.length - 1].length); edMudou();
+  }
+  function edCmd(c) { return function () { document.execCommand(c); edMudou(); }; }
+  function edBlocoTipo(k) {
+    return function () {
+      var g = edGuardaSel(), sel = edLinhas(), todos = sel.length && sel.every(function (x) { return x.getAttribute('data-t') === k; });
+      sel.forEach(function (x, i) { edTipo(x, todos ? 'p' : k, { n: k === 'num' ? i + 1 : 0 }); });
+      edPoeSel(g); if (sel.length === 1 && !sel[0].textContent) edCursor(sel[0]);
+      edNumeros(); edMudou();
+    };
+  }
+  var ED_FAZ = {
+    b: edCmd('bold'), i: edCmd('italic'), u: edCmd('underline'), s: edCmd('strikeThrough'), m: edMarca,
+    lk: function () { // o campo do link abre no lugar da barra
+      var s = window.getSelection(), a = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode).closest('.nb-ed a');
+      if (!edAtual()) return;
+      NB.link = { sel: edGuardaSel(), a: a };
+      var b = $('.nb-barra'); b.classList.add('nb-linkando');
+      b.insertAdjacentHTML('beforeend', '<div class="nb-lk">' + icon('link') + '<input type="url" inputmode="url" placeholder="Colar o link" aria-label="Link" value="' + esc(a ? a.getAttribute('href') : '') + '"><button type="button" data-act="ed-link" aria-label="Colocar o link">' + icon('check') + '</button><button type="button" data-act="ed-link" data-v="x" aria-label="Fechar">' + icon('x') + '</button></div>');
+      $('.nb-lk input').focus(); $('.nb-lk input').select();
+    },
+    rm: function () { edRecua(-1); }, rp: function () { edRecua(1); }, up: function () { edMove(-1); }, dn: function () { edMove(1); },
+    q: edBlocoTipo('q'), li: edBlocoTipo('li'), num: edBlocoTipo('num'), ck: edBlocoTipo('ck'), h: edBlocoTipo('h'),
+    tb: function () {
       var a = edAtual(), d = document.createElement('div'); d.innerHTML = edBloco('| Nome | Detalhe |') + edBloco('|  |  |') + edBloco('|  |  |');
       var prim = d.firstChild; while (d.lastChild) a.after(d.lastChild);
       if (!prim.parentNode.lastElementChild.matches('.nl-p')) prim.parentNode.insertAdjacentHTML('beforeend', edBloco(''));
-      edCursor(prim); edMudou(); return;
+      edCursor(prim); edMudou();
     }
-    sel.forEach(function (x, i) { edTipo(x, todos ? 'p' : k, { n: k === 'num' ? i + 1 : 0 }); });
-    edNumeros(); edMudou();
   };
+  ACT['ed-link'] = function (el) {
+    var L = NB.link, b = $('.nb-barra'), inp = $('.nb-lk input'), u = inp ? inp.value.trim() : '', ed = edRoot(); if (!L || !b) return;
+    NB.link = null; b.classList.remove('nb-linkando'); $('.nb-lk', b).remove(); ed.focus(); edPoeSel(L.sel);
+    if (el && el.getAttribute('data-v') === 'x') return;
+    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^[a-z]+:\/*/i, '');
+    u = u.replace(/\s/g, '%20').replace(/\)/g, '%29');
+    if (L.a) { if (u) { L.a.setAttribute('href', u); L.a.setAttribute('data-md', '1'); } else { while (L.a.firstChild) L.a.before(L.a.firstChild); L.a.remove(); } edMudou(); return; }
+    if (!u || !/^https?:\/\/[^\s.]+\.\S/.test(u)) { if (u) toast('Esse link não parece certo.', true); return; }
+    if (window.getSelection().isCollapsed) document.execCommand('insertText', false, u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
+    if (L.sel && window.getSelection().isCollapsed) { var s = window.getSelection(), n = s.anchorNode, t = u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''); s.setBaseAndExtent(n, s.anchorOffset - t.length, n, s.anchorOffset); }
+    document.execCommand('createLink', false, u);
+    $all('a', ed).forEach(function (a) { if (a.getAttribute('href') === u) { a.setAttribute('data-md', '1'); a.target = '_blank'; a.rel = 'noopener'; } });
+    window.getSelection().collapseToEnd(); edMudou();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (!e.target.closest || !e.target.closest('.nb-lk')) return;
+    if (e.key === 'Enter') { e.preventDefault(); ACT['ed-link'](null); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ACT['ed-link']($('.nb-lk [data-v="x"]')); }
+  }, true);
+  ACT['ed-fmt'] = function (el) {
+    var r = edRoot(); if (!r) return;
+    if (!edAtual()) { r.focus(); edCursor(r.lastElementChild, true); }
+    ED_FAZ[el.getAttribute('data-k')](); edEstado();
+  };
+  var ED_BARRA = [['b', 'Negrito'], ['i', 'Itálico'], ['u', 'Sublinhado'], ['s', 'Riscado'], ['m', 'Marca-texto'], ['lk', 'Link'], 0, ['rm', 'Diminuir recuo'], ['rp', 'Aumentar recuo'], ['up', 'Mover para cima'], ['dn', 'Mover para baixo'], 0,
+    ['q', 'Citação'], ['li', 'Lista'], ['num', 'Lista numerada'], ['ck', 'Tarefa'], ['h', 'Título'], ['tb', 'Tabela']];
+  Object.assign(ICON, {
+    'ed-b': '<path d="M7 4.5h6a3.7 3.7 0 0 1 0 7.4H7zM7 11.9h6.8a3.8 3.8 0 0 1 0 7.6H7z" stroke-width="2.6"/>', 'ed-i': '<path d="M10.5 4.5H17M7 19.5h6.5M14 4.5 10 19.5"/>', 'ed-u': '<path d="M7 4v7a5 5 0 0 0 10 0V4M5.5 20.5h13"/>',
+    'ed-s': '<path d="M4 12h16M16.5 7.2C16 5.4 14.300 4.300 12 4.300c-2.700 0-4.500 1.400-4.500 3.500 0 1 .4 1.700 1 2.300M7.300 16.300c.5 2 2.300 3.200 4.900 3.200 2.800 0 4.700-1.400 4.700-3.600 0-.7-.2-1.300-.5-1.800"/>',
+    'ed-m': '<path d="m9 11 6 6M4 20.500h6l9.600-9.600a1.800 1.800 0 0 0 0-2.500l-3-3a1.800 1.800 0 0 0-2.500 0L6.500 13v3.200z"/>', 'ed-lk': '<path d="M10 14a4.500 4.500 0 0 0 6.400 0l3.200-3.200a4.500 4.500 0 0 0-6.400-6.400L12 5.600M14 10a4.500 4.500 0 0 0-6.400 0l-3.200 3.200a4.500 4.500 0 0 0 6.400 6.400L12 18.400"/>',
+    'ed-rm': '<path d="M4 5h16M11 10h9M11 14h9M4 19h16M7.500 9.500 5 12l2.500 2.500"/>', 'ed-rp': '<path d="M4 5h16M11 10h9M11 14h9M4 19h16M5 9.500 7.500 12 5 14.500"/>',
+    'ed-up': '<path d="M5 20h14M12 16V4M7 9l5-5 5 5"/>', 'ed-dn': '<path d="M5 4h14M12 8v12M7 15l5 5 5-5"/>',
+    'ed-q': '<path d="M5 4.500v15"/><rect x="9.500" y="6.500" width="10.500" height="11" rx="2"/>', 'ed-li': '<path d="M9.500 6H20M9.500 12H20M9.500 18H20"/><path d="M5 6h.01M5 12h.01M5 18h.01" stroke-width="3.400"/>',
+    'ed-num': '<path d="M10.500 6H20M10.500 12H20M10.500 18H20M4 4.500 5.500 4v4.500M4 14.500c0-1 2.500-1.300 2.500.2 0 1-2.500 1.700-2.500 3.300h2.700"/>', 'ed-ck': '<circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.200 2.500 2.500 4.700-5"/>',
+    'ed-h': '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', 'ed-tb': '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M3.500 10h17M12 5v14"/>',
+    link: '<path d="M10 14a4.500 4.500 0 0 0 6.400 0l3.200-3.200a4.500 4.500 0 0 0-6.400-6.400L12 5.600M14 10a4.500 4.500 0 0 0-6.400 0l-3.200 3.200a4.500 4.500 0 0 0 6.400 6.400L12 18.400"/>',
+    desfaz: '<path d="M8.500 5 4 9.500 8.500 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/>', refaz: '<path d="M15.500 5 20 9.500 15.500 14M20 9.500H10a5.500 5.500 0 0 0 0 11h3"/>', envia: '<path d="M12 15V3M8 7l4-4 4 4M7 10.500H5.500v10h13v-10H17"/>'
+  });
+  /** Acende na barra o que vale onde está o cursor. */
+  function edEstado() {
+    var b = $('.nb-barra'), el = b && edAtual(); if (!b) return;
+    var on = {}, t = el && el.getAttribute('data-t'), n = el && window.getSelection().anchorNode; if (n && n.nodeType === 3) n = n.parentNode;
+    if (el) { ['bold', 'italic', 'underline', 'strikeThrough'].forEach(function (c, i) { try { on['bius'.charAt(i)] = document.queryCommandState(c); } catch (e) { /* sem suporte */ } }); on.m = !!n.closest('.nb-ed mark'); on.lk = !!n.closest('.nb-ed a'); on[t] = true; if (on.lk) on.u = !!n.closest('.nb-ed u'); }
+    $all('button[data-k]', b).forEach(function (x) { x.setAttribute('aria-pressed', !!on[x.getAttribute('data-k')]); });
+  }
+  document.addEventListener('selectionchange', function () { if (edRoot() && !NB.link) edEstado(); });
+
+  /* ---------- desfazer e refazer ---------- */
+  var HIST = { nota: '', l: [], i: 0, t: 0 };
+  function edOnde() { // [linha, letra] do cursor
+    var el = edAtual(), s = window.getSelection(), r; if (!el) return null;
+    r = document.createRange(); r.selectNodeContents(el); r.setEnd(s.focusNode, s.focusOffset); return [[].indexOf.call(edRoot().children, el), r.toString().length];
+  }
+  function edIr(o) {
+    var r = edRoot(), el = o && r.children[Math.min(o[0], r.children.length - 1)], n = o && o[1]; if (!el) return;
+    var ts = edTextos(el), i = 0; while (i < ts.length && n > ts[i].length) n -= ts[i++].length;
+    if (ts[i]) window.getSelection().collapse(ts[i], n); else edCursor(el);
+  }
+  function edPasso(x, digitando) {
+    var a = Date.now(); if (HIST.l[HIST.i] && HIST.l[HIST.i].x === x) return;
+    if (digitando && HIST.junta && HIST.i === HIST.l.length - 1 && a - HIST.t < 2500) HIST.l[HIST.i] = { x: x, c: edOnde() };
+    else { HIST.l = HIST.l.slice(Math.max(0, HIST.i - 150), HIST.i + 1).concat([{ x: x, c: edOnde() }]); HIST.i = HIST.l.length - 1; HIST.t = a; }
+    HIST.junta = digitando; edDesfaz();
+  }
+  function edVolta(d) {
+    var p = HIST.l[HIST.i + d], r = edRoot(), o = nbItem(); if (!p || !r || !o) return;
+    var de = HIST.l[HIST.i]; HIST.i += d; HIST.junta = false;
+    r.innerHTML = edHTML(p.x); edFoto(r); r.focus({ preventScroll: true }); edIr((d < 0 ? de.c && [Math.min(de.c[0], r.children.length - 1), p.c && p.c[0] === de.c[0] ? p.c[1] : 9999] : 0) || p.c || [r.children.length - 1, 9999]);
+    nbPoe(o, o.campo, p.x); edVer(); edDesfaz();
+  }
+  function edDesfaz() { var m = $('.nb-desf'); if (m) { m.children[0].disabled = !HIST.i; m.children[1].disabled = HIST.i >= HIST.l.length - 1; } }
+  ACT['ed-desf'] = function (el) {
+    var m = $('.nb-desf'); if (m) { m.remove(); return; }
+    el.parentNode.insertAdjacentHTML('beforeend', '<div class="nb-desf" role="menu"><button type="button" role="menuitem" data-act="ed-volta" data-v="-1">' + icon('desfaz') + 'Desfazer</button><button type="button" role="menuitem" data-act="ed-volta" data-v="1">' + icon('refaz') + 'Refazer</button></div>'); edDesfaz();
+  };
+  ACT['ed-volta'] = function (el) { edVolta(+el.getAttribute('data-v')); };
+  document.addEventListener('pointerdown', function (e) { var m = $('.nb-desf'); if (m && !(e.target.closest && e.target.closest('.nb-desf, [data-act="ed-desf"]'))) m.remove(); });
+
+  /* ---------- compartilhar e concluir ---------- */
+  function nbParaMandar(o) { // o texto como a pessoa lê, sem as marcas
+    var it = byId(S[o.ent], o.id), tit = String(it.titulo || '').trim();
+    var l = String(it[o.campo] || '').split('\n').map(function (x) {
+      var b = edLer(x), rec = new Array(edRecuo(b.i) + 1).join('  '); if (b.t === 'hr') return ''; if (b.t === 'tb') return b.cel.map(nbLimpo).join(' | ');
+      return rec + (b.t === 'li' ? '• ' : b.t === 'num' ? b.n + '. ' : b.t === 'ck' ? (b.on ? '✓ ' : '○ ') : '') + b.x.split(/(\[[^\]]+\]\(https?:[^)]+\)|https?:\/\/\S+)/).map(function (y, i) { var m = i % 2 && /^\[(.+)\]\((.+)\)$/.exec(y); return m ? nbLimpo(m[1]) + ' (' + m[2] + ')' : i % 2 ? y : /^\s*(.*?)\s*$/.test(y) ? y.match(/^\s*/)[0] + nbSemFmt(y.trim()) + (y.trim() ? y.match(/\s*$/)[0] : '') : y; }).join('');
+    });
+    return { title: tit || nbNome(o.ent, it), text: (tit ? tit + '\n\n' : '') + l.join('\n').trim() };
+  }
+  ACT['nb-envia'] = function () {
+    var o = nbItem(); if (!o) return; var d = nbParaMandar(o);
+    if (navigator.share && ehCel()) { navigator.share(d).catch(function () { /* desistiu */ }); return; }
+    navigator.clipboard.writeText(d.text).then(function () { toast('Nota copiada.'); }, function () { toast('Não deu para copiar.', true); });
+  };
+  ACT['nb-ok-nota'] = function () { if (document.activeElement) document.activeElement.blur(); window.getSelection().removeAllRanges(); nbGuarda(); };
+  // Escrevendo: aparece o "concluir" e, no celular, a barra logo acima do teclado.
+  function nbFoco() { var n = $('.nb-nota[data-ent]'); if (n) n.classList.toggle('escrevendo', !!document.activeElement && n.contains(document.activeElement) && /INPUT|TEXTAREA|DIV/.test(document.activeElement.tagName)); nbTeclado(); }
+  document.addEventListener('focusin', nbFoco); document.addEventListener('focusout', function () { setTimeout(nbFoco, 60); });
+  function nbTeclado() {
+    var n = $('.nb-aberta .nb-nota'), v = window.visualViewport; if (!n || !v || !ehCel()) return;
+    var z = parseFloat(getComputedStyle($('#content')).zoom) || 1, some = window.innerHeight - v.height > 80;
+    n.style.top = some ? v.offsetTop / z + 'px' : ''; n.style.height = some ? v.height / z + 'px' : ''; n.classList.toggle('com-teclado', some);
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', function () { nbTeclado(); setTimeout(edVer, 50); }); window.visualViewport.addEventListener('scroll', nbTeclado); }
+  /** Mantém a linha do cursor à vista, sem ficar atrás da barra. */
+  function edVer() {
+    var el = document.activeElement === edRoot() && edAtual(), b = $('.nb-barra'), rol = $('.nb-aberta .nb-rola'); if (!el || !b) return;
+    var q = el.getBoundingClientRect(), y = b.getBoundingClientRect().top - 10, dif = q.bottom - y; if (q.height > 200) return;
+    var alvo = rol && getComputedStyle(rol).overflowY === 'auto' ? rol : window, topo = alvo === rol ? rol.getBoundingClientRect().top : 70;
+    if (dif > 0) alvo.scrollBy(0, dif); else if (q.top < topo) alvo.scrollBy(0, q.top - topo - 10);
+  }
 
   /* ---------- salvar sozinho ---------- */
   var NB = { pend: null, timer: null, em: 0, nova: 0 };
@@ -214,7 +404,7 @@
     nbStatus('Salvando…'); clearTimeout(NB.timer); NB.timer = setTimeout(nbGuarda, 800);
     var lin = $('.nb-lista [data-nota="' + o.id + '"]'); if (lin) { $('.title', lin).textContent = nbNome(o.ent, it); $('.nb-tr', lin).textContent = nbTrecho(o.ent, it); }
   }
-  function edMudou() { var o = nbItem(), r = edRoot(); if (o && r) nbPoe(o, o.campo, edTexto(r)); }
+  function edMudou(digitando) { var o = nbItem(), r = edRoot(), x; if (!o || !r) return; x = edTexto(r); edPasso(x, digitando === true); nbPoe(o, o.campo, x); if (digitando === true) edVer(); }
   function nbGuarda() {
     clearTimeout(NB.timer);
     var p = NB.pend; if (!p) return Promise.resolve(); NB.pend = null;
@@ -246,7 +436,8 @@
 
   /* ---------- a tela ---------- */
   UI.nb = { busca: '' };
-  function nbLimpo(t) { return String(t || '').replace(/^\s*(#{2,4}\s+|>\s?|- \[[ x]\]\s?|[-*]\s+|\d+\.\s+)/i, '').replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/^\||\|\s*$/g, '').replace(/\s*\|\s*/g, ' · ').trim(); }
+  function nbSemFmt(t) { for (var i = 0; i < 4; i++) t = t.replace(/(\*\*|\^\^|\+\+|~~|==)(\S|\S.*?\S)\1/g, '$2'); return t.replace(/\*\*|\^\^/g, ''); }
+  function nbLimpo(t) { return nbSemFmt(String(t || '').replace(/^\s*(#{2,4}\s+|>\s?|- \[[ x]\]\s?|[-*]\s+|\d+\.\s+)/i, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).replace(/^\||\|\s*$/g, '').replace(/\s*\|\s*/g, ' · ').trim(); }
   function nbLinhas(ent, it) { return String((ent === 'paginas' ? it.conteudo : it.por_que) || '').split('\n').map(nbLimpo).filter(function (l) { return l && !/^-{3,}$/.test(l); }); }
   function nbNome(ent, it) { return String(it.titulo || '').trim() || trunc(nbLinhas(ent, it)[0] || '', 60) || (it.link ? hostOf(it.link) : '') || 'Nova nota'; }
   function nbTrecho(ent, it) { var l = nbLinhas(ent, it); if (!String(it.titulo || '').trim()) l.shift(); return trunc(l.slice(0, 2).join(' '), 90) || (it.link ? hostOf(it.link) : 'Sem mais texto'); }
@@ -277,17 +468,21 @@
       '<div class="nb-acoes"><button class="btn" ' + o.novaPasta + '>' + icon('folder') + 'Pasta</button>' + (o.mais || '') + '</div></aside>';
     var n = o.aberta, nota = '<section class="nb-nota nb-sem"><p class="muted">Escolha uma nota ao lado ou crie uma nova.</p></section>';
     if (n) {
-      nota = '<section class="nb-nota card" data-ent="' + n.ent + '" data-id="' + n.it.id + '"><div class="nb-alto"><a class="nb-volta" href="' + esc(o.fechar) + '">' + icon('back') + esc(o.titulo) + '</a><span class="nb-status tiny muted" role="status"></span>' +
-        '<button class="btn btn-ghost btn-icon" ' + n.menu + ' aria-label="Opções da nota">' + icon('dots') + '</button></div>' +
+      var bt = function (a, ic, t, cls) { return '<button type="button" class="' + (cls || '') + '" ' + a + ' aria-label="' + t + '" title="' + t + '">' + icon(ic) + '</button>'; };
+      nota = '<section class="nb-nota" data-ent="' + n.ent + '" data-id="' + n.it.id + '"><div class="nb-topo"><a class="nb-red nb-fecha" href="' + esc(o.fechar) + '" aria-label="Voltar para ' + esc(o.titulo) + '">' + icon('back') + '</a><span class="nb-meio"></span>' +
+        '<span class="nb-dv">' + bt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer', 'nb-red') + '</span><span class="nb-cap">' + bt('data-act="nb-envia"', 'envia', 'Compartilhar') + bt(n.menu, 'dots', 'Opções da nota') + '</span>' + bt('data-act="nb-ok-nota"', 'check', 'Concluir', 'nb-red nb-pronto') + '</div>' +
+        '<div class="nb-rola"><div class="nb-quando tiny"><time>' + fmtDate(d(n)) + '</time><span class="nb-status" role="status"></span></div>' +
         (n.nome ? '<div class="nb-tit">' + esc(n.nome) + '</div>' : '<input class="nb-tit" data-nb="titulo" placeholder="Título" aria-label="Título" value="' + esc(n.it.titulo || '') + '">') + (n.props || '') +
-        '<div class="nb-barra" role="toolbar" aria-label="Formato">' + [['h', 'Título'], ['li', 'Lista'], ['ck', 'Tarefa'], ['b', 'Negrito'], ['tb', 'Tabela']].map(function (b) { return '<button type="button" data-act="ed-fmt" data-k="' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota" data-vazio="Escreva aqui…">' + edHTML(n.ent === 'paginas' ? n.it.conteudo : n.it.por_que) + '</div>' + (n.pe || '') + '</section>';
+        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.ent === 'paginas' ? n.it.conteudo : n.it.por_que) + '</div>' + (n.pe || '') + '</div>' +
+        '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + ED_BARRA.map(function (b) { return b ? bt('data-act="ed-fmt" data-k="' + b[0] + '"', 'ed-' + b[0], b[1]) : '<i></i>'; }).join('') + '</div></div></section>';
     }
     return '<div class="nb' + (n && !o.sozinha ? ' nb-aberta' : '') + '">' + lista + nota + '</div>';
   }
   function nbMount(root) {
     var ed = $('.nb-ed', root); if (!ed) return;
     edFoto(ed);
+    var o = nbItem(), id = o.ent + o.id, x = edTexto(ed); if (HIST.nota !== id || (HIST.l[HIST.i] || {}).x !== x) HIST = { nota: id, l: [{ x: x, c: null }], i: 0, t: 0 };
+    nbFoco();
     try { document.execCommand('defaultParagraphSeparator', false, 'div'); document.execCommand('styleWithCSS', false, false); } catch (e) { /* sem suporte */ }
     $all('.nb-nota textarea', root).forEach(autoGrow);
     if (NB.foco) { NB.foco = false; var t = $('input.nb-tit', root); if (t) t.focus(); }
@@ -312,6 +507,7 @@
   }
   function setorAbas(raiz) {
     var abas = [];
+    if (raiz.chave === 'escritorio') abas.push({ k: 'tarefas', t: 'Tarefas', href: '#/processos/escritorio-tarefas' });
     if (CTL_COLS[raiz.chave]) abas.push({ k: 'ctl', t: 'Controle de atividades', href: '#/processos/ctl-' + raiz.chave });
     pgFilhas(raiz.chave).forEach(function (f) { abas.push({ k: f.chave, t: f.titulo, href: pgHref(f.chave) }); });
     if (PI_SETORES.indexOf(raiz.chave) >= 0) abas.push({ k: 'sobre-' + raiz.chave, t: 'Sobre o setor', href: '#/processos/sobre-' + raiz.chave });
@@ -344,10 +540,11 @@
   }
   VIEWS.processos = function (r) {
     if (!r.id) {
-      return { title: 'Setores', body: '<div class="pastas">' + PI_SETORES.map(pgByChave).filter(Boolean).map(function (p) {
+      return { title: 'Setores', body: '<div class="pastas">' + PI_SETORES.filter(function (k) { return podeVer('processos/' + k); }).map(pgByChave).filter(Boolean).map(function (p) {
         return '<a class="pasta" href="#/processos/' + p.chave + '"><span class="pasta-ico">' + icon('folder') + '</span><span class="pasta-t">' + esc(p.titulo) + '</span><span class="pasta-s">' + nbQtd(setorAbas(p).length, 'aba', 'abas') + '</span></a>';
       }).join('') + '</div>' };
     }
+    if (r.id === 'escritorio-tarefas') { var te = cpView(r); return { title: 'Escritório', wide: true, actions: te.actions, mount: te.mount, body: setorBarra(pgByChave('escritorio'), 'tarefas') + te.body }; }
     if (r.id.indexOf('ctl-') === 0) {
       var setor = r.id.slice(4), rz = pgByChave(setor), cv = ctlView(r, setor);
       return rz ? { title: rz.titulo, wide: true, mount: cv.mount, body: setorBarra(rz, 'ctl') + cv.body } : cv;
@@ -355,8 +552,8 @@
     var p = pgByChave(decodeURIComponent(r.id));
     if (!p) return { title: 'Página não encontrada', back: '#/processos', body: '<div class="empty card">Essa página não existe mais.</div>' };
     var raiz = pgRaiz(p);
-    // Abrir o setor já mostra a primeira aba (no Fiscal e no DP, o Controle de atividades).
-    if (!p.pai) return VIEWS.processos({ name: r.name, id: r.q.sobre ? 'sobre-' + raiz.chave : setorAbas(raiz)[0].href.replace(/^#\/processos\//, ''), q: {}, raw: r.raw });
+    // Abrir o setor já mostra a primeira aba (o Controle de atividades ou, no Escritório, as Tarefas).
+    if (!p.pai) return VIEWS.processos({ name: r.name, id: r.q.sobre ? 'sobre-' + raiz.chave : setorAbas(raiz)[0].href.replace(/^#\/processos\//, ''), q: r.q, raw: r.raw });
     var c = pgCaderno(p, r.q.eu);
     return { title: raiz.titulo, wide: true, back: c.back, mount: c.mount, body: setorBarra(raiz, pgTopo(p).chave) + c.body };
   };

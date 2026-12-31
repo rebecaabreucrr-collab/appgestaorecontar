@@ -47,13 +47,13 @@
   // Central de tarefas
   listaFixa('tf.mes', function () { return CP_MESES.map(function (m, i) { return [pad(i + 1), m]; }); });
   listaFixa('tf.ano', function () {
-    var o = {}; o[new Date().getFullYear()] = 1;
-    S.controles.forEach(function (c) { if (c.ano) o[c.ano] = 1; }); S.compromissos.forEach(function (c) { if (c.prazo) o[c.prazo.slice(0, 4)] = 1; });
+    var h = new Date(), o = {}; o[h.getFullYear()] = 1; if (h.getMonth() > 10) o[h.getFullYear() + 1] = 1; // em dezembro já dá para abrir o ano que vem
+    S.controles.forEach(function (c) { if (c.ano) o[c.ano] = 1; }); S.compromissos.forEach(function (c) { o[cpQuando(c).slice(0, 4)] = 1; });
+    [UI.tar.ano, UI.cp.ano, UI.ctlF.ano].forEach(function (a) { if (a) o[a] = 1; });
     return Object.keys(o).sort().reverse().map(function (a) { return [a, a]; });
   });
   listaFixa('tf.setor', function () { return tfSetores().map(function (s) { return [s.k, s.t]; }); });
   listaFixa('cpf.setor', function () { return opcoes('cp.setores').map(function (o) { return [o.t, o.t]; }); });
-  listaFixa('cpf.mes', function () { return CP_MESES.map(function (m) { return [m, m]; }); });
   listaFixa('ff.tipo', [['receita', 'Receitas'], ['despesa', 'Despesas'], ['fixa', 'Despesas fixas'], ['variavel', 'Despesas variáveis']]);
   listaFixa('ff.mov', [['aporte', 'Aportes'], ['retirada', 'Retiradas']]);
   listaFixa('ff.status', [['pago', 'Pago ou recebido'], ['pendente', 'Em aberto'], ['vencido', 'Vencido']]);

@@ -97,6 +97,14 @@ ok( 'marketing não recebe páginas dos setores', ! array_diff( array_unique( ar
 ok( 'fiscal não vê nem muda a nota do marketing', 403 === chama( $fiscal, 'PUT', 'paginas/' . $nb[1]['id'], array( 'titulo' => 'x' ) )[0] && ! in_array( 't-nb', array_column( json_decode( wp_json_encode( chama( $fiscal, 'GET', 'bootstrap' )[1] ), true )['paginas'], 'chave' ), true ) );
 ok( 'quem tem só o Financeiro não escreve páginas', 403 === chama( $fin, 'POST', 'paginas', array( 'setor' => 'marketing', 'titulo' => 'x' ) )[0] );
 RCG_DB::delete( 'paginas', $nb[1]['id'] );
+// Setor Escritório: vai junto da liberação das tarefas.
+$es = chama( $cp, 'POST', 'paginas', array( 'setor' => 'escritorio', 'pai' => 'sobre-escritorio', 'chave' => 't-es', 'tipo' => 'nota', 'titulo' => 'Nota' ) );
+ok( 'quem tem as tarefas escreve no Escritório', in_array( $es[0], array( 200, 201 ), true ) );
+ok( 'e não escreve no Fiscal', 403 === chama( $cp, 'POST', 'paginas', array( 'setor' => 'fiscal', 'titulo' => 'x' ) )[0] && 403 === chama( $cp, 'POST', 'controles', $l )[0] );
+ok( 'fiscal não vê o Escritório', 403 === chama( $fiscal, 'PUT', 'paginas/' . $es[1]['id'], array( 'titulo' => 'x' ) )[0] && 403 === chama( $fiscal, 'POST', 'compromissos', array( 'servico' => 'x' ) )[0] );
+$bc = json_decode( wp_json_encode( chama( $cp, 'GET', 'bootstrap' )[1] ), true );
+ok( 'recebe só o Escritório', array( 'escritorio' ) === array_values( array_unique( array_column( $bc['paginas'], 'setor' ) ) ) && ! $bc['controles'] );
+RCG_DB::delete( 'paginas', $es[1]['id'] );
 ok( 'gerente muda o setor', 200 === chama( $g, 'PUT', "controles/$id", array( 'setor' => 'dp' ) )[0] );
 ok( 'depois disso o fiscal não apaga mais', 403 === chama( $fiscal, 'DELETE', "controles/$id" )[0] );
 RCG_DB::delete( 'controles', $id );

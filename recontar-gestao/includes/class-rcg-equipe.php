@@ -15,7 +15,6 @@ class RCG_Equipe {
 	public static function modulos() {
 		return array(
 			'agenda'          => 'Agenda',
-			'compromissos'    => 'Tarefas do escritório',
 			'marketing'       => 'Marketing (visão geral, conteúdos e biblioteca)',
 			'financeiro'      => 'Financeiro (painel e lançamentos)',
 			'crm'             => 'CRM',
@@ -24,6 +23,7 @@ class RCG_Equipe {
 			'setor:dp'        => 'Setor Departamento Pessoal',
 			'setor:contabil'  => 'Setor Contábil',
 			'setor:societario' => 'Setor Societário',
+			'compromissos'    => 'Setor Escritório (tarefas)',
 			'cli:financeiro'  => 'Clientes: ver o financeiro (nunca edita)',
 			'cli:documentos'  => 'Clientes: baixar e colocar documentos',
 		);
@@ -68,12 +68,14 @@ class RCG_Equipe {
 	public static function setores() {
 		$a = self::acesso();
 		if ( 'tudo' === $a ) {
-			return array( 'fiscal', 'dp', 'contabil', 'societario' );
+			return array( 'fiscal', 'dp', 'contabil', 'societario', 'escritorio' );
 		}
 		$out = array();
 		foreach ( $a as $m ) {
 			if ( 0 === strpos( $m, 'setor:' ) ) {
 				$out[] = substr( $m, 6 );
+			} elseif ( 'compromissos' === $m ) {
+				$out[] = 'escritorio'; // as tarefas ficam no setor Escritório: uma liberação só
 			}
 		}
 		return $out;

@@ -196,7 +196,8 @@
       { k: 'processos/fiscal', t: 'Fiscal e Tributário', i: 'folder' },
       { k: 'processos/dp', t: 'Departamento Pessoal', i: 'folder' },
       { k: 'processos/contabil', t: 'Contábil', i: 'folder' },
-      { k: 'processos/societario', t: 'Societário', i: 'folder' }
+      { k: 'processos/societario', t: 'Societário', i: 'folder' },
+      { k: 'processos/escritorio', t: 'Escritório', i: 'folder' }
     ] }
   ];
   // No alto do menu, sem título de grupo.
@@ -210,7 +211,7 @@
   var ALIASES = {
     painel: '#/inicio', fluxo: '#/conteudos?v=quadro', calendario: '#/conteudos?v=calendario', roteiros: '#/conteudo/novo?roteiro=1',
     ganchos: '#/biblioteca?f=ganchos', referencias: '#/biblioteca?f=referencias', estudos: '#/biblioteca?f=referencias',
-    metricas: '#/marketing', dna: '#/config?s=dna', compromissos: '#/tarefas', datas: '#/agenda', precificacao: '#/financeiro', documento: '#/lancamentos', referencia: '#/biblioteca?f=referencias', estudo: '#/biblioteca?f=referencias'
+    metricas: '#/marketing', dna: '#/config?s=dna', compromissos: '#/processos/escritorio', datas: '#/agenda', precificacao: '#/financeiro', documento: '#/lancamentos', referencia: '#/biblioteca?f=referencias', estudo: '#/biblioteca?f=referencias'
   };
   if (CLI) ALIASES = { inicio: CLI.fin ? '#/financeiro' : '#/documentos', precificacao: '#/financeiro', documento: '#/lancamentos' };
 
@@ -253,14 +254,14 @@
   // O que cada pessoa da equipe pode ver (a gerente vê tudo).
   var PAGE_MOD = { agenda: 'agenda', marketing: 'marketing', conteudos: 'marketing', conteudo: 'marketing', biblioteca: 'marketing', referencia: 'marketing', estudo: 'marketing',
     financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
-    'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario' };
+    'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario', 'processos/escritorio': 'compromissos' };
   function podeVer(k) {
     if (CLI) return k === 'documentos' ? CLI.docs : k === 'instalar' ? !LEITURA : !!CLI.fin && PAGE_MOD[k] === 'financeiro';
     if (k === 'documentos') return false;
     if (k === 'clientes') return !!CFG.gerente || arr(CFG.acesso).some(function (m) { return m.indexOf('cli:') === 0; });
     if (CFG.acesso === 'tudo' || k === 'inicio' || k === 'instalar') return true;
     if (k === 'config' || k === 'equipe' || k === 'crm-admin') return !!CFG.gerente;
-    if (k === 'processos' || k === 'tarefas') return arr(CFG.acesso).some(function (m) { return m.indexOf('setor:') === 0 || (k === 'tarefas' && m === 'compromissos'); });
+    if (k === 'processos' || k === 'tarefas') return arr(CFG.acesso).some(function (m) { return m.indexOf('setor:') === 0 || m === 'compromissos'; });
     return arr(CFG.acesso).indexOf(PAGE_MOD[k] || k) >= 0;
   }
   function navItem(k, t, i, active, extra) {
