@@ -382,10 +382,9 @@
   }
   function refArquivos(pasta) { return arqFilhos(pasta).reduce(function (n, a) { return n + (a.tipo === 'pasta' ? refArquivos(a.id) : 1); }, 0); }
   function refAberta(x) {
-    var prop = function (rot, lista, k, multi) { return '<div class="nb-prop"><span>' + rot + '</span>' + ddBtn(lista, x[k], multi, 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"') + '</div>'; };
-    return { ent: 'referencias', it: x, menu: 'data-act="ref-menu" data-id="' + x.id + '"',
-      props: '<div class="nb-props">' + prop('Link', 'ref.link', 'link') + prop('Perfil', 'ref.perfil', 'criador') + prop('O que gostei', 'ref.gostei', 'tags', true) + prop('Como adaptar', 'ref.adapt', 'ideia_adaptada') + '</div>',
-      pe: '<div class="btn-row nb-pe">' + (x.link ? '<a class="btn btn-sm" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + icon('ext') + 'Abrir vídeo</a>' : '') + '<a class="btn btn-sm" href="#/conteudo/novo?ref=' + x.id + '">' + icon('plus') + 'Criar conteúdo</a></div>' };
+    return { ent: 'referencias', it: x, menu: 'data-act="ref-del" data-id="' + x.id + '"', icone: 'trash',
+      props: camposTela('referencias.nota', CP_NOTA, x, function (k) { return 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"'; }),
+      pe: '<div class="btn-row nb-pe"><button type="button" class="btn btn-sm" data-act="ref-menu" data-id="' + x.id + '">' + icon('folder') + esc((arqPasta(+x.pasta) || {}).titulo || 'Pasta') + '</button><a class="btn btn-sm" href="#/conteudo/novo?ref=' + x.id + '">' + icon('plus') + 'Criar conteúdo</a></div>' };
   }
   function viewRefs(r) {
     var x = r.q.n ? byId(S.referencias, r.q.n) : null, cur = x ? +x.pasta || 0 : +r.q.p || 0, P = arqPasta(cur); if (!P) cur = 0;

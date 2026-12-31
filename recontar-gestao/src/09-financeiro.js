@@ -827,13 +827,13 @@
       }, function () { resolve(file); });
     });
   }
-  function uploadOne(file, retried) {
+  function uploadOne(file, retried, onde) {
     return shrinkImage(file).then(function (f) {
       var fd = new FormData();
       fd.append('file', f, f.name || 'foto.jpg');
-      return fetch(CFG.api + 'anexo', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-WP-Nonce': CFG.nonce } }).then(function (res) {
+      return fetch(CFG.api + (onde || 'anexo'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-WP-Nonce': CFG.nonce } }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (j) {
-          if ((res.status === 401 || res.status === 403) && !retried) return refreshNonce().then(function () { return uploadOne(file, true); });
+          if ((res.status === 401 || res.status === 403) && !retried) return refreshNonce().then(function () { return uploadOne(file, true, onde); });
           if (!res.ok) throw new Error(j.message || 'Falha ao enviar ' + file.name);
           return j;
         });

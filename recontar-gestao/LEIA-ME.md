@@ -282,3 +282,12 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 
 ## 1.35.1
 - Script saiu das abas do CRM e virou item do menu, abaixo de Reuniões.
+
+## 1.36.0
+
+- Marketing > Visão geral: só três colunas, Ideias, Em produção (Gravação e Edição) e Pronto. Tocar no título edita, + adiciona, lixeira exclui.
+- Conteúdo: saiu o botão Opções; no topo ficam + (novo conteúdo) e a lixeira.
+- Planejamento e notas de Referências: tocar no nome do campo muda o nome ou exclui (lixeira); + cria um menu novo ou traz de volta um excluído; arrastar muda a ordem.
+- Referências: os menus ficam lado a lado, como no Planejamento, com Abrir junto do Link.
+- Barra de formatação: clipe para pôr foto ou arquivo dentro do texto. Os arquivos ficam em `rcg-anexos/notas`, só com login.
+- Corrigido: a equipe de marketing agora consegue salvar os menus das notas de Referências.

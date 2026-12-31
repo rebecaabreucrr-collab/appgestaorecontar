@@ -67,18 +67,6 @@
     return { title: 'Início', body: body };
   };
 
-  /* ================================================================== */
-  /* Marketing: visão geral (painel + resultados juntos)                  */
-  /* ================================================================== */
-  var V_PAINEL = VIEWS.painel, V_MET = VIEWS.metricas;
-  VIEWS.marketing = function (r) {
-    var a = V_PAINEL(r), m = V_MET(r);
-    return {
-      title: 'Marketing · Visão geral',
-      actions: '<a class="btn btn-primary hide-mobile" href="#/conteudo/novo">' + icon('plus') + 'Novo conteúdo</a>',
-      body: resultadosAlert() + a.body + '<div class="section"><div class="section-head"><h2>Resultados</h2></div>' + m.body + '</div>'
-    };
-  };
   /** Posts com 7 dias ou mais de postados e sem números registrados. */
   function pendResultados() {
     var hoje = todayISO();
@@ -87,13 +75,6 @@
       return c.etapa === 'Postado' && base && !hasMetrics(c) && iso(addDays(parseISO(base), 7)) <= hoje;
     }).sort(function (a, b) { return (b.postado_em || b.data_planejada) < (a.postado_em || a.data_planejada) ? -1 : 1; });
   }
-  function resultadosAlert() {
-    var l = pendResultados();
-    if (!l.length) return '';
-    return '<div class="alert warn" style="margin-bottom:14px"><span class="ico"></span><div class="grow"><b>Registrar resultados</b> (7 dias depois de postar):<div class="small">' +
-      l.slice(0, 5).map(function (c) { return '<a href="#/conteudo/' + c.id + '?tab=result">' + esc(trunc(c.titulo, 60)) + '</a>'; }).join(' · ') + (l.length > 5 ? ' e mais ' + (l.length - 5) : '') + '</div></div></div>';
-  }
-
   /* ================================================================== */
   /* Conteúdos: quadro + calendário + lista em uma página                 */
   /* ================================================================== */
@@ -123,50 +104,6 @@
 
 
   var V_GANCHOS = VIEWS.ganchos; // aba Ganchos da Biblioteca
-
-  /* ================================================================== */
-  /* Claude: projeto "Roteiro - Instagram"                                */
-  /* ================================================================== */
-
-
-  ACT['claude-paste'] = function () {
-    var body = '<p class="small muted">Cole o texto pronto. Se ele tiver os títulos GANCHO, ROTEIRO, CTA, LEGENDA e HASHTAGS, o app separa cada parte sozinho.</p>' +
-      '<textarea id="cl-txt" class="tall" placeholder="Cole aqui o texto"></textarea>';
-    var ov = openSheet('Colar texto', body, '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="claude-apply">Aplicar no conteúdo</button>');
-    if (navigator.clipboard && navigator.clipboard.readText) {
-      navigator.clipboard.readText().then(function (t) { var ta = $('#cl-txt', ov); if (ta && !ta.value && t) ta.value = t; }).catch(function () { /* o usuário cola manualmente */ });
-    }
-  };
-  /** Separa a resposta pelos títulos GANCHO / ROTEIRO / CTA / LEGENDA / HASHTAGS (aceita **negrito** e # títulos). */
-  function parseClaude(t) {
-    var keys = { GANCHO: 'gancho', ROTEIRO: 'roteiro', CTA: 'cta', LEGENDA: 'legenda', HASHTAGS: 'hashtags' };
-    var re = /^[\s#>*_-]*(GANCHO|ROTEIRO|CTA|LEGENDA|HASHTAGS)[\s*_]*(:|$)[\s*_]*(.*)$/i;
-    var out = {}, cur = null;
-    String(t).replace(/\r/g, '').split('\n').forEach(function (line) {
-      var m = line.match(re);
-      if (m && (m[2] === ':' || /^\s*#|\*\*/.test(line) || line.trim().toUpperCase() === m[1].toUpperCase())) {
-        cur = keys[m[1].toUpperCase()];
-        out[cur] = m[3] ? m[3].replace(/\*+\s*$/, '').trim() : '';
-        return;
-      }
-      if (cur) out[cur] += (out[cur] ? '\n' : '') + line;
-    });
-    Object.keys(out).forEach(function (k) { out[k] = out[k].replace(/^\s+|\s+$/g, '').replace(/^-{3,}$/gm, '').trim(); });
-    return out;
-  }
-  ACT['claude-apply'] = function () {
-    var t = ($('#cl-txt') || {}).value || '';
-    if (!t.trim()) { toast('Cole a resposta primeiro.', true); return; }
-    var d = UI.draft, p = parseClaude(t);
-    var found = Object.keys(p).filter(function (k) { return p[k]; });
-    if ((d.gancho || d.roteiro) && !confirm('Substituir o roteiro atual pelo texto colado?')) return;
-    if (found.length) found.forEach(function (k) { d[k] = p[k]; });
-    else d.roteiro = t.trim();
-    if (d.etapa === 'Ideia') d.etapa = 'Roteiro';
-    UI.sec.roteiro = true; if (p.legenda) UI.sec.legenda = true; UI.scrollTo = 'roteiro';
-    markDirty(); closeSheet(); ideiaParaRoteiro(); renderView();
-    toast(found.length ? 'Pronto! Preenchido: ' + found.join(', ') + '. Confira e salve.' : 'Texto colado no roteiro. Confira e salve.');
-  };
 
   /* ================================================================== */
   /* Configurações: tudo personalizável em um só lugar                    */

@@ -14,6 +14,7 @@
     var fmt = function (t) { MD_FMT.forEach(function (f) { t = t.replace(f[0], '<' + f[1] + '>$1</' + f[1] + '>'); }); return t; };
     var out = esc(s).replace(/\u0001/g, '');
     // Endereços saem antes, para um "==" no meio do link não virar marca-texto.
+    out = out.replace(/(!?)\[([^\]]+)\]\(arquivo:([a-zA-Z0-9._-]+)\)/g, function (m, f, t, id) { return guarda(arqNotaHTML(f, t, id)); });
     out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, t, u) { return guarda('<a href="' + u + '" data-md="1" target="_blank" rel="noopener">') + t + guarda('</a>'); });
     out = out.replace(/(^|[\s(*^+~=])(https?:\/\/[^\s<\u0001]+)/g, function (m, p, u) {
       var fim = (u.match(/([.,;:)]|\*\*|\^\^|\+\+|~~)+$/) || [''])[0];
@@ -54,6 +55,7 @@
     [].forEach.call(no.childNodes, function (n) {
       if (n.nodeType === 3) { out += n.nodeValue.replace(/\u00a0/g, ' ').replace(/[\u200b\n]/g, ''); return; }
       if (n.nodeType !== 1) return;
+      if (n.hasAttribute('data-arq')) { var nm = (n.tagName === 'IMG' ? n.getAttribute('alt') : n.textContent).trim(); if (nm) out += (n.tagName === 'IMG' ? '!' : '') + '[' + nm + '](arquivo:' + n.getAttribute('data-arq') + ')'; return; }
       if (n.tagName === 'BR') { if (n.nextSibling) out += '\n'; return; }
       var d = edInline(n);
       if (/^(DIV|P)$/.test(n.tagName)) out += (out ? '\n' : '') + d;
@@ -182,7 +184,7 @@
   });
   document.addEventListener('paste', function (e) {
     var r = e.target.closest && e.target.closest('.nb-ed'); if (!r) return;
-    e.preventDefault();
+    e.preventDefault(); var fs = (e.clipboardData || {}).files; if (fs && fs.length) { arqNotaPoe(fs); return; }
     var txt = String((e.clipboardData || window.clipboardData).getData('text/plain') || '').replace(/\r\n?/g, '\n').replace(/\n+$/, ''), l = txt.split('\n');
     if (l.length < 2) { document.execCommand('insertText', false, txt); return; }
     if (!window.getSelection().isCollapsed) document.execCommand('delete');
@@ -316,7 +318,7 @@
     if (!edAtual()) { r.focus(); edCursor(r.lastElementChild, true); }
     ED_FAZ[el.getAttribute('data-k')](); edEstado();
   };
-  var ED_BARRA = [['b', 'Negrito'], ['i', 'Itálico'], ['u', 'Sublinhado'], ['s', 'Riscado'], ['m', 'Marca-texto'], ['lk', 'Link'], 0, ['rm', 'Diminuir recuo'], ['rp', 'Aumentar recuo'], ['up', 'Mover para cima'], ['dn', 'Mover para baixo'], 0,
+  var ED_BARRA = [['b', 'Negrito'], ['i', 'Itálico'], ['u', 'Sublinhado'], ['s', 'Riscado'], ['m', 'Marca-texto'], ['lk', 'Link'], ['arq', 'Foto ou arquivo'], 0, ['rm', 'Diminuir recuo'], ['rp', 'Aumentar recuo'], ['up', 'Mover para cima'], ['dn', 'Mover para baixo'], 0,
     ['q', 'Citação'], ['li', 'Lista'], ['num', 'Lista numerada'], ['ck', 'Tarefa'], ['h', 'Título'], ['tb', 'Tabela']];
   Object.assign(ICON, {
     'ed-b': '<path d="M7 4.5h6a3.7 3.7 0 0 1 0 7.4H7zM7 11.9h6.8a3.8 3.8 0 0 1 0 7.6H7z" stroke-width="2.6"/>', 'ed-i': '<path d="M10.5 4.5H17M7 19.5h6.5M14 4.5 10 19.5"/>', 'ed-u': '<path d="M7 4v7a5 5 0 0 0 10 0V4M5.5 20.5h13"/>',
@@ -327,6 +329,7 @@
     'ed-q': '<path d="M5 4.500v15"/><rect x="9.500" y="6.500" width="10.500" height="11" rx="2"/>', 'ed-li': '<path d="M9.500 6H20M9.500 12H20M9.500 18H20"/><path d="M5 6h.01M5 12h.01M5 18h.01" stroke-width="3.400"/>',
     'ed-num': '<path d="M10.500 6H20M10.500 12H20M10.500 18H20M4 4.500 5.500 4v4.500M4 14.500c0-1 2.500-1.300 2.500.2 0 1-2.500 1.700-2.500 3.300h2.700"/>', 'ed-ck': '<circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.200 2.500 2.500 4.700-5"/>',
     'ed-h': '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', 'ed-tb': '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M3.500 10h17M12 5v14"/>',
+    'ed-arq': '<path d="m20.500 11.500-8.300 8.300a5.200 5.200 0 0 1-7.400-7.400l8.600-8.600a3.500 3.500 0 0 1 5 5l-8.700 8.600a1.700 1.700 0 0 1-2.500-2.400l7.700-7.700"/>',
     link: '<path d="M10 14a4.500 4.500 0 0 0 6.400 0l3.200-3.200a4.500 4.500 0 0 0-6.400-6.400L12 5.600M14 10a4.500 4.500 0 0 0-6.400 0l-3.200 3.200a4.500 4.500 0 0 0 6.400 6.400L12 18.400"/>',
     desfaz: '<path d="M8.500 5 4 9.500 8.500 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/>', refaz: '<path d="M15.500 5 20 9.500 15.500 14M20 9.500H10a5.500 5.500 0 0 0 0 11h3"/>', envia: '<path d="M12 15V3M8 7l4-4 4 4M7 10.500H5.500v10h13v-10H17"/>'
   });
@@ -388,6 +391,7 @@
   function edParaTexto(txt) { // o texto como a pessoa lê, sem as marcas
     return String(txt || '').split('\n').map(function (x) {
       var b = edLer(x), rec = new Array(edRecuo(b.i) + 1).join('  '); if (b.t === 'hr') return ''; if (b.t === 'tb') return b.cel.map(nbLimpo).join(' | ');
+      b.x = b.x.replace(/!?\[([^\]]+)\]\(arquivo:[^)]+\)/g, '$1');
       return rec + (b.t === 'li' ? '• ' : b.t === 'num' ? b.n + '. ' : b.t === 'ck' ? (b.on ? '✓ ' : '○ ') : '') + b.x.split(/(\[[^\]]+\]\(https?:[^)]+\)|https?:\/\/\S+)/).map(function (y, i) { var m = i % 2 && /^\[(.+)\]\((.+)\)$/.exec(y); return m ? nbLimpo(m[1]) + ' (' + m[2] + ')' : i % 2 ? y : /^\s*(.*?)\s*$/.test(y) ? y.match(/^\s*/)[0] + nbSemFmt(y.trim()) + (y.trim() ? y.match(/\s*$/)[0] : '') : y; }).join('');
     }).join('\n').trim();
   }
@@ -469,7 +473,7 @@
   /* ---------- a tela ---------- */
   UI.nb = { busca: '' };
   function nbSemFmt(t) { for (var i = 0; i < 4; i++) t = t.replace(/(\*\*|\^\^|\+\+|~~|==)(\S|\S.*?\S)\1/g, '$2'); return t.replace(/\*\*|\^\^/g, ''); }
-  function nbLimpo(t) { return nbSemFmt(String(t || '').replace(/^\s*(#{2,4}\s+|>\s?|- \[[ x]\]\s?|[-*]\s+|\d+\.\s+)/i, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).replace(/^\||\|\s*$/g, '').replace(/\s*\|\s*/g, ' · ').trim(); }
+  function nbLimpo(t) { return nbSemFmt(String(t || '').replace(/^\s*(#{2,4}\s+|>\s?|- \[[ x]\]\s?|[-*]\s+|\d+\.\s+)/i, '').replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')).replace(/^\||\|\s*$/g, '').replace(/\s*\|\s*/g, ' · ').trim(); }
   function nbLinhas(ent, it) { return String(it[nbCampo(ent)] || '').split('\n').map(nbLimpo).filter(function (l) { return l && !/^-{3,}$/.test(l); }); }
   function nbNome(ent, it) { return String(it.titulo || '').trim() || trunc(nbLinhas(ent, it)[0] || '', 60) || (it.link ? hostOf(it.link) : '') || 'Nova nota'; }
   function nbQtd(n, um, mais) { return n + ' ' + (n === 1 ? um : mais); }

@@ -44,6 +44,7 @@
     var ent = NOMEAR[lista][0], k = NOMEAR[lista][1], jobs = [];
     if (!ent) return Promise.resolve(0);
     var troca = function (v) { return Array.isArray(v) ? (v.indexOf(de) >= 0 ? v.map(function (x) { return x === de ? para : x; }) : null) : v === de ? para : null; };
+    var x = NOMEAR[lista][2]; if (x) troca = function (e) { return e && e[x] === de ? (function (o) { o[x] = para; return o; })(Object.assign({}, e)) : null; };
     S[ent].forEach(function (it) { var v = troca(it[k]); if (v !== null) jobs.push(function () { var d = {}; d[k] = v; return entPut(ent, it.id, d).then(function (s) { it[k] = s[k]; }); }); });
     var d = UI.draft; if (ent === 'conteudos' && d && /^(c:|~)/.test(UI.draftKey || '') && troca(d[k]) !== null) d[k] = troca(d[k]);
     if (lista === 'ct.objetivos') { var b = ctaBanco(); if (b.some(function (x) { return x.g === de; })) ctaSalva(b.map(function (x) { return x.g === de ? { t: x.t, g: para, f: x.f } : x; })); }

@@ -107,7 +107,7 @@
         var el = alvo && $('#' + alvo, root);
         if (el) setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 30);
       },
-      actions: '<button class="btn" data-act="ed-mais" aria-label="Mais opções">' + icon('dots') + '<span class="hide-mobile">Opções</span></button>' };
+      actions: '<a class="btn btn-icon" href="#/conteudo/novo" aria-label="Novo conteúdo" title="Novo conteúdo">' + icon('plus') + '</a>' + (isNew ? '' : '<button class="btn btn-icon" data-act="del-content" aria-label="Excluir" title="Excluir">' + icon('trash') + '</button>') };
   };
 
   /** Ideia: ao começar a escrever o roteiro, o post vai sozinho para a etapa Roteiro. */
@@ -196,33 +196,9 @@
   };
   /** "Criar roteiro": move a ideia para Roteiro (já salva) e abre a seção de roteiro na mesma página. */
   ACT['to-roteiro'] = function () { ACT['next-etapa'](); };
-  /** Link "adicionar evento" do Google Agenda (abre já preenchido, sem login no app). */
-  function googleCalLink(d) {
-    var day = String(d.data_planejada).replace(/-/g, '');
-    var dates;
-    if (/^\d{2}:\d{2}$/.test(d.horario || '')) {
-      var p = d.horario.split(':');
-      var end = new Date(2000, 0, 1, +p[0], +p[1] + 30);
-      dates = day + 'T' + p[0] + p[1] + '00/' + day + 'T' + pad(end.getHours()) + pad(end.getMinutes()) + '00';
-    } else {
-      var nx = addDays(parseISO(d.data_planejada), 1);
-      dates = day + '/' + iso(nx).replace(/-/g, '');
-    }
-    var details = ['Etapa: ' + (d.etapa || 'Ideia'), arr(d.plataformas).length ? 'Plataformas: ' + d.plataformas.map(function (x) { return PLAT_NOME[x] || x; }).join(', ') : '',
-      d.gancho ? '\nGancho: ' + d.gancho : '', d.id ? '\nAbrir no app: ' + CFG.appUrl + '#/conteudo/' + d.id : ''].filter(Boolean).join('\n');
-    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(d.titulo || 'Conteúdo') +
-      '&dates=' + dates + '&details=' + encodeURIComponent(details) + (CFG.timezone ? '&ctz=' + encodeURIComponent(CFG.timezone) : '');
-  }
-
   function refIr() { var a = $('.ref-ir'), u = UI.draft && UI.draft.referencia_url; if (a) { a.hidden = !u; a.setAttribute('href', u || '#'); } }
   function editorPlan(d) {
-    var dd = function (label, lista, k, multi, extra, v) { return '<div class="field"><span class="field-label">' + label + '</span>' + ddBtn(lista, v || d[k], multi, 'data-draft="' + k + '"' + (extra || '')) + '</div>'; };
-    return '<div class="form-grid plan-grid">' +
-      dd('Plataformas', 'ct.plataformas', 'plataformas', true) + dd('Perfil do Instagram', 'ct.perfis', 'perfis', true) +
-      dd('Formato', 'ct.formatos', 'formatos', true) + dd('No Instagram', 'ct.ig', 'ig_tipo', false, ' data-cheio="1"', d.ig_tipo || 'normal') +
-      dd('Linha editorial', 'ct.linha_editorial', 'linha_editorial') + dd('Objetivo', 'ct.objetivos', 'objetivos', true) +
-      dd('Referência <a class="ref-ir" href="' + esc(d.referencia_url || '#') + '" target="_blank" rel="noopener"' + (d.referencia_url ? '' : ' hidden') + '>Abrir</a>', 'ct.ref', 'referencia_url') +
-      caixa('observacoes', 'Observações') + '</div>';
+    return camposTela('conteudos.plano', CP_PLANO, d, function (k) { return 'data-draft="' + k + '"'; }) + '<div class="plan-obs">' + caixa('observacoes', 'Observações') + '</div>';
   }
 
   function editorRoteiro(d) {
@@ -352,11 +328,6 @@
     }).catch(fail).then(function () { el.disabled = false; });
   };
 
-  ACT.dup = function () {
-    var d = clone(UI.draft);
-    d.id = 0; d.titulo = d.titulo + ' (cópia)'; d.etapa = 'Ideia'; d.metricas = {}; d.checklist = {}; d.link_publicado = '';
-    saveItem('conteudos', d).then(function (saved) { toast('Duplicado.'); UI.dirty = false; go('#/conteudo/' + saved.id); }, fail);
-  };
   ACT['del-content'] = function () {
     if (!confirm('Excluir este conteúdo? Essa ação não pode ser desfeita.')) return;
     deleteItem('conteudos', UI.draft.id).then(function () { UI.dirty = false; toast('Conteúdo excluído.'); go('#/fluxo'); }, fail);
@@ -375,7 +346,7 @@
   /* Salvamento automático: o que você escreve nunca se perde             */
   /* (planejamento, gancho, roteiro, CTA, legenda, hashtags, resultados)  */
   /* ================================================================== */
-  var TEXT_FIELDS = ['titulo', 'gancho', 'roteiro', 'cta', 'legenda', 'hashtags', 'observacoes', 'referencia_url', 'link_publicado', 'data_planejada', 'horario', 'plataformas', 'perfis', 'formatos', 'linha_editorial', 'objetivos', 'ig_tipo', 'metricas', 'etapa'];
+  var TEXT_FIELDS = ['titulo', 'gancho', 'roteiro', 'cta', 'legenda', 'hashtags', 'observacoes', 'referencia_url', 'link_publicado', 'data_planejada', 'horario', 'plataformas', 'perfis', 'formatos', 'linha_editorial', 'objetivos', 'ig_tipo', 'metricas', 'etapa', 'extras'];
   var asTimer = null, asBusy = null, asAgain = false, asVer = 0;
   function bkKey(id) { return 'rcg-bk-' + (id || 'novo'); }
   function pickText(d) { var o = {}; TEXT_FIELDS.forEach(function (k) { if (d[k] !== undefined) o[k] = d[k]; }); return o; }
@@ -427,14 +398,3 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && UI.dirty) autoSave(); });
   window.addEventListener('online', function () { if (UI.dirty) autoSave(); });
 
-  /* Opções do conteúdo (antes ficavam no quadro "Ações"). */
-  ACT['ed-mais'] = function () {
-    var d = UI.draft, isNew = !d.id;
-    var it = function (act, ico, t, href) { return href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + icon(ico) + '<span>' + t + '</span></a>' : '<a href="#" data-act="' + act + '">' + icon(ico) + '<span>' + t + '</span></a>'; };
-    openSheet('Opções', '<div class="menu-grid">' + it('ed-colar', 'copy', 'Colar texto') + it('copy-caption', 'copy', 'Copiar legenda') +
-      (isNew ? '' : it('dup', 'copy', 'Duplicar')) +
-      (d.data_planejada ? it('', 'google', 'Google Agenda', googleCalLink(d)) : '') + (d.referencia_url ? it('', 'ext', 'Referência', d.referencia_url) : '') + (d.link_publicado ? it('', 'ext', 'Ver post', d.link_publicado) : '') +
-      (isNew ? '' : it('del-content', 'trash', 'Excluir')) + '</div>');
-  };
-  // Colar um texto pronto (gancho, roteiro, CTA, legenda, hashtags): separa sozinho pelos títulos.
-  ACT['ed-colar'] = function () { closeSheet(); ACT['claude-paste'](); };

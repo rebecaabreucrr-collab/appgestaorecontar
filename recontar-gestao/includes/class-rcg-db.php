@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.32.0';
+	const DB_VERSION = '1.36.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -64,6 +64,7 @@ class RCG_DB {
 				'data_analise'    => 'date',
 				'tags'            => 'json',
 				'pasta'           => 'int',
+				'extras'          => 'json', // campos que a equipe criou na nota
 			),
 			'ganchos'     => array(
 				'texto'    => 'longtext',

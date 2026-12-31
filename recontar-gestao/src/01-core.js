@@ -22,7 +22,9 @@
   /* ================================================================== */
   var ETAPAS = ['Ideia', 'Roteiro', 'Gravação', 'Edição', 'Pronto', 'Postado'];
   var ETAPA_NOME = {};
-  function emProducao(c) { var e = c.etapa || 'Ideia'; return e !== 'Ideia' && e !== 'Postado' && ETAPAS.indexOf(e) >= 0; }
+  // Em produção: da Gravação até antes de Pronto (Gravação e Edição).
+  function etapaProducao() { var g = ETAPAS.indexOf('Gravação'); if (g < 0) g = ETAPAS.indexOf('Edição'); return g < 0 ? 1 : g; }
+  function emProducao(c) { var i = ETAPAS.indexOf(c.etapa || 'Ideia'), p = ETAPAS.indexOf('Pronto'); return i >= etapaProducao() && i < (p < 0 ? ETAPAS.length - 1 : p); }
   function etapaNome(e) { return ETAPA_NOME[e] || e; }
   function etapaChip(e, dot) { return chip(etapaNome(e), ETAPA_COR[e] || 'gray', dot); }
   var ETAPA_COR = { 'Ideia': 'gray', 'Roteiro': 'yellow', 'Gravação': 'pink', 'Edição': 'blue', 'Pronto': 'green', 'Postado': 'purple' };

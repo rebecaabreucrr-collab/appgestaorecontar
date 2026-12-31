@@ -45,6 +45,11 @@
         if (Math.abs(dx) + Math.abs(dy) < 6) return;
         comecar();
       }
+      if (st.eixo === 'grade') { // campos lado a lado: troca com o que está embaixo do dedo
+        var g = itens(st.box), a = g.indexOf(st.el);
+        g.some(function (o, i) { var q = o.getBoundingClientRect(); if (o === st.el || e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) return false; st.box.insertBefore(st.el, a > i ? o : o.nextSibling); return true; });
+        return;
+      }
       var x = st.eixo === 'x';
       var lista = itens(st.box), p = x ? e.clientX : e.clientY;
       for (var i = 0; i < lista.length; i++) {

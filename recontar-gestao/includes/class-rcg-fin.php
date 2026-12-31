@@ -67,6 +67,9 @@ class RCG_Fin {
 
 	public static function routes() {
 		$perm = function () { return RCG_REST::can_manage() && RCG_Equipe::pode( 'financeiro' ); }; // só quem tem essa parte liberada
+		$nota = array( __CLASS__, 'pode_nota' );
+		register_rest_route( RCG_REST::NS, '/arquivo', array( 'methods' => 'POST', 'callback' => array( __CLASS__, 'nota_enviar' ), 'permission_callback' => $nota ) );
+		register_rest_route( RCG_REST::NS, '/arquivo/(?P<file>[a-zA-Z0-9._-]+)', array( 'methods' => 'GET', 'callback' => array( __CLASS__, 'nota_ver' ), 'permission_callback' => $nota ) );
 		register_rest_route(
 			RCG_REST::NS,
 			'/anexo',
@@ -92,6 +95,18 @@ class RCG_Fin {
 				),
 			)
 		);
+	}
+
+	/** Fotos e arquivos postos no texto das notas: pasta própria, para quem usa alguma parte com bloco de notas. */
+	public static function pode_nota() {
+		return RCG_REST::can_manage() && ( RCG_Equipe::pode( 'marketing' ) || RCG_Equipe::pode( 'crm' ) || RCG_Equipe::pode( 'setores' ) );
+	}
+	public static function nota_enviar( WP_REST_Request $req ) {
+		$r = self::guardar( $req, 'notas' );
+		return is_wp_error( $r ) ? $r : rest_ensure_response( $r );
+	}
+	public static function nota_ver( WP_REST_Request $req ) {
+		return self::serve( $req, 'notas' );
 	}
 
 	public static function upload( WP_REST_Request $req ) {
