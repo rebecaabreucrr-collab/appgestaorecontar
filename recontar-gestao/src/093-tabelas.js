@@ -156,7 +156,7 @@
   function ddFechar(rerender) { if (ddPop) { ddRenomear(); ddPop.el.remove(); ddPop = null; if (rerender) { ddPend = false; renderView(); } } }
   // Outros alvos: data-alvo="filtro" (filtro da tela, em UI[grupo][chave]) e DD_ALVO[nome] (ex.: linhas do extrato).
   var DD_ALVO = {}, DD_JUNTO = {}, DD_RASCUNHO = {}, FILTRO_MUDOU = {};
-  function ddRe(b) { return b.hasAttribute('data-ent') || b.getAttribute('data-alvo') === 'filtro'; }
+  function ddRe(b) { return b.hasAttribute('data-ent') || /^(filtro|ctl)$/.test(b.getAttribute('data-alvo')); }
   function filtroDentro(b) {
     var v = ddValor(b), rot = b.getAttribute('data-rot'), vazio = b.getAttribute('data-vazio');
     return '<span class="dd-rot">' + esc(rot) + '</span><b>' + esc(v ? opcNome(b.getAttribute('data-lista'), v) : vazio) + '</b>';
@@ -258,11 +258,12 @@
     var fixa = LEITURA || (OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa);
     el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : (OPC_ADAPT[btn.getAttribute('data-lista')] || {}).uso ? ' dd-uso' : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
-      (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
+      (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>') +
+      (btn.hasAttribute('data-ed') && !LEITURA ? '<button type="button" class="dd-ed">' + icon('pen') + 'Editar atividade</button>' : '');
     document.body.appendChild(el);
     ddPop = { el: el, btn: btn, lista: btn.getAttribute('data-lista'), multi: btn.hasAttribute('data-multi'), corDe: -1 };
     ddDesenhar();
-    var r = btn.getBoundingClientRect();
+    var r = (btn.hidden ? btn.parentNode : btn).getBoundingClientRect();
     el.style.top = Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 8, r.bottom + 4)) + 'px';
     el.style.left = Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left)) + 'px';
     var busca = el.querySelector('.dd-busca');
@@ -276,6 +277,7 @@
         var v = ops[i].t;
         if (ddPop.multi) { var a = arr(ddValor(btn)).slice(), j = a.indexOf(v); if (j >= 0) a.splice(j, 1); else a.push(v); ddAplicar(btn, a); ddDesenhar(); }
         else { ddAplicar(btn, v); ddFechar(ddRe(btn)); }
+      } else if (t.classList.contains('dd-ed')) { var pe = btn.getAttribute('data-ed').split('|'); t.setAttribute('data-setor', pe[0]); t.setAttribute('data-i', pe[1]); ddFechar(); ACT['ctl-col'](t);
       } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(ddRe(btn)); }
       else if (t.classList.contains('dd-criar')) {
         var nome = busca.value.trim().slice(0, OPC_MAX[lista] || 60), usadas = ops.map(function (o) { return o.c; });

@@ -86,8 +86,11 @@
   /* Início em blocos                                                     */
   /* ------------------------------------------------------------------ */
 
+  /** Título de cartão que leva para a tela dele: tocar no título abre. */
+  function titIr(t, href) { return '<h2><a class="tit-ir" href="' + esc(href) + '">' + esc(t) + icon('next') + '</a></h2>'; }
   function blk(title, link, inner) {
-    return '<section class="card"><div class="card-head"><h2>' + esc(title) + '</h2>' + (link || '') + '</div>' + inner + '</section>';
+    var m = /^<a class="btn btn-sm btn-ghost" href="([^"]+)">(?!Conectar)/.exec(link || '');
+    return '<section class="card"><div class="card-head">' + (m ? titIr(title, m[1].replace(/&amp;/g, '&')) : '<h2>' + esc(title) + '</h2>' + (link || '')) + '</div>' + inner + '</section>';
   }
   var BLOCO_HTML = {
     atalhos: function () {

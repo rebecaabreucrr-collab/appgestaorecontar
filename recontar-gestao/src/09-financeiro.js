@@ -457,8 +457,8 @@
     var semClass = recDesp.filter(function (l) { return !l.categoria; }).length;
 
     var alerts = '';
-    if (venc) alerts += '<div class="alert warn"><div class="grow"><b>' + venc + ' conta' + (venc > 1 ? 's' : '') + ' vencida' + (venc > 1 ? 's' : '') + '</b> ainda em aberto.</div><a class="btn btn-sm" href="#/lancamentos?status=vencido">Ver</a></div>';
-    if (semClass) alerts += '<div class="alert info"><div class="grow"><b>' + semClass + ' lançamento' + (semClass > 1 ? 's' : '') + ' sem categoria.</b> Classifique para a análise ficar certa.</div><a class="btn btn-sm" href="#/lancamentos?cat=__sem">Classificar</a></div>';
+    if (venc) alerts += '<a class="alert warn" href="#/lancamentos?status=vencido"><div class="grow"><b>' + venc + ' conta' + (venc > 1 ? 's' : '') + ' vencida' + (venc > 1 ? 's' : '') + '</b> ainda em aberto.</div>' + icon('next') + '</a>';
+    if (semClass) alerts += '<a class="alert info" href="#/lancamentos?cat=__sem"><div class="grow"><b>' + semClass + ' lançamento' + (semClass > 1 ? 's' : '') + ' sem categoria.</b> Classifique para a análise ficar certa.</div>' + icon('next') + '</a>';
     if (t.receita && t.lucro < 0) alerts += '<div class="alert warn"><div class="grow">As despesas passaram as receitas em <b>' + esc(brl(-t.lucro)) + '</b> no período.</div></div>';
 
     var spark = function (cls, campo, rotulo) { return function (el) { drawSpark(el, meses.slice(0, campo === 'pend' ? 12 : ate), campo === 'pend' ? tm.map(function (x) { return x.aReceber + x.aPagar; }) : serie(campo), cls, rotulo); }; };

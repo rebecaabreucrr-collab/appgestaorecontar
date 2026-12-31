@@ -318,7 +318,7 @@
     if (!edAtual()) { r.focus(); edCursor(r.lastElementChild, true); }
     ED_FAZ[el.getAttribute('data-k')](); edEstado();
   };
-  var ED_BARRA = [['b', 'Negrito'], ['i', 'Itálico'], ['u', 'Sublinhado'], ['s', 'Riscado'], ['m', 'Marca-texto'], ['lk', 'Link'], ['arq', 'Foto ou arquivo'], 0, ['rm', 'Diminuir recuo'], ['rp', 'Aumentar recuo'], ['up', 'Mover para cima'], ['dn', 'Mover para baixo'], 0,
+  var ED_BARRA = [['arq', 'Foto ou arquivo'], ['b', 'Negrito'], ['i', 'Itálico'], ['u', 'Sublinhado'], ['s', 'Riscado'], ['m', 'Marca-texto'], ['lk', 'Link'], 0, ['rm', 'Diminuir recuo'], ['rp', 'Aumentar recuo'], ['up', 'Mover para cima'], ['dn', 'Mover para baixo'], 0,
     ['q', 'Citação'], ['li', 'Lista'], ['num', 'Lista numerada'], ['ck', 'Tarefa'], ['h', 'Título'], ['tb', 'Tabela']];
   Object.assign(ICON, {
     'ed-b': '<path d="M7 4.5h6a3.7 3.7 0 0 1 0 7.4H7zM7 11.9h6.8a3.8 3.8 0 0 1 0 7.6H7z" stroke-width="2.6"/>', 'ed-i': '<path d="M10.5 4.5H17M7 19.5h6.5M14 4.5 10 19.5"/>', 'ed-u': '<path d="M7 4v7a5 5 0 0 0 10 0V4M5.5 20.5h13"/>',
@@ -487,18 +487,19 @@
     var q = o.filtros ? '' : slugify(UI.nb.busca), notas = (q ? o.todas || o.notas : o.notas).filter(function (n) { return !q || slugify(nbNome(n.ent, n.it) + ' ' + (n.nome || '') + ' ' + (n.it.conteudo || n.it.por_que || '') + ' ' + (n.it.link || '') + ' ' + (n.it.criador || '')).indexOf(q) >= 0; });
     var d = function (n) { return String(n.it.updated_at || n.it.created_at || '').slice(0, 10); };
     notas.sort(function (a, b) { return d(a) < d(b) ? 1 : d(a) > d(b) ? -1 : (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; });
-    var lista = '<aside class="nb-lista"><div class="nb-cab">' + (o.voltar ? '<a class="nb-volta" href="' + esc(o.voltar.href) + '">' + icon('back') + esc(o.voltar.t) + '</a>' : '') +
+    var lista = '<aside class="nb-lista"><div class="nb-cab">' + (o.voltar ? '<a class="nb-volta" href="' + esc(o.voltar.href) + '"' + (o.voltar.v == null ? '' : ' data-pasta="' + esc(o.voltar.v) + '"') + '>' + icon('back') + esc(o.voltar.t) + '</a>' : '') +
       '<div class="nb-tl"><div class="grow"><h2>' + esc(o.titulo) + '</h2><span class="tiny muted">' + nbQtd(o.notas.length, 'nota', 'notas') + (o.pastas.length ? ' · ' + nbQtd(o.pastas.length, 'pasta', 'pastas') : '') + (o.nArq ? ' · ' + nbQtd(o.nArq, 'arquivo', 'arquivos') : '') + '</span></div>' +
+      (o.novaPasta ? '<button class="btn btn-ghost btn-icon" ' + o.novaPasta + ' aria-label="Nova pasta" title="Nova pasta">' + icon('pastamais') + '</button>' : '') +
       '<button class="btn btn-primary btn-icon" ' + o.nova + ' aria-label="Nova nota" title="Nova nota">' + icon('plus') + '</button>' +
       (o.menu ? '<button class="btn btn-ghost btn-icon" ' + o.menu + ' aria-label="Opções">' + icon('dots') + '</button>' : '') + '</div></div>' +
       (o.filtros || '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>') +
-      (o.pastas.length && !q ? '<h3 class="nb-h">Pastas</h3><div class="nb-grupo">' + o.pastas.map(function (p) { return '<a class="nb-pasta" href="' + esc(p.href) + '">' + icon('folder') + '<span class="grow">' + esc(p.t) + '</span><small>' + (p.n || '') + '</small>' + icon('next') + '</a>'; }).join('') + '</div>' : '') +
+      (o.pastas.length && !q ? '<h3 class="nb-h">Pastas</h3><div class="nb-grupo">' + o.pastas.map(function (p) { return '<a class="nb-pasta" draggable="false" href="' + esc(p.href) + '" data-pasta="' + esc(p.v) + '">' + icon('folder') + '<span class="grow">' + esc(p.t) + '</span><small>' + (p.n || '') + '</small>' + icon('next') + '</a>'; }).join('') + '</div>' : '') +
       (notas.length ? (o.pastas.length && !q ? '<h3 class="nb-h">Notas</h3>' : '') + '<div class="nb-grupo nb-notas">' + notas.map(function (n) {
         var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent;
-        return '<a class="nb-it" href="' + esc(n.href) + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time></a>';
+        return '<a class="nb-it" draggable="false" href="' + esc(n.href) + '" data-ent="' + n.ent + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time></a>';
       }).join('') + '</div>' : '') +
       (!notas.length && (q || !o.pastas.length) && !o.nArq ? '<p class="muted small nb-vazio">' + (q || o.filtrado ? 'Nada encontrado.' : 'Nada escrito aqui ainda. Toque em + para começar.') + '</p>' : '') + (q ? '' : o.extra || '') +
-      (o.novaPasta ? '<div class="nb-acoes"><button class="btn" ' + o.novaPasta + '>' + icon('folder') + 'Pasta</button>' + (o.mais || '') + '</div>' : '') + '</aside>';
+      '</aside>';
     var n = o.aberta, nota = '<section class="nb-nota nb-sem"><p class="muted">Escolha uma nota ao lado ou crie uma nova.</p></section>';
     if (n) {
       var bt = nbBt;
@@ -544,13 +545,13 @@
     if (raiz.chave === 'escritorio') abas.push({ k: 'tarefas', t: 'Tarefas', href: '#/processos/escritorio-tarefas' });
     if (CTL_COLS[raiz.chave]) abas.push({ k: 'ctl', t: 'Controle de atividades', href: '#/processos/ctl-' + raiz.chave });
     pgFilhas(raiz.chave).forEach(function (f) { abas.push({ k: f.chave, t: f.titulo, href: pgHref(f.chave) }); });
-    if (PI_SETORES.indexOf(raiz.chave) >= 0) abas.push({ k: 'sobre-' + raiz.chave, t: 'Sobre o setor', href: '#/processos/sobre-' + raiz.chave });
+    if (PI_SETORES.indexOf(raiz.chave) >= 0 && raiz.chave !== 'escritorio') abas.push({ k: 'sobre-' + raiz.chave, t: 'Sobre o setor', href: '#/processos/sobre-' + raiz.chave });
     return abas;
   }
   function setorBarra(raiz, ativa) {
     return '<div class="chips setor-abas">' + setorAbas(raiz).map(function (a) {
       return '<a class="toggle" href="' + a.href + '" aria-pressed="' + (a.k === ativa) + '">' + esc(a.t) + '</a>';
-    }).join('') + '<button class="toggle" data-act="pg-pasta" data-pai="' + esc(raiz.chave) + '">' + icon('plus') + 'Nova aba</button></div>';
+    }).join('') + '<button class="toggle" data-act="pg-pasta" data-pai="' + esc(raiz.chave) + '" aria-label="Nova aba" title="Nova aba">' + icon('plus') + '</button></div>';
   }
   /** Bloco de notas de uma página: pasta (lista) ou nota (aberta). */
   function pgCaderno(p, eu) {
@@ -564,9 +565,9 @@
     return {
       back: !past || eu ? fecha : aba ? null : pgHref(F.pai), mount: nbMount,
       body: nbTela({
-        titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai) }, fechar: fecha, sozinha: auto, aberta: ab,
+        titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai), v: F.pai }, fechar: fecha, sozinha: auto, aberta: ab,
         menu: F._de || !F.id ? '' : 'data-act="pg-menu" data-k="' + esc(F.chave) + '"',
-        pastas: pgFilhas(F.chave).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave) }; }),
+        pastas: pgFilhas(F.chave).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave), v: f.chave }; }),
         notas: notas, todas: pgNotas(F.chave, true),
         nova: 'data-act="pg-nota" data-pai="' + esc(F.chave) + '"', novaPasta: 'data-act="pg-pasta" data-pai="' + esc(F.chave) + '"'
       })
@@ -581,7 +582,7 @@
     if (r.id === 'escritorio-tarefas') { var te = cpView(r); return { title: 'Escritório', wide: true, actions: te.actions, mount: te.mount, body: setorBarra(pgByChave('escritorio'), 'tarefas') + te.body }; }
     if (r.id.indexOf('ctl-') === 0) {
       var setor = r.id.slice(4), rz = pgByChave(setor), cv = ctlView(r, setor);
-      return rz ? { title: rz.titulo, wide: true, mount: cv.mount, body: setorBarra(rz, 'ctl') + cv.body } : cv;
+      return rz ? { title: rz.titulo, wide: true, mount: cv.mount, actions: cv.actions, body: setorBarra(rz, 'ctl') + cv.body } : cv;
     }
     var p = pgByChave(decodeURIComponent(r.id));
     if (!p) return { title: 'Página não encontrada', back: '#/processos', body: '<div class="empty card">Essa página não existe mais.</div>' };
@@ -617,7 +618,7 @@
       if (k === fora) return;
       var p = pgByChave(k); if (p.pai) { cam = cam.concat([p.titulo]); out.push([k, cam.join(' / ')]); }
       pgFilhas(k).filter(pgEhPasta).forEach(function (f) { anda(f.chave, cam); });
-      if (!p.pai && PI_SETORES.indexOf(k) >= 0) anda('sobre-' + k, cam);
+      if (!p.pai && PI_SETORES.indexOf(k) >= 0 && k !== 'escritorio') anda('sobre-' + k, cam);
       if (k === 'script') anda('script-ativa', cam);
     })(raiz, []);
     return out;

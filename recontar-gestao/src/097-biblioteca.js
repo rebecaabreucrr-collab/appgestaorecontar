@@ -43,7 +43,7 @@
     return itens.length ? '<h3 class="nb-h">Arquivos</h3><div class="arq-grid">' + itens.map(function (a) {
       var f = arr(a.anexos)[0], tam = f && f.tam ? (f.tam > 1048576 ? (f.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(f.tam / 1024) + ' KB') : '';
       var thumb = arqEhImagem(a) ? '<img src="' + esc(anexoUrl(f)) + '" alt="" loading="lazy">' : '<span class="arq-ico">' + icon('file') + '<b>' + esc(((f && f.id) || '').split('.').pop().toUpperCase().slice(0, 4)) + '</b></span>';
-      return '<div class="arq-item"><a class="arq-open" ' + (f ? 'href="' + esc(anexoUrl(f)) + '" target="_blank" rel="noopener"' : '') + '><span class="arq-thumb">' + thumb + '</span><span class="arq-nome">' + esc(a.titulo) + '</span><span class="tiny muted">' + tam + '</span></a>' +
+      return '<div class="arq-item" data-ent="arquivos" data-nota="' + a.id + '"><a class="arq-open" draggable="false" ' + (f ? 'href="' + esc(anexoUrl(f)) + '" target="_blank" rel="noopener"' : '') + '><span class="arq-thumb">' + thumb + '</span><span class="arq-nome">' + esc(a.titulo) + '</span><span class="tiny muted">' + tam + '</span></a>' +
         '<button type="button" class="btn btn-ghost btn-icon btn-sm arq-mais" data-act="arq-menu" data-id="' + a.id + '" aria-label="Opções">' + icon('dots') + '</button></div>';
     }).join('') + '</div>' : '';
   }
@@ -51,24 +51,6 @@
     nbGuarda();
     nbPedeNome('Nova pasta', '', function (n) { return saveItem('arquivos', { titulo: n, tipo: 'pasta', pasta: UI.arq.pasta, anexos: [] }).then(function (s) { go(refHref(s.id)); }); });
   };
-  document.addEventListener('change', function (e) {
-    var el = e.target;
-    if (!el.hasAttribute || !el.hasAttribute('data-arq-up')) return;
-    var files = Array.prototype.slice.call(el.files || []), pasta = UI.arq.pasta;
-    el.value = '';
-    if (!files.length) return;
-    var st = $('.arq-status'), feitos = 0;
-    var msg = function () { if (st) st.textContent = 'Enviando ' + (feitos + 1) + ' de ' + files.length + '…'; };
-    msg();
-    files.reduce(function (p, f) {
-      return p.then(function () {
-        return uploadOne(f).then(function (a) {
-          return saveItem('arquivos', { titulo: a.nome || f.name, tipo: 'arquivo', pasta: pasta, anexos: [a] });
-        }).then(function () { feitos++; msg(); renderView(); });
-      });
-    }, Promise.resolve()).then(function () { toast(files.length > 1 ? files.length + ' arquivos enviados.' : 'Arquivo enviado.'); renderView(); },
-      function (err) { fail(err); renderView(); });
-  });
   /** Pastas para onde dá para mover (não pode ser ela mesma nem uma pasta de dentro dela). */
   function arqDestinos(item) {
     var bloqueadas = {};
@@ -105,3 +87,39 @@
       .then(function () { closeSheet(); toast('Excluído.'); if (a.tipo === 'pasta' && UI.arq.pasta === a.id) go(refHref(+a.pasta || 0)); else renderView(); }, fail);
   };
 
+
+  /* Segurar uma nota (ou arquivo) e soltar em cima de uma pasta, ou do nome da pasta de cima, muda de lugar. */
+  (function () {
+    var st = null, solta = false;
+    function alvo(x, y) { var e = document.elementFromPoint(x, y); return e && e.closest('.nb-lista [data-pasta]'); }
+    function pega() {
+      var r = st.el.getBoundingClientRect(), g = st.g = st.el.cloneNode(true); st.on = true; g.className += ' nb-voa'; g.style.width = r.width + 'px'; document.body.appendChild(g);
+      st.el.classList.add('nb-pego'); $('.nb-lista').classList.add('nb-solta'); if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* ok */ } anda(st.x, st.y);
+    }
+    function anda(x, y) {
+      st.g.style.transform = 'translate(' + (x - 40) + 'px,' + (y - 24) + 'px)';
+      var a = alvo(x, y); if (a !== st.a) { if (st.a) st.a.classList.remove('nb-cai'); st.a = a; if (a) a.classList.add('nb-cai'); }
+      if (y < 90) window.scrollBy(0, -8); else if (y > window.innerHeight - 90) window.scrollBy(0, 8);
+    }
+    function fim(vale) {
+      if (!st) return; clearTimeout(st.t); var s = st; st = null; if (!s.on) return;
+      s.g.remove(); s.el.classList.remove('nb-pego'); var l = $('.nb-lista'); if (l) l.classList.remove('nb-solta'); if (s.a) s.a.classList.remove('nb-cai');
+      solta = true; setTimeout(function () { solta = false; }, 350);
+      if (!vale || !s.a) return;
+      var ent = s.el.getAttribute('data-ent'), it = byId(S[ent], s.el.getAttribute('data-nota')), v = s.a.getAttribute('data-pasta'), k = ent === 'paginas' ? 'pai' : 'pasta', d = {}; if (!it) return;
+      nbGuarda(); d[k] = ent === 'paginas' ? v : +v; if (String(it[k] || 0) === String(d[k])) return;
+      api('PUT', ent + '/' + it.id, d).then(function (n) { Object.assign(it, n); toast('Movido.'); renderView(); }, fail);
+    }
+    document.addEventListener('pointerdown', function (e) {
+      var el = e.target.closest && e.target.closest('.nb-lista .nb-it[data-ent], .nb-lista .arq-item'); if (!el || e.button > 0 || el.getAttribute('data-ent') === 'modelos' || e.target.closest('button') || !$('.nb-lista [data-pasta]')) return;
+      st = { el: el, x: e.clientX, y: e.clientY, toque: e.pointerType !== 'mouse' }; if (st.toque) st.t = setTimeout(pega, 380);
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!st) return; if (st.on) { anda(e.clientX, e.clientY); return; }
+      var m = Math.abs(e.clientX - st.x) + Math.abs(e.clientY - st.y); if (st.toque) { if (m > 10) fim(false); } else if (m > 6) pega();
+    });
+    document.addEventListener('touchmove', function (e) { if (st && st.on) e.preventDefault(); }, { passive: false });
+    document.addEventListener('pointerup', function () { fim(true); }); document.addEventListener('pointercancel', function () { fim(false); });
+    document.addEventListener('contextmenu', function (e) { if (st) e.preventDefault(); });
+    document.addEventListener('click', function (e) { if (solta) { e.preventDefault(); e.stopPropagation(); } }, true);
+  })();

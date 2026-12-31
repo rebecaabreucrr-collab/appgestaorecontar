@@ -314,3 +314,10 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 - Script: abas Modelos e Objeções (notas antigas de Prospecção ativa continuam numa aba, só enquanto existirem).
 - Central de primeiras abordagens voltou para CRM > Captação.
 - Modelos: Segmento, Tipo de mensagem e Canal principal são campos editáveis como no marketing (mudar o nome, criar, excluir, arrastar); os filtros acompanham.
+
+## 1.37.0
+
+- Setores e Central: Quadro (cartão com a atividade; embaixo, empresa e setor) e Lista (tocar marca, tocar de novo desmarca). Status em menu suspenso com as opções editáveis no próprio menu.
+- Saíram "Todas / Com pendência", a aba "Sobre o setor" do Escritório e os botões Pasta, Criar conteúdo e Arquivo da Biblioteca.
+- Notas: clipe de arquivo no começo da barra de formatação, sempre visível; segurar e arrastar a nota para uma pasta (ou para o nome da pasta de cima) muda de lugar.
+- Menos botões: títulos e avisos clicáveis, etapa do conteúdo em menu, quadro do CRM com arrastar, linha do lead abre a ficha.

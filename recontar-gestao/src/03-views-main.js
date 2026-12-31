@@ -71,12 +71,12 @@
     body += '<div class="grid section mk-tres">' + quad('a', 'Ideias', ideias, rot + ' em roteiro') + quad('c', 'Em produção', producao, gra + ' para gravar') + quad('d', 'Pronto', prontos, semDia ? semDia + ' sem data' : prontos.length ? 'todos com data' : 'nenhum', semDia) + '</div>';
 
     body += '<div class="grid grid-2 section">';
-    body += '<section class="card"><div class="card-head"><h2>Próximos 14 dias</h2><a class="btn btn-sm btn-ghost" href="#/conteudos?v=calendario">Calendário</a></div>' +
+    body += '<section class="card"><div class="card-head">' + titIr('Próximos 14 dias', '#/conteudos?v=calendario') + '</div>' +
       (proximos.length ? '<div class="list">' + proximos.slice(0, 7).map(contentRow).join('') + '</div>' :
         '<div class="empty"><div class="big"></div><p>Nada agendado ainda.</p><a class="btn btn-primary btn-sm" href="#/fluxo">Escolher uma ideia</a></div>') + '</section>';
     body += '<section class="card"><div class="card-head"><h2>Atenção</h2></div>' +
       (alerts.length ? alerts.map(function (a) {
-        return '<div class="alert ' + a[0] + '"><span class="ico">' + a[1] + '</span><div class="grow"><b>' + esc(a[2]) + '</b><div class="small">' + esc(a[3]) + '</div></div>' + (a[4] ? '<a class="btn btn-sm" href="' + a[4] + '">' + esc(a[5]) + '</a>' : '') + '</div>';
+        return '<' + (a[4] ? 'a href="' + a[4] + '"' : 'div') + ' class="alert ' + a[0] + '"><span class="ico">' + a[1] + '</span><div class="grow"><b>' + esc(a[2]) + '</b><div class="small">' + esc(a[3]) + '</div></div>' + (a[4] ? icon('next') + '</a>' : '</div>');
       }).join('') : '<div class="alert good"><span class="ico"></span><div class="grow"><b>Tudo em dia!</b><div class="small">Calendário com conteúdo, métricas registradas e objetivos variados.</div></div></div>') + '</section>';
     body += '</div>';
 

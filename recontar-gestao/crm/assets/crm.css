@@ -393,3 +393,5 @@
 .rcrm-app-page .rcrm-msg-preview-panel{position:static;grid-column:2}
 .rcrm-app-page .rcrm-msg-editor-grid{grid-template-columns:1fr}
 @media(max-width:900px){.rcrm-app-page .rcrm-msg-workspace{grid-template-columns:minmax(0,1fr)}.rcrm-app-page .rcrm-msg-library{grid-row:auto;position:static;max-height:none}.rcrm-app-page .rcrm-msg-library #msg-list{max-height:320px}.rcrm-app-page .rcrm-msg-preview-panel{grid-column:1}}
+
+.rcrm-abre{cursor:pointer}.rcrm-app-page .rcrm-abre:hover td{background:rgba(4,49,106,.03)}.deal{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}.rcrm-voa{position:fixed!important;z-index:9999;pointer-events:none;margin:0!important;box-shadow:0 14px 34px rgba(19,33,61,.25)!important;transform:rotate(2deg)}.rcrm-pego{opacity:.4}.lane.rcrm-cai{outline:2px dashed #04316a;outline-offset:-2px}[data-open].dash-l{cursor:pointer}

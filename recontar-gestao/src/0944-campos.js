@@ -52,6 +52,8 @@
     camposSalva(id, cols, i === null ? 'Campo criado.' : 'Nome mudado.');
   });
 
+  DD_ALVO.etapa = { item: function () { return { etapa: UI.draft.etapa || 'Ideia' }; }, mudou: function (it, k, v) { changeEtapa(v); if (!String(UI.draft.titulo || '').trim()) $('.ed-stage').innerHTML = edEtapa(UI.draft.etapa || 'Ideia'); } };
+
   /* ---------- foto ou arquivo dentro do texto ---------- */
   function arqNotaUrl(id) { var u = CFG.api + 'arquivo/' + encodeURIComponent(id); return u + (u.indexOf('?') >= 0 ? '&' : '?') + '_wpnonce=' + encodeURIComponent(CFG.nonce); }
   function arqNotaHTML(foto, nome, id) {

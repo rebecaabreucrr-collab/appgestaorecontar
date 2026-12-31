@@ -78,10 +78,7 @@
     }
     var temResult = et === 'Postado' || hasMetrics(d) || d.link_publicado;
 
-    var nx = et === 'Roteiro' && ETAPAS[idx + 1] ? [ETAPAS[idx + 1], 'Ir para ' + etapaNome(ETAPAS[idx + 1])] : null;
-    var top = '<div class="ed-top"><button class="btn btn-sm" data-act="back-flow">' + icon('back') + 'Voltar ao fluxo de produção</button>' +
-      '<div class="ed-stage">' + etapaChip(et, true) + (idx > 0 ? '<button class="linkbtn" data-act="prev-etapa">voltar etapa</button>' : '') + '</div>' +
-      (nx ? '<button class="btn btn-primary btn-sm ed-next" data-act="next-etapa">' + esc(nx[1]) + icon('next') + '</button>' : et === 'Postado' ? '<span class="tiny muted">' + esc(etapaNome('Postado')) + (d.postado_em ? ' em ' + fmtDate(d.postado_em) : '') + '</span>' : '') + '</div>';
+    var top = '<div class="ed-top"><div class="ed-stage">' + edEtapa(et) + '</div>' + (et === 'Postado' && d.postado_em ? '<span class="tiny muted">' + fmtDate(d.postado_em) + '</span>' : '') + '</div>';
     // Como um documento, um embaixo do outro, em qualquer etapa (antes: abas Planejamento / Roteiro / Resultados).
     var inner = '<section class="card" id="sec-plan"><h2 style="margin-bottom:12px">Planejamento</h2>' + editorPlan(d) + '</section>' +
       '<section class="card section" id="sec-roteiro"><h2 style="margin-bottom:12px">Roteiro</h2>' +
@@ -116,7 +113,7 @@
     if (!d || (d.etapa || 'Ideia') !== 'Ideia' || !(String(d.gancho || '').trim() || String(d.roteiro || '').trim() || String(d.cta || '').trim())) return false;
     d.etapa = 'Roteiro';
     var st = $('.ed-stage');
-    if (st) st.innerHTML = etapaChip('Roteiro', true) + '<button class="linkbtn" data-act="prev-etapa">voltar etapa</button>';
+    if (st) st.innerHTML = edEtapa('Roteiro');
     toast('Movido para ' + etapaNome('Roteiro') + ' no fluxo de produção ');
     scheduleAutosave();
     return true;
@@ -171,7 +168,8 @@
     }, fail);
   }
   ACT['next-etapa'] = function () { var n = ETAPAS[ETAPAS.indexOf(UI.draft.etapa || 'Ideia') + 1]; n = n && [n]; if (n) changeEtapa(n[0], n[0] === 'Roteiro' ? 'Movido para Roteiro. Agora é só escrever ' : null); };
-  ACT['prev-etapa'] = function () { var i = ETAPAS.indexOf(UI.draft.etapa || 'Ideia'); if (i > 0 && confirm('Voltar para ' + etapaNome(ETAPAS[i - 1]) + '?')) changeEtapa(ETAPAS[i - 1]); };
+  /** A etapa é um menu: tocar escolhe qualquer uma. */
+  function edEtapa(et) { return ddBtn('ct.etapa', et, false, 'data-alvo="etapa" data-id="0" data-k="etapa" data-cheio="1" aria-label="Etapa"'); }
 
   function stepper(et) {
     var i = ETAPAS.indexOf(et);

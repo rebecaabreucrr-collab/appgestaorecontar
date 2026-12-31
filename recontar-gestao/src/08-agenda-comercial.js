@@ -362,7 +362,7 @@
   function bibBarra(ativa) {
     var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs']]);
     return '<div class="chips setor-abas">' + abas.map(function (t) { return '<a class="toggle" href="#/biblioteca?f=' + esc(t[0]) + '" aria-pressed="' + (ativa === t[0]) + '">' + esc(t[1]) + '</a>'; }).join('') +
-      '<button class="toggle" data-act="pg-pasta" data-pai="biblioteca">' + icon('plus') + 'Nova aba</button></div>';
+      '<button class="toggle" data-act="pg-pasta" data-pai="biblioteca" aria-label="Nova aba" title="Nova aba">' + icon('plus') + '</button></div>';
   }
   VIEWS.biblioteca = function (r) {
     var f = r.q.f || 'referencias', pg = pgByChave(r.q.c || f), out;
@@ -383,8 +383,7 @@
   function refArquivos(pasta) { return arqFilhos(pasta).reduce(function (n, a) { return n + (a.tipo === 'pasta' ? refArquivos(a.id) : 1); }, 0); }
   function refAberta(x) {
     return { ent: 'referencias', it: x, menu: 'data-act="ref-del" data-id="' + x.id + '"', icone: 'trash',
-      props: camposTela('referencias.nota', CP_NOTA, x, function (k) { return 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"'; }),
-      pe: '<div class="btn-row nb-pe"><button type="button" class="btn btn-sm" data-act="ref-menu" data-id="' + x.id + '">' + icon('folder') + esc((arqPasta(+x.pasta) || {}).titulo || 'Pasta') + '</button><a class="btn btn-sm" href="#/conteudo/novo?ref=' + x.id + '">' + icon('plus') + 'Criar conteúdo</a></div>' };
+      props: camposTela('referencias.nota', CP_NOTA, x, function (k) { return 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"'; }) };
   }
   function viewRefs(r) {
     var x = r.q.n ? byId(S.referencias, r.q.n) : null, cur = x ? +x.pasta || 0 : +r.q.p || 0, P = arqPasta(cur); if (!P) cur = 0;
@@ -393,12 +392,11 @@
     if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
     var pai = P && +P.pasta ? arqPasta(P.pasta) : null, n = arqFilhos(cur).filter(function (a) { return a.tipo !== 'pasta'; }).length;
     return { actions: '', mount: nbMount, back: x && !auto ? refHref(cur) : P ? refHref(pai ? pai.id : 0) : null, body: nbTela({
-      titulo: P ? P.titulo : 'Referências', voltar: P ? { t: pai ? pai.titulo : 'Referências', href: refHref(pai ? pai.id : 0) } : null, fechar: refHref(cur), sozinha: auto,
+      titulo: P ? P.titulo : 'Referências', voltar: P ? { t: pai ? pai.titulo : 'Referências', href: refHref(pai ? pai.id : 0), v: pai ? pai.id : 0 } : null, fechar: refHref(cur), sozinha: auto,
       menu: P ? 'data-act="arq-menu" data-id="' + P.id + '"' : '', aberta: x ? refAberta(x) : null, nArq: n,
-      pastas: arqFilhos(cur).filter(function (a) { return a.tipo === 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); }).map(function (a) { return { t: a.titulo, n: refNotas(a.id, true).length + refArquivos(a.id), href: refHref(a.id) }; }),
+      pastas: arqFilhos(cur).filter(function (a) { return a.tipo === 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); }).map(function (a) { return { t: a.titulo, n: refNotas(a.id, true).length + refArquivos(a.id), href: refHref(a.id), v: a.id }; }),
       notas: notas, todas: refNotas(cur, true), extra: arqLista(cur),
-      nova: 'data-act="ref-nova"', novaPasta: 'data-act="arq-pasta"',
-      mais: '<label class="btn">' + icon('upload') + 'Arquivo<input type="file" multiple data-arq-up hidden></label><span class="tiny muted arq-status"></span>'
+      nova: 'data-act="ref-nova"', novaPasta: 'data-act="arq-pasta"'
     }) };
   }
   ACT['ref-nova'] = function (el) {
@@ -406,15 +404,6 @@
     saveItem('referencias', { titulo: '', criador: '', link: '', tags: [], por_que: '', ideia_adaptada: '', status: 'Analisado', plataformas: [], metricas: {}, data_analise: todayISO(), pasta: UI.arq.pasta }).then(function (s) {
       UI.nb.busca = ''; NB.foco = true; go(refHref(+s.pasta, s.id)); setTimeout(function () { NB.nova = { ent: 'referencias', id: s.id }; }, 0);
     }, function (e) { el.disabled = false; fail(e); });
-  };
-  ACT['ref-menu'] = function (el) {
-    var x = byId(S.referencias, el.getAttribute('data-id')); if (!x) return; nbGuarda();
-    nbPedeNome('Nota', nbNome('referencias', x), function (n) {
-      var d = { pasta: +$('#nb-dest').value }; if (n !== nbNome('referencias', x)) d.titulo = n;
-      return api('PUT', 'referencias/' + x.id, d).then(function (sv) { Object.assign(x, sv); renderView(); });
-    }, '<label class="field full"><span class="field-label">Pasta</span><select id="nb-dest"><option value="0">Referências</option>' + S.arquivos.filter(function (a) { return a.tipo === 'pasta'; }).map(function (pa) {
-      return '<option value="' + pa.id + '"' + (+x.pasta === pa.id ? ' selected' : '') + '>' + esc(arqCaminho(pa.id).map(function (y) { return y.titulo; }).join(' / ')) + '</option>';
-    }).join('') + '</select></label>', '<button class="btn btn-danger" data-act="ref-del" data-id="' + x.id + '" style="margin-right:auto">Excluir</button>');
   };
   ACT['ref-del'] = function (el) {
     var x = byId(S.referencias, el.getAttribute('data-id')); if (!x || !confirm('Excluir "' + nbNome('referencias', x) + '"?')) return;

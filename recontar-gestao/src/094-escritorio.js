@@ -23,7 +23,7 @@
   function cpStatusList() { return opcoes('cp.status').map(function (o) { return o.t; }); }
   function cpDd(c, k, multi) { return ddBtn('cp.' + k, c[k], multi, 'data-ent="compromissos" data-id="' + c.id + '" data-k="' + k + '"'); }
   UI.cp = { busca: '', setor: '', ano: '', mes: '' };
-  UI.ctlF = { ano: '', mes: '' };
+  UI.ctlF = { ano: '', mes: '', busca: '' };
   /** Mês da tarefa ('2026-07'): pelo prazo; sem prazo, pelo campo Mês perto de quando ela foi criada. */
   function cpQuando(c) {
     if (c.prazo) return c.prazo.slice(0, 7);
@@ -46,7 +46,7 @@
   var CP_TAB = [{ k: 'servico', t: 'Serviço' }, { k: 'responsavel', t: 'Responsável' }, { k: 'setores', t: 'Setor' }, { k: 'prazo', t: 'Prazo' }, { k: 'status', t: 'Status' },
     { k: 'classificacao', t: 'Classificação' }, { k: 'mes', t: 'Mês' }, { k: 'tipo', t: 'Tipo de atividade' }];
   var CP_CEL = {
-    servico: function (c) { return '<td class="cp-serv">' + esc(c.servico || 'Sem título') + '</td>'; },
+    servico: function (c) { return '<td class="cp-serv">' + ckBola(cpStatus(c) === 'Concluído' ? 'feito' : 'fazer', 'data-act="cp-ok" data-id="' + c.id + '"', c.servico || 'Sem título') + esc(c.servico || 'Sem título') + '</td>'; },
     responsavel: function (c) { return '<td>' + cpDd(c, 'responsavel') + '</td>'; },
     setores: function (c) { return '<td>' + cpDd(c, 'setores', true) + '</td>'; },
     prazo: function (c) { return '<td style="white-space:nowrap">' + (c.prazo ? fmtDate(c.prazo) : '') + '</td>'; },
@@ -71,7 +71,7 @@
         '<button class="btn btn-ghost btn-icon btn-sm" data-act="cp-new" data-st="' + esc(st) + '" aria-label="Novo em ' + esc(st) + '" style="margin-left:auto">' + icon('plus') + '</button></div><div class="col-body">' +
         itens.map(function (c) {
           return '<article class="kcard" tabindex="0" data-id="' + c.id + '"><div class="t">' + esc(c.servico || 'Sem título') + '</div>' +
-            '<div class="m">' + (c.classificacao ? chip(c.classificacao, opcCor('cp.classificacao', c.classificacao)) : '') + cpSetores(c) + '</div>' +
+            '<div class="m">' + (cpSetores(c) || setorChip('escritorio')) + '</div>' +
             (c.prazo ? '<div class="foot"><span class="d">Prazo ' + fmtDateShort(c.prazo) + '</span></div>' : '') + '</article>';
         }).join('') + (itens.length ? '' : '<p class="tiny muted" style="text-align:center;padding:10px 0">Vazio</p>') + '</div></section>';
     }).join('');
@@ -222,12 +222,12 @@
   ACT['ctl-col'] = function (el) {
     var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), c = i >= 0 ? ctlCols(setor)[i] : { t: '', o: [] };
     var tipo = c.o ? 'op' : 'tx';
-    openSheet(i >= 0 ? 'Coluna' : 'Nova coluna', '<div class="form-grid">' +
-      '<label class="field full"><span class="field-label">Nome da coluna</span><input id="cc-t" type="text" value="' + esc(c.t) + '"></label>' +
+    openSheet(i >= 0 ? 'Atividade' : 'Nova atividade', '<div class="form-grid">' +
+      '<label class="field full"><span class="field-label">Nome</span><input id="cc-t" type="text" value="' + esc(c.t) + '"></label>' +
       '<label class="field full"><span class="field-label">Tipo</span><select id="cc-tipo"><option value="op"' + (tipo === 'op' ? ' selected' : '') + '>Lista de opções (cores)</option><option value="tx"' + (tipo === 'tx' ? ' selected' : '') + '>Texto livre</option></select></label>' +
       '<label class="field full"><span class="field-label">Opções (uma por linha)</span><textarea id="cc-o" rows="6">' + esc((c.o || []).join('\n')) + '</textarea></label>' +
-      (i >= 0 ? '<p class="tiny muted">Para mudar a ordem, segure o nome da coluna na tabela e arraste.</p>' : '') + '</div>',
-      (i >= 0 ? '<button class="btn btn-danger" data-act="ctl-col-del" data-setor="' + setor + '" data-i="' + i + '" style="margin-right:auto">Tirar coluna</button>' : '') +
+      '</div>',
+      (i >= 0 ? '<button class="btn btn-danger" data-act="ctl-col-del" data-setor="' + setor + '" data-i="' + i + '" style="margin-right:auto">Excluir</button>' : '') +
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="ctl-col-save" data-setor="' + setor + '" data-i="' + i + '">Salvar</button>');
   };
   function ctlColsSalvar(setor, cols, msg) {
@@ -237,19 +237,19 @@
     var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), cols = clone(ctlCols(setor));
     var t = $('#cc-t').value.trim(), op = $('#cc-tipo').value === 'op';
     var o = $('#cc-o').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
-    if (!t) { toast('Dê um nome à coluna.', true); return; }
+    if (!t) { toast('Dê um nome à atividade.', true); return; }
     if (op && !o.length) { toast('Coloque pelo menos uma opção, ou escolha Texto livre.', true); return; }
     var c = i >= 0 ? cols[i] : { k: 'c' + Date.now().toString(36) };
     c.t = t; if (op) c.o = o; else delete c.o;
     if (i < 0) cols.push(c);
-    ctlColsSalvar(setor, cols, 'Coluna salva.');
+    ctlColsSalvar(setor, cols, 'Atividade salva.');
   };
   ACT['ctl-col-del'] = function (el) {
     var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), cols = clone(ctlCols(setor));
-    if (cols.length < 2) { toast('A tabela precisa de pelo menos uma coluna.', true); return; }
-    if (!confirm('Tirar a coluna "' + cols[i].t + '"? O que já foi marcado nela fica guardado, só não aparece.')) return;
+    if (cols.length < 2) { toast('Precisa ficar pelo menos uma atividade.', true); return; }
+    if (!confirm('Excluir a atividade "' + cols[i].t + '"? O que já foi marcado nela fica guardado, só não aparece.')) return;
     cols.splice(i, 1);
-    ctlColsSalvar(setor, cols, 'Coluna retirada.');
+    ctlColsSalvar(setor, cols, 'Atividade excluída.');
   };
   var CTL_COR = { 'ENVIADO': 'green', 'RECEBIDO': 'green', 'SIM': 'green', 'EMITIDO': 'blue', 'FEITO': 'blue', 'SEM MOVIMENTO': 'yellow', 'SÓ ANO QUE VEM': 'yellow', 'NÃO FEITO': 'red', 'NÃO RECEBI': 'red', 'NÃO ENVIO': 'red', 'AINDA NÃO FIZ': 'red', '________': 'purple', 'SUSPENSO': 'orange', 'SÓ DE NUTRIÇÃO': 'brown' };
   // Ao copiar o mês anterior, só passa o que não muda de um mês para o outro.
@@ -263,16 +263,16 @@
     var u = S.controles.filter(function (c) { return c.setor === setor; }).map(function (c) { return c.ano * 100 + c.mes; }).sort().pop();
     return u ? ctlLinhas(setor, Math.floor(u / 100), u % 100) : [];
   }
-  /** Lista ou Quadro (só no Escritório): o app lembra o último usado. */
-  function getVista(k) { try { return localStorage.getItem('rcg-vista-' + k) === 'quadro' ? 'quadro' : 'lista'; } catch (e) { return 'lista'; } }
+  /** Quadro ou Lista: o app lembra o último usado. */
+  function getVista(k) { try { return localStorage.getItem('rcg-vista-' + k) === 'lista' ? 'lista' : 'quadro'; } catch (e) { return 'quadro'; } }
   function vistaSeg(k) {
     var v = getVista(k);
-    return '<div class="seg vista" role="tablist">' + [['lista', 'Lista', 'list'], ['quadro', 'Quadro', 'kanban']].map(function (o) {
+    return '<div class="seg vista" role="tablist">' + [['quadro', 'Quadro', 'kanban'], ['lista', 'Lista', 'list']].map(function (o) {
       return '<button role="tab" aria-selected="' + (v === o[0]) + '" data-act="vista" data-g="' + k + '" data-v="' + o[0] + '">' + icon(o[2]) + o[1] + '</button>';
     }).join('') + '</div>';
   }
   ACT.vista = function (el) { try { localStorage.setItem('rcg-vista-' + el.getAttribute('data-g'), el.getAttribute('data-v')); } catch (e) { /* privado */ } renderView(); };
-  FILTRO_MUDOU.ctlF = function () { go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
+  FILTRO_MUDOU.ctlF = function (k) { if (k === 'busca') return; go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
 
   function ctlView(r, setor) {
     var cols = ctlCols(setor);
@@ -280,8 +280,8 @@
     var hoje = new Date(), ano = +r.q.a || hoje.getFullYear(), mes = +r.q.m || hoje.getMonth() + 1;
     UI.ctlF.ano = String(ano); UI.ctlF.mes = pad(mes);
     var linhas = ctlLinhas(setor, ano, mes), da = ' data-setor="' + setor + '" data-a="' + ano + '" data-m="' + mes + '"';
-    var n = tfConta(tfItens(String(ano), pad(mes)).filter(function (i) { return i.tipo === 'ctl' && i.setores[0] === setor; }));
-    var pe = '<div class="btn-row" style="margin-top:12px"><button class="linkbtn-add" data-act="ctl-add"' + da + '>+ Empresa</button><button class="linkbtn-add" data-act="ctl-colunas" data-setor="' + setor + '">Atividades</button></div>';
+    var itens = tfItens(String(ano), pad(mes)).filter(function (i) { return i.tipo === 'ctl' && i.setores[0] === setor; }), n = tfConta(itens);
+    var quadro = getVista('ctl') === 'quadro';
     var corpo;
     if (!linhas.length) {
       var ant = mes === 1 ? ctlLinhas(setor, ano - 1, 12) : ctlLinhas(setor, ano, mes - 1), nunca = !ctlEmpresas(setor).length;
@@ -290,26 +290,17 @@
         (ant.length ? '<button class="btn btn-primary" data-act="ctl-copiar"' + da + '>Copiar as ' + ant.length + ' empresas de ' + CP_MESES[(mes + 10) % 12] + '</button> ' :
           de ? '<button class="btn btn-primary" data-act="ctl-copiar" data-de="' + de + '"' + da + '>Usar as ' + ctlUltimas(de).length + ' empresas do ' + esc(pgByChave(de).titulo) + '</button> ' : '') +
         '<button class="btn" data-act="ctl-add"' + da + '>+ Empresa</button></div>';
-    } else if (ehCel()) corpo = ctlCartoes(linhas, cols) + pe;
-    else {
-      corpo = '<div class="table-wrap ctl-wrap"><table class="ctl-table"><thead><tr data-sort="ctl:' + setor + '" data-sort-axis="x"><th class="ctl-emp">Nome da empresa</th>' + cols.map(function (c, i) { return '<th data-sort-item><button class="ctl-col" data-act="ctl-col" data-setor="' + setor + '" data-i="' + i + '" title="Toque para alterar ou tirar; segure e arraste para mudar a ordem">' + esc(c.t) + '</button></th>'; }).join('') +
-        '<th><button class="ctl-col ctl-col-add" data-act="ctl-col" data-setor="' + setor + '" data-i="-1">+ Coluna</button></th></tr></thead><tbody>' +
-        linhas.map(function (l) {
-          var v = l.valores || {};
-          return '<tr><td class="ctl-emp"><button class="ctl-nome" data-act="ctl-emp" data-id="' + l.id + '">' + esc(l.empresa) + '</button></td>' + cols.map(function (c) {
-            var val = v[c.k] || '';
-            if (!c.o) return '<td class="ctl-obs"><input type="text" data-ctl="' + l.id + '" data-k="' + c.k + '" value="' + esc(val) + '" aria-label="' + esc(c.t + ' de ' + l.empresa) + '" placeholder="—"></td>';
-            var opts = c.o.indexOf(val) < 0 && val ? c.o.concat([val]) : c.o;
-            return '<td><select class="ctl-sel c-' + (CTL_COR[val] || 'none') + '" data-ctl="' + l.id + '" data-k="' + c.k + '" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"><option value="">—</option>' +
-              opts.map(function (o) { return '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></td>';
-          }).join('') + '<td></td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<button class="linkbtn-add" style="margin-top:10px" data-act="ctl-add"' + da + '>+ Empresa</button>';
+    } else {
+      var q = slugify(UI.ctlF.busca), vis = linhas.filter(function (l) { return !q || slugify(l.empresa).indexOf(q) >= 0; });
+      corpo = quadro ? tfQuadro(itens.filter(function (i) { return !q || slugify(i.emp + ' ' + i.t).indexOf(q) >= 0; })) : ctlLista(vis, cols, setor);
     }
     return {
       title: 'Controle de atividades', wide: true, back: '#/processos/' + setor,
-      body: '<div class="vista-bar"><div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + '</div>' +
-        (linhas.length ? '<span class="small muted vista-n">' + nbQtd(linhas.length, 'empresa', 'empresas') + (n.total ? ' · ' + n.feito + ' de ' + n.total + ' feitas' : '') + '</span>' : '') + '</div>' + corpo
+      mount: quadro && linhas.length ? tfQuadroMount : null,
+      actions: linhas.length ? '<button class="btn btn-primary btn-icon" data-act="ctl-add"' + da + ' aria-label="Nova empresa" title="Nova empresa">' + icon('plus') + '</button>' : '',
+      body: '<div class="vista-bar">' + vistaSeg('ctl') + '<div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + '</div>' +
+        (linhas.length ? '<input class="search" type="search" placeholder="Buscar empresa…" data-filter="ctlF.busca" value="' + esc(UI.ctlF.busca) + '">' +
+          '<div class="ctl-pct"><span class="small muted">' + n.feito + ' de ' + n.total + '</span>' + tfBarra(n) + '</div>' : '') + '</div>' + corpo
     };
   }
 
@@ -327,8 +318,7 @@
     if (!id) return;
     var l = byId(S.controles, id);
     if (!l) return;
-    if (el.tagName === 'SELECT') el.className = 'ctl-sel c-' + (CTL_COR[el.value] || 'none');
-    ctlSalvar(l, el.getAttribute('data-k'), el.value.trim()).then(function () { if (el.tagName === 'SELECT') renderView(); });
+    ctlSalvar(l, el.getAttribute('data-k'), el.value.trim());
   });
   ACT['ctl-copiar'] = function (el) {
     var setor = el.getAttribute('data-setor'), ano = +el.getAttribute('data-a'), mes = +el.getAttribute('data-m');
