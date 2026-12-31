@@ -67,6 +67,18 @@
     return { title: 'Início', body: body };
   };
 
+  /* ================================================================== */
+  /* Marketing: visão geral (painel + resultados juntos)                  */
+  /* ================================================================== */
+  var V_PAINEL = VIEWS.painel, V_MET = VIEWS.metricas;
+  VIEWS.marketing = function (r) {
+    var a = V_PAINEL(r), m = V_MET(r);
+    return {
+      title: 'Marketing · Visão geral',
+      actions: '<a class="btn btn-primary hide-mobile" href="#/conteudo/novo">' + icon('plus') + 'Novo conteúdo</a>',
+      body: resultadosAlert() + a.body + '<div class="section"><div class="section-head"><h2>Resultados</h2></div>' + m.body + '</div>'
+    };
+  };
   /** Posts com 7 dias ou mais de postados e sem números registrados. */
   function pendResultados() {
     var hoje = todayISO();
@@ -75,6 +87,13 @@
       return c.etapa === 'Postado' && base && !hasMetrics(c) && iso(addDays(parseISO(base), 7)) <= hoje;
     }).sort(function (a, b) { return (b.postado_em || b.data_planejada) < (a.postado_em || a.data_planejada) ? -1 : 1; });
   }
+  function resultadosAlert() {
+    var l = pendResultados();
+    if (!l.length) return '';
+    return '<div class="alert warn" style="margin-bottom:14px"><span class="ico"></span><div class="grow"><b>Registrar resultados</b> (7 dias depois de postar):<div class="small">' +
+      l.slice(0, 5).map(function (c) { return '<a href="#/conteudo/' + c.id + '?tab=result">' + esc(trunc(c.titulo, 60)) + '</a>'; }).join(' · ') + (l.length > 5 ? ' e mais ' + (l.length - 5) : '') + '</div></div></div>';
+  }
+
   /* ================================================================== */
   /* Conteúdos: quadro + calendário + lista em uma página                 */
   /* ================================================================== */

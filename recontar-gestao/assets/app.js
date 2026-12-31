@@ -25,6 +25,7 @@
   // Em produção: da Gravação até antes de Pronto (Gravação e Edição).
   function etapaProducao() { var g = ETAPAS.indexOf('Gravação'); if (g < 0) g = ETAPAS.indexOf('Edição'); return g < 0 ? 1 : g; }
   function emProducao(c) { var i = ETAPAS.indexOf(c.etapa || 'Ideia'), p = ETAPAS.indexOf('Pronto'); return i >= etapaProducao() && i < (p < 0 ? ETAPAS.length - 1 : p); }
+  function ehIdeia(c) { var i = ETAPAS.indexOf(c.etapa || 'Ideia'); return i >= 0 && i < etapaProducao(); } // Ideia e Roteiro
   function etapaNome(e) { return ETAPA_NOME[e] || e; }
   function etapaChip(e, dot) { return chip(etapaNome(e), ETAPA_COR[e] || 'gray', dot); }
   var ETAPA_COR = { 'Ideia': 'gray', 'Roteiro': 'yellow', 'Gravação': 'pink', 'Edição': 'blue', 'Pronto': 'green', 'Postado': 'purple' };
@@ -733,8 +734,87 @@
       '</div></div></a>';
   }
 
+  function barRow(label, value, total, target, color) {
+    var p = pct(value, total);
+    return '<div class="bar-row"><div class="bar-top"><span>' + esc(label) + '</span><b>' + fmtPct(p) + (target != null ? ' <span class="muted small">/ meta ' + target + '%</span>' : '') + '</b></div>' +
+      '<div class="bar-track"><span style="width:' + Math.min(100, p) + '%;background:var(--c-' + (color || 'gray') + '-fg)"></span>' + (target != null ? '<i style="left:' + target + '%"></i>' : '') + '</div></div>';
+  }
+
+  VIEWS.painel = function () {
+    var hoje = new Date(new Date().toDateString());
+    var hojeISO = iso(hoje);
+    var ws = weekStart(hoje), we = addDays(ws, 6);
+    var wsI = iso(ws), weI = iso(we);
+    var C = S.conteudos;
+    var semana = C.filter(function (c) { return c.data_planejada >= wsI && c.data_planejada <= weI; });
+    var meta = +S.settings.meta_semanal || 3;
+    var producao = C.filter(function (c) { return emProducao(c); });
+    var ideias = C.filter(ehIdeia);
+    var prontos = C.filter(function (c) { return c.etapa === 'Pronto'; });
+    var proxI = iso(addDays(hoje, 14));
+    var proximos = sortByDate(C.filter(function (c) { return c.etapa !== 'Postado' && c.data_planejada >= hojeISO && c.data_planejada <= proxI; }), 'asc');
+
+    // Alertas inteligentes
+    var alerts = [];
+    var prox7 = C.filter(function (c) { return c.data_planejada >= hojeISO && c.data_planejada <= iso(addDays(hoje, 7)); });
+    if (!prox7.length) alerts.push(['warn', '', 'Nenhum post agendado para os próximos 7 dias.', 'Consistência é o que mais pesa no alcance. Leve 2 conteúdos até Pronto e marque o dia de postar.', '#/fluxo', 'Ver ideias']);
+    var parados = C.filter(function (c) { return ['Ideia', 'Postado'].indexOf(c.etapa || 'Ideia') < 0 && c.updated_at && daysBetween(new Date(c.updated_at.replace(' ', 'T')), new Date()) > 14; });
+    if (parados.length) alerts.push(['warn', '', parados.length + ' conteúdo(s) parados há mais de 14 dias.', 'Grave em lote: separe 1 manhã para gravar tudo que está em Roteiro.', '#/fluxo', 'Ver fluxo']);
+    var postados = C.filter(function (c) { return c.etapa === 'Postado'; });
+    var semMetrica = postados.filter(function (c) { return !hasMetrics(c); });
+    if (postados.length && semMetrica.length / postados.length > 0.5) alerts.push(['info', '', semMetrica.length + ' de ' + postados.length + ' posts sem métricas registradas.', 'Sem números não dá para saber qual formato vence. Registre visualizações e salvamentos após 7 dias.', '#/metricas', 'Registrar']);
+    var recentes = sortByDate(postados, 'desc').slice(0, 20);
+    var usados = {};
+    recentes.forEach(function (c) { arr(c.objetivos).forEach(function (o) { usados[o] = (usados[o] || 0) + 1; }); });
+    var esquecidos = ['Captação de Lead', 'Salvamento', 'Engajamento'].filter(function (o) { return !usados[o]; });
+    if (esquecidos.length && recentes.length >= 5) alerts.push(['info', '', 'Nos últimos ' + recentes.length + ' posts você não usou: ' + esquecidos.join(', ') + '.', 'Um post de Captação de Lead por semana (ex.: “comenta MEI que eu te mando a planilha”) transforma seguidores em contatos.', '#/conteudo/novo', 'Novo conteúdo']);
+    var platUso = {};
+    C.forEach(function (c) { arr(c.plataformas).forEach(function (p) { platUso[p] = (platUso[p] || 0) + 1; }); });
+    if (!platUso.YOUTUBE && C.length > 10) alerts.push(['info', '▶', 'Você ainda não publica no YouTube.', 'Seus Reels falados podem virar YouTube Shorts sem esforço extra — e o YouTube é muito buscado para temas como IR e MEI.', null, null]);
+
+    // Equilíbrio editorial
+    var base = sortByDate(C.filter(function (c) { return c.linha_editorial; }), 'desc').slice(0, 30);
+    var mix = S.settings.mix || {};
+    var linhaCount = {};
+    base.forEach(function (c) { linhaCount[c.linha_editorial] = (linhaCount[c.linha_editorial] || 0) + 1; });
+    var fmtCount = {};
+    var baseF = sortByDate(C, 'desc').slice(0, 40);
+    baseF.forEach(function (c) { arr(c.formatos).forEach(function (f) { fmtCount[f] = (fmtCount[f] || 0) + 1; }); });
+    var fmtTotal = Object.keys(fmtCount).reduce(function (a, k) { return a + fmtCount[k]; }, 0);
+
+
+    var nome = CFG.userName ? ', ' + CFG.userName : '';
+    var hojeG = arr(S.agenda).filter(function (g) { return g.data === hojeISO; });
+    var dataLonga = hoje.getDate() + ' de ' + MESES[hoje.getMonth()];
+    var body = '<div class="hero"><div><h2>Marketing</h2><p>' + semana.length + ' de ' + meta + ' conteúdos planejados nesta semana · ' + esc(dataLonga) + '</p></div>' +
+      '<div class="btn-row"><a class="btn" href="#/conteudo/novo">' + icon('plus') + 'Novo conteúdo</a></div></div>';
+
+    body += '<div class="grid grid-3 section mk-tres">' + statCard('Ideias', ideias.length) + statCard('Em produção', producao.length) + statCard('Pronto', prontos.length) + '</div>';
+
+    body += '<div class="grid grid-2 section">';
+    body += '<section class="card"><div class="card-head"><h2>Próximos 14 dias</h2><a class="btn btn-sm btn-ghost" href="#/conteudos?v=calendario">Calendário</a></div>' +
+      (proximos.length ? '<div class="list">' + proximos.slice(0, 7).map(contentRow).join('') + '</div>' :
+        '<div class="empty"><div class="big"></div><p>Nada agendado ainda.</p><a class="btn btn-primary btn-sm" href="#/fluxo">Escolher uma ideia</a></div>') + '</section>';
+    body += '<section class="card"><div class="card-head"><h2>Atenção</h2></div>' +
+      (alerts.length ? alerts.map(function (a) {
+        return '<div class="alert ' + a[0] + '"><span class="ico">' + a[1] + '</span><div class="grow"><b>' + esc(a[2]) + '</b><div class="small">' + esc(a[3]) + '</div></div>' + (a[4] ? '<a class="btn btn-sm" href="' + a[4] + '">' + esc(a[5]) + '</a>' : '') + '</div>';
+      }).join('') : '<div class="alert good"><span class="ico"></span><div class="grow"><b>Tudo em dia!</b><div class="small">Calendário com conteúdo, métricas registradas e objetivos variados.</div></div></div>') + '</section>';
+    body += '</div>';
+
+    body += '<div class="grid grid-3 section">';
+    body += '<section class="card"><div class="card-head"><h2>Equilíbrio editorial</h2><span class="tiny muted">últimos ' + base.length + '</span></div><div class="bars">' +
+      LINHAS.map(function (l) { return barRow(l, linhaCount[l] || 0, base.length, mix[l] != null ? mix[l] : null, LINHA_COR[l]); }).join('') +
+      '</div><p class="tiny muted" style="margin-top:12px">O traço mostra a meta definida em Configurações.</p></section>';
+    body += '<section class="card"><div class="card-head"><h2>Formatos mais usados</h2><span class="tiny muted">últimos ' + baseF.length + '</span></div><div class="bars">' +
+      (fmtTotal ? Object.keys(fmtCount).sort(function (a, b) { return fmtCount[b] - fmtCount[a]; }).slice(0, 5).map(function (f) { return barRow(f, fmtCount[f], fmtTotal, null, FORMATO_COR[f]); }).join('') : '<p class="muted">Sem dados ainda.</p>') +
+      '</div></section>';
+    body += '</div>';
+
+    return { title: 'Painel', body: body };
+  };
+
   function statCard(label, value, hint, progress) {
-    return '<div class="card stat"><div class="label">' + esc(label) + '</div><div class="value">' + value + '</div><div class="hint">' + esc(hint) + '</div>' +
+    return '<div class="card stat"><div class="label">' + esc(label) + '</div><div class="value">' + value + '</div>' + (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') +
       (progress != null ? '<div class="progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div>';
   }
 
@@ -1931,6 +2011,18 @@
     return { title: 'Início', body: body };
   };
 
+  /* ================================================================== */
+  /* Marketing: visão geral (painel + resultados juntos)                  */
+  /* ================================================================== */
+  var V_PAINEL = VIEWS.painel, V_MET = VIEWS.metricas;
+  VIEWS.marketing = function (r) {
+    var a = V_PAINEL(r), m = V_MET(r);
+    return {
+      title: 'Marketing · Visão geral',
+      actions: '<a class="btn btn-primary hide-mobile" href="#/conteudo/novo">' + icon('plus') + 'Novo conteúdo</a>',
+      body: resultadosAlert() + a.body + '<div class="section"><div class="section-head"><h2>Resultados</h2></div>' + m.body + '</div>'
+    };
+  };
   /** Posts com 7 dias ou mais de postados e sem números registrados. */
   function pendResultados() {
     var hoje = todayISO();
@@ -1939,6 +2031,13 @@
       return c.etapa === 'Postado' && base && !hasMetrics(c) && iso(addDays(parseISO(base), 7)) <= hoje;
     }).sort(function (a, b) { return (b.postado_em || b.data_planejada) < (a.postado_em || a.data_planejada) ? -1 : 1; });
   }
+  function resultadosAlert() {
+    var l = pendResultados();
+    if (!l.length) return '';
+    return '<div class="alert warn" style="margin-bottom:14px"><span class="ico"></span><div class="grow"><b>Registrar resultados</b> (7 dias depois de postar):<div class="small">' +
+      l.slice(0, 5).map(function (c) { return '<a href="#/conteudo/' + c.id + '?tab=result">' + esc(trunc(c.titulo, 60)) + '</a>'; }).join(' · ') + (l.length > 5 ? ' e mais ' + (l.length - 5) : '') + '</div></div></div>';
+  }
+
   /* ================================================================== */
   /* Conteúdos: quadro + calendário + lista em uma página                 */
   /* ================================================================== */
@@ -5672,47 +5771,6 @@
     i.onchange = function () { arqNotaPoe(i.files); i.remove(); }; i.oncancel = function () { i.remove(); }; i.click();
   };
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('.nb-ed [data-arq]'); if (a) { e.preventDefault(); window.open(arqNotaUrl(a.getAttribute('data-arq')), '_blank', 'noopener'); } });
-
-  /* ================================================================== */
-  /* Marketing > Visão geral: Ideias, Em produção e Pronto                */
-  /* ================================================================== */
-  UI.mk = { novo: '', tudo: {} };
-  function mkCols() {
-    var pr = ETAPAS.indexOf('Pronto'), g = etapaProducao(), col = { ideias: [], prod: [], pronto: [] };
-    S.conteudos.forEach(function (c) { if (c.etapa === 'Postado') return; col[emProducao(c) ? 'prod' : pr >= 0 && ETAPAS.indexOf(c.etapa) >= pr ? 'pronto' : 'ideias'].push(c); });
-    return [['ideias', 'Ideias', 'Ideia'], ['prod', 'Em produção', ETAPAS[g]], ['pronto', 'Pronto', 'Pronto']].map(function (x) {
-      return { k: x[0], t: x[1], etapa: x[2], l: col[x[0]].sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')) || b.id - a.id; }) };
-    });
-  }
-  VIEWS.marketing = function () {
-    return { title: 'Marketing · Visão geral', wide: true, mount: function (root) { var i = $('.mk-novo', root); if (i) i.focus(); },
-      body: '<div class="mk">' + mkCols().map(function (c) {
-        var l = UI.mk.tudo[c.k] ? c.l : c.l.slice(0, 10);
-        return '<section class="card mk-col" data-k="' + c.k + '"><div class="mk-cab"><b>' + c.l.length + '</b><h2>' + c.t + '</h2><button type="button" class="btn btn-primary btn-icon" data-act="mk-mais" data-k="' + c.k + '" aria-label="Adicionar em ' + c.t + '" title="Adicionar">' + icon('plus') + '</button></div>' +
-          (UI.mk.novo === c.k ? '<input type="text" class="mk-novo" data-etapa="' + esc(c.etapa) + '" maxlength="200" placeholder="Título" aria-label="Título">' : '') +
-          l.map(function (x) {
-            return '<div class="mk-l"><button type="button" class="mk-t" data-act="ct-abrir" data-id="' + x.id + '"><span>' + esc(x.titulo || 'Sem título') + '</span>' + (x.etapa !== c.etapa || x.data_planejada ? '<small>' + [x.etapa !== c.etapa ? etapaNome(x.etapa) : '', x.data_planejada ? fmtDate(x.data_planejada) : ''].filter(Boolean).map(esc).join(' · ') + '</small>' : '') + '</button>' +
-              '<button type="button" class="mk-x" data-act="mk-tira" data-id="' + x.id + '" aria-label="Excluir" title="Excluir">' + icon('trash') + '</button></div>';
-          }).join('') + (c.l.length > l.length ? '<button type="button" class="linkbtn mk-tudo" data-act="mk-tudo" data-k="' + c.k + '">Ver todos</button>' : '') + '</section>';
-      }).join('') + '</div>' };
-  };
-  ACT['mk-mais'] = function (el) { UI.mk.novo = el.getAttribute('data-k'); renderView(); };
-  ACT['mk-tudo'] = function (el) { UI.mk.tudo[el.getAttribute('data-k')] = 1; renderView(); };
-  ACT['mk-tira'] = function (el) {
-    var c = byId(S.conteudos, el.getAttribute('data-id')); if (!c || !confirm('Excluir “' + trunc(c.titulo || 'Sem título', 60) + '”?')) return;
-    deleteItem('conteudos', c.id).then(function () { gInvalidate(); toast('Excluído.'); renderView(); }, fail);
-  };
-  document.addEventListener('keydown', function (e) {
-    if (!e.target.classList || !e.target.classList.contains('mk-novo')) return;
-    if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); }
-  });
-  document.addEventListener('focusout', function (e) {
-    var i = e.target; if (!i.classList || !i.classList.contains('mk-novo') || !UI.mk.novo) return;
-    var t = i.value.trim(); UI.mk.novo = '';
-    if (!t) { setTimeout(function () { i.remove(); }, 0); return; }
-    saveItem('conteudos', newConteudo({ titulo: t, etapa: i.getAttribute('data-etapa') })).then(function () { renderView(); }, fail);
-  });
-  window.addEventListener('hashchange', function () { UI.mk.novo = ''; });
   /* ================================================================== */
   /* Personalizar: aparência, abas, menu e tela inicial                   */
   /* ================================================================== */
@@ -5850,7 +5908,7 @@
       var hoje = new Date(new Date().toDateString());
       var ws = iso(weekStart(hoje)), we = iso(addDays(weekStart(hoje), 6)), C = S.conteudos, meta = +S.settings.meta_semanal || 3;
       var semana = C.filter(function (c) { return c.data_planejada >= ws && c.data_planejada <= we; }).length;
-      return { html: blk('Marketing da semana', '<a class="btn btn-sm btn-ghost" href="#/conteudos">Conteúdos</a>', '<div class="module-stats" style="margin-top:0"><div><b>' + semana + '<small>/' + meta + '</small></b><span>nesta semana</span></div><div><b>' + C.filter(function (c) { return emProducao(c); }).length + '</b><span>em produção</span></div><div><b>' + mkCols()[0].l.length + '</b><span>ideias</span></div></div>' +
+      return { html: blk('Marketing da semana', '<a class="btn btn-sm btn-ghost" href="#/conteudos">Conteúdos</a>', '<div class="module-stats" style="margin-top:0"><div><b>' + semana + '<small>/' + meta + '</small></b><span>nesta semana</span></div><div><b>' + C.filter(function (c) { return emProducao(c); }).length + '</b><span>em produção</span></div><div><b>' + C.filter(ehIdeia).length + '</b><span>ideias</span></div></div>' +
         '<div class="progress"><span style="width:' + Math.min(100, pct(semana, meta)) + '%"></span></div>') };
     },
     posts: function () {

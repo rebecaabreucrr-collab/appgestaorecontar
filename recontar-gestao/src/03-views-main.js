@@ -11,8 +11,87 @@
       '</div></div></a>';
   }
 
+  function barRow(label, value, total, target, color) {
+    var p = pct(value, total);
+    return '<div class="bar-row"><div class="bar-top"><span>' + esc(label) + '</span><b>' + fmtPct(p) + (target != null ? ' <span class="muted small">/ meta ' + target + '%</span>' : '') + '</b></div>' +
+      '<div class="bar-track"><span style="width:' + Math.min(100, p) + '%;background:var(--c-' + (color || 'gray') + '-fg)"></span>' + (target != null ? '<i style="left:' + target + '%"></i>' : '') + '</div></div>';
+  }
+
+  VIEWS.painel = function () {
+    var hoje = new Date(new Date().toDateString());
+    var hojeISO = iso(hoje);
+    var ws = weekStart(hoje), we = addDays(ws, 6);
+    var wsI = iso(ws), weI = iso(we);
+    var C = S.conteudos;
+    var semana = C.filter(function (c) { return c.data_planejada >= wsI && c.data_planejada <= weI; });
+    var meta = +S.settings.meta_semanal || 3;
+    var producao = C.filter(function (c) { return emProducao(c); });
+    var ideias = C.filter(ehIdeia);
+    var prontos = C.filter(function (c) { return c.etapa === 'Pronto'; });
+    var proxI = iso(addDays(hoje, 14));
+    var proximos = sortByDate(C.filter(function (c) { return c.etapa !== 'Postado' && c.data_planejada >= hojeISO && c.data_planejada <= proxI; }), 'asc');
+
+    // Alertas inteligentes
+    var alerts = [];
+    var prox7 = C.filter(function (c) { return c.data_planejada >= hojeISO && c.data_planejada <= iso(addDays(hoje, 7)); });
+    if (!prox7.length) alerts.push(['warn', '', 'Nenhum post agendado para os próximos 7 dias.', 'Consistência é o que mais pesa no alcance. Leve 2 conteúdos até Pronto e marque o dia de postar.', '#/fluxo', 'Ver ideias']);
+    var parados = C.filter(function (c) { return ['Ideia', 'Postado'].indexOf(c.etapa || 'Ideia') < 0 && c.updated_at && daysBetween(new Date(c.updated_at.replace(' ', 'T')), new Date()) > 14; });
+    if (parados.length) alerts.push(['warn', '', parados.length + ' conteúdo(s) parados há mais de 14 dias.', 'Grave em lote: separe 1 manhã para gravar tudo que está em Roteiro.', '#/fluxo', 'Ver fluxo']);
+    var postados = C.filter(function (c) { return c.etapa === 'Postado'; });
+    var semMetrica = postados.filter(function (c) { return !hasMetrics(c); });
+    if (postados.length && semMetrica.length / postados.length > 0.5) alerts.push(['info', '', semMetrica.length + ' de ' + postados.length + ' posts sem métricas registradas.', 'Sem números não dá para saber qual formato vence. Registre visualizações e salvamentos após 7 dias.', '#/metricas', 'Registrar']);
+    var recentes = sortByDate(postados, 'desc').slice(0, 20);
+    var usados = {};
+    recentes.forEach(function (c) { arr(c.objetivos).forEach(function (o) { usados[o] = (usados[o] || 0) + 1; }); });
+    var esquecidos = ['Captação de Lead', 'Salvamento', 'Engajamento'].filter(function (o) { return !usados[o]; });
+    if (esquecidos.length && recentes.length >= 5) alerts.push(['info', '', 'Nos últimos ' + recentes.length + ' posts você não usou: ' + esquecidos.join(', ') + '.', 'Um post de Captação de Lead por semana (ex.: “comenta MEI que eu te mando a planilha”) transforma seguidores em contatos.', '#/conteudo/novo', 'Novo conteúdo']);
+    var platUso = {};
+    C.forEach(function (c) { arr(c.plataformas).forEach(function (p) { platUso[p] = (platUso[p] || 0) + 1; }); });
+    if (!platUso.YOUTUBE && C.length > 10) alerts.push(['info', '▶', 'Você ainda não publica no YouTube.', 'Seus Reels falados podem virar YouTube Shorts sem esforço extra — e o YouTube é muito buscado para temas como IR e MEI.', null, null]);
+
+    // Equilíbrio editorial
+    var base = sortByDate(C.filter(function (c) { return c.linha_editorial; }), 'desc').slice(0, 30);
+    var mix = S.settings.mix || {};
+    var linhaCount = {};
+    base.forEach(function (c) { linhaCount[c.linha_editorial] = (linhaCount[c.linha_editorial] || 0) + 1; });
+    var fmtCount = {};
+    var baseF = sortByDate(C, 'desc').slice(0, 40);
+    baseF.forEach(function (c) { arr(c.formatos).forEach(function (f) { fmtCount[f] = (fmtCount[f] || 0) + 1; }); });
+    var fmtTotal = Object.keys(fmtCount).reduce(function (a, k) { return a + fmtCount[k]; }, 0);
+
+
+    var nome = CFG.userName ? ', ' + CFG.userName : '';
+    var hojeG = arr(S.agenda).filter(function (g) { return g.data === hojeISO; });
+    var dataLonga = hoje.getDate() + ' de ' + MESES[hoje.getMonth()];
+    var body = '<div class="hero"><div><h2>Marketing</h2><p>' + semana.length + ' de ' + meta + ' conteúdos planejados nesta semana · ' + esc(dataLonga) + '</p></div>' +
+      '<div class="btn-row"><a class="btn" href="#/conteudo/novo">' + icon('plus') + 'Novo conteúdo</a></div></div>';
+
+    body += '<div class="grid grid-3 section mk-tres">' + statCard('Ideias', ideias.length) + statCard('Em produção', producao.length) + statCard('Pronto', prontos.length) + '</div>';
+
+    body += '<div class="grid grid-2 section">';
+    body += '<section class="card"><div class="card-head"><h2>Próximos 14 dias</h2><a class="btn btn-sm btn-ghost" href="#/conteudos?v=calendario">Calendário</a></div>' +
+      (proximos.length ? '<div class="list">' + proximos.slice(0, 7).map(contentRow).join('') + '</div>' :
+        '<div class="empty"><div class="big"></div><p>Nada agendado ainda.</p><a class="btn btn-primary btn-sm" href="#/fluxo">Escolher uma ideia</a></div>') + '</section>';
+    body += '<section class="card"><div class="card-head"><h2>Atenção</h2></div>' +
+      (alerts.length ? alerts.map(function (a) {
+        return '<div class="alert ' + a[0] + '"><span class="ico">' + a[1] + '</span><div class="grow"><b>' + esc(a[2]) + '</b><div class="small">' + esc(a[3]) + '</div></div>' + (a[4] ? '<a class="btn btn-sm" href="' + a[4] + '">' + esc(a[5]) + '</a>' : '') + '</div>';
+      }).join('') : '<div class="alert good"><span class="ico"></span><div class="grow"><b>Tudo em dia!</b><div class="small">Calendário com conteúdo, métricas registradas e objetivos variados.</div></div></div>') + '</section>';
+    body += '</div>';
+
+    body += '<div class="grid grid-3 section">';
+    body += '<section class="card"><div class="card-head"><h2>Equilíbrio editorial</h2><span class="tiny muted">últimos ' + base.length + '</span></div><div class="bars">' +
+      LINHAS.map(function (l) { return barRow(l, linhaCount[l] || 0, base.length, mix[l] != null ? mix[l] : null, LINHA_COR[l]); }).join('') +
+      '</div><p class="tiny muted" style="margin-top:12px">O traço mostra a meta definida em Configurações.</p></section>';
+    body += '<section class="card"><div class="card-head"><h2>Formatos mais usados</h2><span class="tiny muted">últimos ' + baseF.length + '</span></div><div class="bars">' +
+      (fmtTotal ? Object.keys(fmtCount).sort(function (a, b) { return fmtCount[b] - fmtCount[a]; }).slice(0, 5).map(function (f) { return barRow(f, fmtCount[f], fmtTotal, null, FORMATO_COR[f]); }).join('') : '<p class="muted">Sem dados ainda.</p>') +
+      '</div></section>';
+    body += '</div>';
+
+    return { title: 'Painel', body: body };
+  };
+
   function statCard(label, value, hint, progress) {
-    return '<div class="card stat"><div class="label">' + esc(label) + '</div><div class="value">' + value + '</div><div class="hint">' + esc(hint) + '</div>' +
+    return '<div class="card stat"><div class="label">' + esc(label) + '</div><div class="value">' + value + '</div>' + (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') +
       (progress != null ? '<div class="progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div>';
   }
 
