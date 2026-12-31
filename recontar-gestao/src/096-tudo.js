@@ -7,7 +7,7 @@
     inicio: 'Início', agenda: 'Agenda',
     'm:marketing': 'Marketing', marketing: 'Visão geral', conteudos: 'Conteúdos', biblioteca: 'Biblioteca',
     'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos',
-    'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Reuniões',
+    'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Reuniões', script: 'Script',
     'm:escritorio': 'Setores', tarefas: 'Central de tarefas',
     'processos/fiscal': 'Fiscal e Tributário', 'processos/dp': 'Departamento Pessoal', 'processos/contabil': 'Contábil', 'processos/societario': 'Societário', 'processos/escritorio': 'Escritório'
   };

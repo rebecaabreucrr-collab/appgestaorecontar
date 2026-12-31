@@ -494,7 +494,8 @@
     ] },
     { k: 'comercial', t: 'Comercial', i: 'brief', pages: [
       { k: 'crm', t: 'CRM', i: 'users' },
-      { k: 'agendamentos', t: 'Reuniões', i: 'calendar' }
+      { k: 'agendamentos', t: 'Reuniões', i: 'calendar' },
+      { k: 'script', t: 'Script', i: 'file' }
     ] },
     { k: 'escritorio', t: 'Setores', i: 'folder', pages: [
       { k: 'tarefas', t: 'Central de tarefas', i: 'check' },
@@ -558,7 +559,7 @@
 
   // O que cada pessoa da equipe pode ver (a gerente vê tudo).
   var PAGE_MOD = { agenda: 'agenda', marketing: 'marketing', conteudos: 'marketing', conteudo: 'marketing', biblioteca: 'marketing', referencia: 'marketing', estudo: 'marketing',
-    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
+    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', script: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
     'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario', 'processos/escritorio': 'compromissos' };
   function podeVer(k) {
     if (CLI) return k === 'documentos' ? CLI.docs : k === 'instalar' ? !LEITURA : !!CLI.fin && PAGE_MOD[k] === 'financeiro';
@@ -2589,6 +2590,12 @@
   // Comercial tem duas páginas: CRM (embutido) e Reuniões (Calendly). O endereço antigo leva para a certa.
   VIEWS.agendamentos = VIEWS.comercial;
   VIEWS.comercial = function (r) { location.replace(r.q.aba === 'agenda' ? '#/agendamentos' : '#/crm'); return { title: '' }; };
+  // Script: item próprio no menu; as partes são desenhadas pelo módulo do CRM.
+  var SCRIPT_IR = { ativa: 'ativa', abordagens: 'abordagem', modelos: 'modelos', objecoes: 'objecoes' };
+  VIEWS.script = function () {
+    if (!RCG.crm) return { title: 'Script', body: '<div class="empty card"><p>O Script não está disponível para o seu usuário.</p></div>' };
+    return { title: 'Script', wide: true, crm: 'script', body: '' };
+  };
   VIEWS.crm = function () {
     if (!RCG.crm) return { title: 'CRM', body: '<div class="empty card"><p>O CRM não está disponível para o seu usuário.</p></div>' };
     return { title: 'CRM', wide: true, crm: 'base', body: '' };
@@ -2619,15 +2626,13 @@
     $('#content').classList.toggle('crm-on', !!on);
     if (!on) { scriptDesenha(); return; }
     // Base (abas do CRM) ou Administração (sem as abas): troca só quando muda.
-    h.classList.toggle('crm-admin', on === 'administracao');
-    if (UI.crmModo !== on) {
-      var ir = (UI.crmModo || on === 'administracao') ? (on === 'administracao' ? 'administracao' : 'relacionamento') : null;
-      UI.crmModo = on;
-      if (ir) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(ir); });
-    }
-    var s = on === 'base' && UI.route.q.s;
-    if (s && s !== UI.crmNb && (s === 'ativa' || s === 'modelos')) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(s === 'ativa' ? 'ativa' : 'modelos'); });
-    else scriptDesenha();
+    h.classList.toggle('crm-admin', on !== 'base');
+    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : UI.scriptS || 'ativa') : '';
+    if (UI.crmModo === on && (!parte || parte === UI.scriptS)) { scriptDesenha(); return; }
+    var ir = parte ? SCRIPT_IR[parte] : on === 'administracao' ? on : UI.crmModo ? 'relacionamento' : '', vez = UI.crmIndo = (UI.crmVez = (UI.crmVez || 0) + 1);
+    UI.crmModo = on; if (parte) UI.scriptS = parte;
+    if (!ir) { UI.crmIndo = 0; return; }
+    UI.crmPronto.then(function () { if (UI.crmIndo !== vez) return; UI.crmIndo = 0; if (window.RCRMNavigateTo) window.RCRMNavigateTo(ir); });
   }
   ACT['cal-refresh'] = function () { api('GET', 'calendly?refresh=1').then(function (r) { S.calendly = r; renderView(); }, fail); };
 
@@ -5236,7 +5241,7 @@
   /* ------------------------------------------------------------------ */
   function pgHref(k, eu) {
     var p = pgByChave(k), rz = p && pgRaiz(p);
-    if (rz && rz.chave === 'script') return '#/crm?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
+    if (rz && rz.chave === 'script') return '#/script?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
     if (rz && rz.chave === 'biblioteca') return '#/biblioteca?f=' + encodeURIComponent(pgTopo(p).chave) + '&c=' + encodeURIComponent(k) + (eu ? '&eu=1' : '');
     return '#/processos/' + encodeURIComponent(k) + (eu ? '?eu=1' : '');
   }
@@ -5701,7 +5706,7 @@
   } };
 
   /* ================================================================== */
-  /* CRM > Script: Prospecção ativa e Modelos em bloco de notas           */
+  /* Script: Prospecção ativa e Modelos em bloco de notas           */
   /* ================================================================== */
   S.modelos = [];
   UI.mdf = { busca: '', seg: '', tipo: '', canal: '' };
@@ -5725,7 +5730,7 @@
     return crmApi('POST', 'script/' + it.key, o).then(mdDe);
   }
   function mdTela(q) {
-    var f = UI.mdf, b = slugify(f.busca), href = function (it) { return '#/crm?s=modelos&n=' + it.key; };
+    var f = UI.mdf, b = slugify(f.busca), href = function (it) { return '#/script?s=modelos&n=' + it.key; };
     var notas = S.modelos.filter(function (m) { return (!f.seg || m.segment === f.seg) && (!f.tipo || m.category === f.tipo) && (!f.canal || m.channel === f.canal) && (!b || slugify([m.titulo, m.conteudo, m.segment].join(' ')).indexOf(b) >= 0); })
       .map(function (m) { return { ent: 'modelos', it: m, href: href(m) }; });
     var x = q.n ? S.modelos.filter(function (m) { return m.key === q.n; })[0] : null, auto = false;
@@ -5733,25 +5738,21 @@
     var prop = function (rot, lista, k) { return '<div class="nb-prop"><span>' + rot + '</span>' + ddBtn(lista, x[k], false, 'data-ent="modelos" data-id="' + x.id + '" data-k="' + k + '"') + '</div>'; };
     return { mount: nbMount, body: '<div class="vista-bar md-bar"><input class="search" type="search" placeholder="Buscar" aria-label="Buscar" data-filter="mdf.busca" value="' + esc(f.busca) + '">' +
       ddFiltro('crm.seg', 'Segmento', 'mdf', 'seg', 'Todos') + ddFiltro('crm.tipo', 'Tipo', 'mdf', 'tipo', 'Todos') + ddFiltro('crm.canal', 'Canal de interação', 'mdf', 'canal', 'Todos') + '</div>' +
-      nbTela({ titulo: 'Modelos', voltar: null, fechar: '#/crm?s=modelos', sozinha: auto, pastas: [], notas: notas, filtros: ' ', filtrado: !!(b || f.seg || f.tipo || f.canal), nova: 'data-act="md-nova"',
+      nbTela({ titulo: 'Modelos', voltar: null, fechar: '#/script?s=modelos', sozinha: auto, pastas: [], notas: notas, filtros: ' ', filtrado: !!(b || f.seg || f.tipo || f.canal), nova: 'data-act="md-nova"',
         aberta: x ? { ent: 'modelos', it: x, rotulo: 'Nome da mensagem', menu: 'data-act="md-del" data-id="' + x.id + '"', icone: 'trash',
           props: '<div class="nb-props nb-tres">' + prop('Segmento', 'crm.seg', 'segment') + prop('Tipo de mensagem', 'crm.tipo', 'category') + prop('Canal principal', 'crm.canal', 'channel') + '</div>' } : null }) };
   }
   ACT['md-nova'] = function (el) {
     el.disabled = true; nbGuarda(); var f = UI.mdf;
     crmApi('POST', 'scripts', { title: '', content: '', segment: f.seg || 'Geral', vertical: f.seg || 'Geral', category: f.tipo || 'Primeiro contato', channel: f.canal || 'WhatsApp' }).then(function (s) {
-      var it = mdItem(s); S.modelos.unshift(it); f.busca = ''; NB.foco = true; go('#/crm?s=modelos&n=' + it.key); setTimeout(function () { NB.nova = { ent: 'modelos', id: it.id }; }, 0);
+      var it = mdItem(s); S.modelos.unshift(it); f.busca = ''; NB.foco = true; go('#/script?s=modelos&n=' + it.key); setTimeout(function () { NB.nova = { ent: 'modelos', id: it.id }; }, 0);
     }, function (e) { el.disabled = false; fail(e); });
   };
   ACT['md-del'] = function (el) {
     var it = byId(S.modelos, el.getAttribute('data-id')); if (!it || !confirm('Excluir “' + nbNome('modelos', it) + '”?')) return;
     if (NB.pend && NB.pend.ent === 'modelos' && NB.pend.id === it.id) { clearTimeout(NB.timer); NB.pend = null; }
-    mdApaga(it).then(function () { NB.nova = 0; if (UI.route.q.n) go('#/crm?s=modelos'); else renderView(); }, fail);
+    mdApaga(it).then(function () { NB.nova = 0; if (UI.route.q.n) go('#/script?s=modelos'); else renderView(); }, fail);
   };
-  function scriptRota(s) { // o endereço acompanha a parte aberta, sem redesenhar
-    if (!UI.route || UI.route.name !== 'crm' || (UI.route.q.s || '') === s) return;
-    history.replaceState(null, '', location.pathname + location.search + '#/crm' + (s ? '?s=' + s : '')); UI.route = parseHash(); UI.lastHash = location.hash;
-  }
   function scriptDesenha() {
     var h = $('#crm-nb'); if (!h) return;
     if (!UI.crmNb || $('#crm-host').hidden) { h.innerHTML = ''; return; }
@@ -5759,18 +5760,22 @@
     var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave('script-ativa'), q.eu);
     h.innerHTML = out.body; if (out.mount) out.mount(h);
   }
-  // O CRM avisa qual parte está aberta.
-  window.RCG_SCRIPT = {
-    mostra: function (s) { UI.crmNb = s; scriptRota(s); if (s !== 'modelos') { scriptDesenha(); return; } mdCarrega().then(function () { if (UI.crmNb === s) scriptDesenha(); }, fail); },
-    esconde: function () { if (!UI.crmNb) return; nbGuarda(); UI.crmNb = ''; scriptRota(''); scriptDesenha(); }
-  };
+  // O CRM avisa qual parte está aberta ('' = uma parte do próprio CRM); o endereço acompanha.
+  window.RCG_SCRIPT = { onde: function (s) {
+    var r = UI.route || {}, nota = s === 'ativa' || s === 'modelos'; if (UI.crmIndo || (r.name !== 'crm' && r.name !== 'script')) return;
+    if (UI.crmNb && UI.crmNb !== s) nbGuarda();
+    UI.crmNb = nota ? s : ''; if (s) UI.scriptS = s;
+    if ((r.name === 'script') !== !!s) { UI.crmModo = s ? 'script' : 'base'; go(s ? '#/script?s=' + s : '#/crm'); }
+    else if (s && r.q.s !== s) { history.replaceState(null, '', location.pathname + location.search + '#/script?s=' + s); UI.route = parseHash(); UI.lastHash = location.hash; }
+    if (s === 'modelos') mdCarrega().then(function () { if (UI.crmNb === s) scriptDesenha(); }, fail); else scriptDesenha();
+  } };
   /* ================================================================== */
   /* Personalizar: aparência, abas, menu e tela inicial                   */
   /* ================================================================== */
   var PAGES = {
     inicio: ['Início', 'home'], agenda: ['Agenda', 'calendar'], marketing: ['Marketing', 'zap'],
     conteudos: ['Conteúdos', 'kanban'], biblioteca: ['Biblioteca', 'bookmark'], financeiro: ['Financeiro', 'money'],
-    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Reuniões', 'calendar'], tarefas: ['Central de tarefas', 'check'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'brief'], equipe: ['Equipe', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
+    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Reuniões', 'calendar'], script: ['Script', 'file'], tarefas: ['Central de tarefas', 'check'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'brief'], equipe: ['Equipe', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
   };
   var BLOCOS = {
     atalhos: ['Atalhos', 'Botões rápidos: novo conteúdo, novo lançamento, importar extrato'],
@@ -5998,7 +6003,7 @@
     inicio: 'Início', agenda: 'Agenda',
     'm:marketing': 'Marketing', marketing: 'Visão geral', conteudos: 'Conteúdos', biblioteca: 'Biblioteca',
     'm:financeiro': 'Financeiro', financeiro: 'Painel financeiro', lancamentos: 'Lançamentos', aportes: 'Aportes e retiradas', investimentos: 'Investimentos',
-    'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Reuniões',
+    'm:comercial': 'Comercial', crm: 'CRM', agendamentos: 'Reuniões', script: 'Script',
     'm:escritorio': 'Setores', tarefas: 'Central de tarefas',
     'processos/fiscal': 'Fiscal e Tributário', 'processos/dp': 'Departamento Pessoal', 'processos/contabil': 'Contábil', 'processos/societario': 'Societário', 'processos/escritorio': 'Escritório'
   };

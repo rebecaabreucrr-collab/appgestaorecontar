@@ -4,7 +4,7 @@
   var PAGES = {
     inicio: ['Início', 'home'], agenda: ['Agenda', 'calendar'], marketing: ['Marketing', 'zap'],
     conteudos: ['Conteúdos', 'kanban'], biblioteca: ['Biblioteca', 'bookmark'], financeiro: ['Financeiro', 'money'],
-    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Reuniões', 'calendar'], tarefas: ['Central de tarefas', 'check'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'brief'], equipe: ['Equipe', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
+    lancamentos: ['Lançamentos', 'list'], aportes: ['Aportes e retiradas', 'users'], investimentos: ['Investimentos', 'brief'], comercial: ['CRM', 'users'], crm: ['CRM', 'users'], agendamentos: ['Reuniões', 'calendar'], script: ['Script', 'file'], tarefas: ['Central de tarefas', 'check'], processos: ['Setores', 'folder'], clientes: ['Clientes', 'brief'], equipe: ['Equipe', 'users'], documentos: ['Documentos', 'folder'], config: ['Ajustes', 'gear']
   };
   var BLOCOS = {
     atalhos: ['Atalhos', 'Botões rápidos: novo conteúdo, novo lançamento, importar extrato'],

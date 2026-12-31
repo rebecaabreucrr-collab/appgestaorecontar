@@ -844,7 +844,7 @@ class RCG_REST {
 		$pick  = function ( $v, $ok, $def ) {
 			return in_array( $v, $ok, true ) ? $v : $def;
 		};
-		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'aportes', 'investimentos', 'comercial', 'crm', 'agendamentos', 'tarefas', 'processos', 'config' );
+		$pages = array( 'inicio', 'agenda', 'marketing', 'conteudos', 'biblioteca', 'financeiro', 'lancamentos', 'aportes', 'investimentos', 'comercial', 'crm', 'agendamentos', 'script', 'tarefas', 'processos', 'config' );
 		$keys  = function ( $list, $ok, $max ) {
 			$out = array();
 			foreach ( is_array( $list ) ? array_slice( $list, 0, $max ) : array() as $x ) {

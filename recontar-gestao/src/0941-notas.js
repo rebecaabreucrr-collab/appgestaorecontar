@@ -522,7 +522,7 @@
   /* ------------------------------------------------------------------ */
   function pgHref(k, eu) {
     var p = pgByChave(k), rz = p && pgRaiz(p);
-    if (rz && rz.chave === 'script') return '#/crm?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
+    if (rz && rz.chave === 'script') return '#/script?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
     if (rz && rz.chave === 'biblioteca') return '#/biblioteca?f=' + encodeURIComponent(pgTopo(p).chave) + '&c=' + encodeURIComponent(k) + (eu ? '&eu=1' : '');
     return '#/processos/' + encodeURIComponent(k) + (eu ? '?eu=1' : '');
   }

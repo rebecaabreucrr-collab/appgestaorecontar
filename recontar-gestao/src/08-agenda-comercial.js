@@ -305,6 +305,12 @@
   // Comercial tem duas páginas: CRM (embutido) e Reuniões (Calendly). O endereço antigo leva para a certa.
   VIEWS.agendamentos = VIEWS.comercial;
   VIEWS.comercial = function (r) { location.replace(r.q.aba === 'agenda' ? '#/agendamentos' : '#/crm'); return { title: '' }; };
+  // Script: item próprio no menu; as partes são desenhadas pelo módulo do CRM.
+  var SCRIPT_IR = { ativa: 'ativa', abordagens: 'abordagem', modelos: 'modelos', objecoes: 'objecoes' };
+  VIEWS.script = function () {
+    if (!RCG.crm) return { title: 'Script', body: '<div class="empty card"><p>O Script não está disponível para o seu usuário.</p></div>' };
+    return { title: 'Script', wide: true, crm: 'script', body: '' };
+  };
   VIEWS.crm = function () {
     if (!RCG.crm) return { title: 'CRM', body: '<div class="empty card"><p>O CRM não está disponível para o seu usuário.</p></div>' };
     return { title: 'CRM', wide: true, crm: 'base', body: '' };
@@ -335,15 +341,13 @@
     $('#content').classList.toggle('crm-on', !!on);
     if (!on) { scriptDesenha(); return; }
     // Base (abas do CRM) ou Administração (sem as abas): troca só quando muda.
-    h.classList.toggle('crm-admin', on === 'administracao');
-    if (UI.crmModo !== on) {
-      var ir = (UI.crmModo || on === 'administracao') ? (on === 'administracao' ? 'administracao' : 'relacionamento') : null;
-      UI.crmModo = on;
-      if (ir) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(ir); });
-    }
-    var s = on === 'base' && UI.route.q.s;
-    if (s && s !== UI.crmNb && (s === 'ativa' || s === 'modelos')) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(s === 'ativa' ? 'ativa' : 'modelos'); });
-    else scriptDesenha();
+    h.classList.toggle('crm-admin', on !== 'base');
+    var parte = on === 'script' ? (SCRIPT_IR[UI.route.q.s] ? UI.route.q.s : UI.scriptS || 'ativa') : '';
+    if (UI.crmModo === on && (!parte || parte === UI.scriptS)) { scriptDesenha(); return; }
+    var ir = parte ? SCRIPT_IR[parte] : on === 'administracao' ? on : UI.crmModo ? 'relacionamento' : '', vez = UI.crmIndo = (UI.crmVez = (UI.crmVez || 0) + 1);
+    UI.crmModo = on; if (parte) UI.scriptS = parte;
+    if (!ir) { UI.crmIndo = 0; return; }
+    UI.crmPronto.then(function () { if (UI.crmIndo !== vez) return; UI.crmIndo = 0; if (window.RCRMNavigateTo) window.RCRMNavigateTo(ir); });
   }
   ACT['cal-refresh'] = function () { api('GET', 'calendly?refresh=1').then(function (r) { S.calendly = r; renderView(); }, fail); };
 

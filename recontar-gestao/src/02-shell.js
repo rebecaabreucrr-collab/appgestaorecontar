@@ -189,7 +189,8 @@
     ] },
     { k: 'comercial', t: 'Comercial', i: 'brief', pages: [
       { k: 'crm', t: 'CRM', i: 'users' },
-      { k: 'agendamentos', t: 'Reuniões', i: 'calendar' }
+      { k: 'agendamentos', t: 'Reuniões', i: 'calendar' },
+      { k: 'script', t: 'Script', i: 'file' }
     ] },
     { k: 'escritorio', t: 'Setores', i: 'folder', pages: [
       { k: 'tarefas', t: 'Central de tarefas', i: 'check' },
@@ -253,7 +254,7 @@
 
   // O que cada pessoa da equipe pode ver (a gerente vê tudo).
   var PAGE_MOD = { agenda: 'agenda', marketing: 'marketing', conteudos: 'marketing', conteudo: 'marketing', biblioteca: 'marketing', referencia: 'marketing', estudo: 'marketing',
-    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
+    financeiro: 'financeiro', lancamentos: 'financeiro', aportes: 'financeiro', investimentos: 'financeiro', extrato: 'financeiro', documento: 'financeiro', crm: 'crm', script: 'crm', agendamentos: 'agendamentos', comercial: 'crm', compromissos: 'compromissos',
     'processos/fiscal': 'setor:fiscal', 'processos/dp': 'setor:dp', 'processos/contabil': 'setor:contabil', 'processos/societario': 'setor:societario', 'processos/escritorio': 'compromissos' };
   function podeVer(k) {
     if (CLI) return k === 'documentos' ? CLI.docs : k === 'instalar' ? !LEITURA : !!CLI.fin && PAGE_MOD[k] === 'financeiro';
