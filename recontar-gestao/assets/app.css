@@ -1352,5 +1352,8 @@ input[type="text"].cel-preco { width: 104px; min-height: 34px; padding: 4px 8px;
 .nb-foto { display: block; max-width: min(100%, 460px); max-height: 420px; border-radius: 12px; margin: 6px 0; cursor: pointer; } .nb-arq { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 12px; margin: 3px 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 14px; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; } .nb-arq::before { content: ""; flex: none; width: 13px; height: 16px; border: 1.8px solid var(--brand-fg); border-radius: 3px; }
 @media (max-width: 760px) { .nb-nota .campos { grid-template-columns: 1fr 1fr; } }
 .campos .dd .chip { display: block; line-height: 24px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .campos .dd .chip.dot::before { display: inline-block; margin-right: 6px; vertical-align: 1px; }
-.grid.mk-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 700px) { .grid.mk-tres { gap: 10px; } .mk-tres .stat { padding: 12px; } }
+.grid.mk-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.mk-n { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-top: 3px solid #257de0; border-radius: 14px; background: var(--surface); color: var(--text); text-decoration: none; } .mk-n:hover { text-decoration: none; background: var(--surface-2); } .mk-n.c { border-top-color: #e8892b; } .mk-n.d { border-top-color: #12a67c; }
+.mk-n span { font-size: 13px; font-weight: 600; color: var(--muted); } .mk-n strong { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; } .mk-n small { font-size: 12.5px; color: var(--muted); } .mk-n small.alerta { color: var(--danger); font-weight: 600; }
+@media (max-width: 700px) { .grid.mk-tres { gap: 8px; } .mk-n { padding: 12px 10px 12px 12px; } .mk-n strong { font-size: 24px; } }
+.board { align-items: stretch; min-height: 55vh; }

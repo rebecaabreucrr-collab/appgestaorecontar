@@ -271,25 +271,7 @@
     if (e.target.matches && e.target.matches('input[type="checkbox"][data-check]')) ACT.check(e.target);
   });
 
-  ACT['copy-caption'] = function () {
-    var d = UI.draft;
-    var t = [d.legenda, d.hashtags].map(edParaTexto).filter(function (x) { return String(x || '').trim(); }).join('\n\n');
-    if (!t) { toast('Escreva a legenda primeiro.', true); return; }
-    copyText(t);
-  };
-  ACT['copy-card'] = function (el) {
-    var c = byId(S.conteudos, el.getAttribute('data-id'));
-    if (!c) return;
-    var prev = UI.draft; UI.draft = c;
-    ACT[el.getAttribute('data-what') === 'legenda' ? 'copy-caption' : 'copy-script']();
-    UI.draft = prev;
-  };
-  ACT['copy-script'] = function () {
-    var d = UI.draft;
-    var t = [d.gancho, edParaTexto(d.roteiro), d.cta].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
-    if (!t) { toast('Escreva o roteiro primeiro.', true); return; }
-    copyText(t);
-  };
+
   ACT['save-content'] = function (el) {
     var d = UI.draft;
     if (!d) return;

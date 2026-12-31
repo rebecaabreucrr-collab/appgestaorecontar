@@ -789,7 +789,9 @@
     var body = '<div class="hero"><div><h2>Marketing</h2><p>' + semana.length + ' de ' + meta + ' conteúdos planejados nesta semana · ' + esc(dataLonga) + '</p></div>' +
       '<div class="btn-row"><a class="btn" href="#/conteudo/novo">' + icon('plus') + 'Novo conteúdo</a></div></div>';
 
-    body += '<div class="grid grid-3 section mk-tres">' + statCard('Ideias', ideias.length) + statCard('Em produção', producao.length) + statCard('Pronto', prontos.length) + '</div>';
+    var naEt = function (l, e) { return l.filter(function (c) { return (c.etapa || 'Ideia') === e; }).length; }, rot = naEt(ideias, 'Roteiro'), gra = naEt(producao, 'Gravação'), semDia = prontos.filter(function (c) { return !c.data_planejada; }).length;
+    var quad = function (cor, t, l, sub, alerta) { return '<a class="mk-n ' + cor + '" href="#/conteudos?v=quadro"><span>' + t + '</span><strong>' + l.length + '</strong><small' + (alerta ? ' class="alerta"' : '') + '>' + sub + '</small></a>'; };
+    body += '<div class="grid section mk-tres">' + quad('a', 'Ideias', ideias, rot + ' em roteiro') + quad('c', 'Em produção', producao, gra + ' para gravar') + quad('d', 'Pronto', prontos, semDia ? semDia + ' sem data' : prontos.length ? 'todos com data' : 'nenhum', semDia) + '</div>';
 
     body += '<div class="grid grid-2 section">';
     body += '<section class="card"><div class="card-head"><h2>Próximos 14 dias</h2><a class="btn btn-sm btn-ghost" href="#/conteudos?v=calendario">Calendário</a></div>' +
@@ -841,7 +843,6 @@
       items = et === 'Postado' ? sortByDate(items, 'desc') : sortByDate(items, 'asc');
       var total = items.length;
       var limited = et === 'Postado' && !UI.showAllPosted ? items.slice(0, 8) : items;
-      var idx = ETAPAS.indexOf(et);
       return '<section class="col" data-etapa="' + esc(et) + '"><div class="col-head">' + etapaChip(et, true) + '<span class="count">' + total + '</span>' +
         '<a class="btn btn-ghost btn-icon btn-sm" href="#/conteudo/novo?etapa=' + encodeURIComponent(et) + '" aria-label="Novo em ' + esc(et) + '" style="margin-left:auto">' + icon('plus') + '</a></div>' +
         '<div class="col-body">' + limited.map(function (c) {
@@ -851,12 +852,7 @@
             (et === 'Pronto' ? '<div class="kdate" data-kag="' + c.id + '"><span class="kdate-t">Postar em</span><div class="kdate-in"><input type="date" data-kdate="' + c.id + '" value="' + esc(c.data_planejada || '') + '" aria-label="Dia da postagem">' +
               '<input type="time" data-ktime="' + c.id + '" value="' + esc(/^\d{2}:\d{2}$/.test(c.horario || '') ? c.horario : '') + '" aria-label="Horário da postagem"></div>' +
               '<span class="tiny muted">' + (c.data_planejada && /^\d{2}:\d{2}$/.test(c.horario || '') ? 'Vai para ' + esc(etapaNome('Postado')) + ' sozinho em ' + fmtDateShort(c.data_planejada) + ' às ' + esc(c.horario) : 'Escolha o dia e o horário: no horário ele vai para ' + esc(etapaNome('Postado')) + ' sozinho.') + '</span></div>' : '') +
-            '<div class="foot">' + (et === 'Pronto' ? '<span class="d"></span>' :
-              '<span class="d">' + (et === 'Postado' && c.data_planejada ? 'Postado ' + fmtDateShort(c.data_planejada) : '') + '</span>') +
-            (et === 'Gravação' && (c.roteiro || c.gancho) ? '<button class="btn btn-sm btn-icon btn-ghost" data-act="copy-card" data-what="roteiro" data-id="' + c.id + '" title="Copiar roteiro" aria-label="Copiar roteiro">' + icon('copy') + '</button>' : '') +
-            (et === 'Pronto' && c.legenda ? '<button class="btn btn-sm btn-ghost" data-act="copy-card" data-what="legenda" data-id="' + c.id + '" title="Copiar legenda">' + icon('copy') + 'Legenda</button>' : '') +
-            (idx > 0 && idx < ETAPAS.length - 1 ? '<button class="btn btn-sm" data-act="advance" data-id="' + c.id + '" title="Mover para ' + esc(ETAPAS[idx + 1]) + '">' + esc(ETAPAS[idx + 1]) + icon('next') + '</button>' : '') +
-            '</div></article>';
+            (et === 'Postado' && c.data_planejada ? '<div class="foot"><span class="d">Postado ' + fmtDateShort(c.data_planejada) + '</span></div>' : '') + '</article>';
         }).join('') +
         (total > limited.length ? '<button class="btn btn-sm btn-ghost board-more" data-act="all-posted">Ver todos (' + total + ')</button>' : '') +
         (!total ? '<p class="tiny muted" style="text-align:center;padding:10px 0">Vazio</p>' : '') +
@@ -864,11 +860,10 @@
     }).join('');
 
     var toolbar = contentToolbar(true);
-    var hint = window.matchMedia('(pointer: fine)').matches ? 'Arraste os cartões entre as colunas ou use o botão de avançar.' : 'Segure um cartão por meio segundo e arraste para outra etapa, ou use o botão. Deslize para o lado para ver as etapas.';
     return {
       title: 'Fluxo de produção', wide: true,
       actions: '<a class="btn btn-primary hide-mobile" href="#/conteudo/novo">' + icon('plus') + 'Novo conteúdo</a>',
-      body: toolbar + '<p class="tiny muted" style="margin:-4px 0 10px">' + hint + '</p><div class="board">' + cols + '</div>',
+      body: toolbar + '<div class="board">' + cols + '</div>',
       mount: mountBoard
     };
   };
@@ -932,7 +927,9 @@
     var board = $('.board', root);
     if (!board || !('ontouchstart' in window)) return;
     var timer = null, drag = null, sx = 0, sy = 0, lx = 0, ly = 0, raf = null;
-    function colAt(x, y) { var el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.col') : null; }
+    function colAt(x) { // vale a coluna que está embaixo do dedo na horizontal, mesmo soltando abaixo do último cartão
+      return $all('.col', board).filter(function (c) { var r = c.getBoundingClientRect(); return x >= r.left - 6 && x <= r.right + 6; })[0] || null;
+    }
     function start(card) {
       var r = card.getBoundingClientRect();
       var ghost = card.cloneNode(true);
@@ -948,7 +945,7 @@
     function move(x, y) {
       lx = x; ly = y;
       drag.ghost.style.transform = 'translate(' + (x - drag.dx) + 'px,' + (y - drag.dy) + 'px) rotate(2deg)';
-      var c = colAt(x, y);
+      var c = colAt(x);
       if (c !== drag.col) { if (drag.col) drag.col.classList.remove('drop'); drag.col = c; if (c) c.classList.add('drop'); }
     }
     function loop() {
@@ -1004,12 +1001,7 @@
       toast('Movido para ' + etapaNome(etapa) + (prev === 'Postado' ? '. O evento e o lembrete saíram da agenda.' : '') + (etapa === 'Postado' ? ' Lembrete criado para ' + fmtDate(iso(addDays(parseISO(saved.postado_em || todayISO()), 7))) + ': registrar os resultados.' : ''));
     }).catch(function (e) { c.etapa = prev; renderView(); fail(e); });
   }
-  ACT.advance = function (el) {
-    var c = byId(S.conteudos, el.getAttribute('data-id'));
-    if (!c) return;
-    var i = ETAPAS.indexOf(c.etapa || 'Ideia');
-    if (i < ETAPAS.length - 1) moveTo(c.id, ETAPAS[i + 1]);
-  };
+
   ACT['all-posted'] = function () { UI.showAllPosted = true; renderView(); };
 
   /* ================================================================== */
@@ -1518,25 +1510,7 @@
     if (e.target.matches && e.target.matches('input[type="checkbox"][data-check]')) ACT.check(e.target);
   });
 
-  ACT['copy-caption'] = function () {
-    var d = UI.draft;
-    var t = [d.legenda, d.hashtags].map(edParaTexto).filter(function (x) { return String(x || '').trim(); }).join('\n\n');
-    if (!t) { toast('Escreva a legenda primeiro.', true); return; }
-    copyText(t);
-  };
-  ACT['copy-card'] = function (el) {
-    var c = byId(S.conteudos, el.getAttribute('data-id'));
-    if (!c) return;
-    var prev = UI.draft; UI.draft = c;
-    ACT[el.getAttribute('data-what') === 'legenda' ? 'copy-caption' : 'copy-script']();
-    UI.draft = prev;
-  };
-  ACT['copy-script'] = function () {
-    var d = UI.draft;
-    var t = [d.gancho, edParaTexto(d.roteiro), d.cta].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
-    if (!t) { toast('Escreva o roteiro primeiro.', true); return; }
-    copyText(t);
-  };
+
   ACT['save-content'] = function (el) {
     var d = UI.draft;
     if (!d) return;
