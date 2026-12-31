@@ -129,7 +129,8 @@
   /* tirar e (segurando) mudar a ordem. Tudo no mesmo lugar.             */
   /* Opções salvas em custom.opcoes[lista] = [{t, c}].                   */
   /* ------------------------------------------------------------------ */
-  var OPC_PADRAO = {}, OPC_ADAPT = {}, OPC_NOME = {};
+  // NOMEAR[lista] = [entidade, campo]: a opção pode mudar de nome e o que já usa acompanha. OPC_NORM ajusta o que foi escrito.
+  var OPC_PADRAO = {}, OPC_ADAPT = {}, OPC_NOME = {}, OPC_NORM = {}, OPC_MAX = {}, NOMEAR = {};
   function opcNome(id, t) { return OPC_NOME[id] ? OPC_NOME[id](t) : t; }
   function opcoes(id) {
     if (OPC_ADAPT[id]) return OPC_ADAPT[id].get();
@@ -190,23 +191,29 @@
       else if (mudou) DD_ALVO[alvo].mudou(it, k, v, antes);
       return;
     }
-    if (!ent) { markDirty(); if (mudou && DD_RASCUNHO[UI.draftKey]) DD_RASCUNHO[UI.draftKey](k, v, antes); return; }
+    if (!ent) { if (k === 'referencia_url') refIr(); markDirty(); if (mudou && DD_RASCUNHO[UI.draftKey]) DD_RASCUNHO[UI.draftKey](k, v, antes); return; }
     var body = {}; body[x ? 'extras' : k] = x ? it.extras : v;
     // Campos que acompanham a mudança (ex.: marcar como pago grava a data do pagamento).
     if (mudou && !x && DD_JUNTO[ent]) { var junto = DD_JUNTO[ent](it, k, v, antes); Object.assign(it, junto); Object.assign(body, junto); }
-    api('PUT', ent + '/' + it.id, body).then(function (s) { Object.assign(it, s); if (ent === 'compromissos') gInvalidate(); }, fail);
+    entPut(ent, it.id, body).then(function (s) { Object.assign(it, s); if (ent === 'compromissos') gInvalidate(); }, fail);
   }
   // Mudar o nome de uma categoria ou forma de pagamento: fica junto da cor, e os lançamentos que já usam acompanham.
-  function ddTemNome(lista) { return /^fi\.(cat\.|forma$)/.test(lista); }
+  function ddTemNome(lista, t) { return !!NOMEAR[lista] && !(lista === 'ct.plataformas' && PLAT_NOME[t]) || /^fi\.(cat\.|forma$)/.test(lista); }
+  var FILTROS_NOME = [['gc.tipo', 'gf', 'tipo'], ['ct.objetivos', 'ctaf', 'tipo'], ['crm.seg', 'mdf', 'seg'], ['crm.tipo', 'mdf', 'tipo'], ['crm.canal', 'mdf', 'canal']];
   function ddRenomear() {
     var p = ddPop, inp = p && p.el.querySelector('[data-nome]'); if (!inp || p.mudando) return;
-    var lista = p.lista, ops = opcoes(lista).slice(), i = +inp.getAttribute('data-nome'), de = ops[i] && ops[i].t, para = inp.value.replace(/\s+/g, ' ').trim();
+    var lista = p.lista, ops = opcoes(lista).slice(), i = +inp.getAttribute('data-nome'), de = ops[i] && ops[i].t, para = inp.value.replace(/\s+/g, ' ').trim(); if (para && OPC_NORM[lista]) para = OPC_NORM[lista](para);
     if (!de || !para || para === de) return;
     if (ops.some(function (o, j) { return j !== i && o.t.toLowerCase() === para.toLowerCase(); })) { inp.value = de; toast('Já existe uma opção com esse nome.', true); return; }
     p.mudando = true;
-    var k = lista === 'fi.forma' ? 'forma' : 'categoria', usa = lancs().filter(function (l) { return l[k] === de && (k === 'forma' || listaCat(l) === lista); });
+    var k = lista === 'fi.forma' ? 'forma' : 'categoria', usa = NOMEAR[lista] ? [] : lancs().filter(function (l) { return l[k] === de && (k === 'forma' || listaCat(l) === lista); });
     ops[i] = { t: para, c: ops[i].c };
     opcSalvar(lista, ops).then(function () {
+      if (NOMEAR[lista]) {
+        if (!(OPC_ADAPT[lista] || {}).uso && !opcoes(lista).some(function (o) { return o.t === para; })) return;
+        FILTROS_NOME.forEach(function (f) { if (f[0] === lista && UI[f[1]] && UI[f[1]][f[2]] === de) UI[f[1]][f[2]] = para; });
+        return nomearUsos(lista, de, para).then(function (n) { toast('Nome mudado' + (n ? ' em ' + n + (n === 1 ? ' item' : ' itens') : '') + '.'); });
+      }
       if (!opcoes(lista).some(function (o) { return o.t === para; })) return; // não gravou: o aviso já apareceu
       if (UI.draftKey === '~lanc' && UI.draft && UI.draft[k] === de) UI.draft[k] = para;
       if (k === 'categoria' && UI.lan.cat === de) UI.lan.cat = para;
@@ -228,15 +235,15 @@
     var todas = opcoes(lista); // as padrão vêm de uma função: pegar uma vez só para os números baterem
     var ops = todas.filter(function (o) { return !q || opcNome(lista, o.t).toLowerCase().indexOf(q) >= 0; });
     var existe = todas.some(function (o) { return opcNome(lista, o.t).toLowerCase() === q; });
-    var grupo = '';
+    var grupo = '', uso = !!(OPC_ADAPT[lista] && OPC_ADAPT[lista].uso);
     p.el.querySelector('.dd-lista').innerHTML = ops.map(function (o) {
       var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
       grupo = o.g;
       return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
-        '<button type="button" class="dd-cor" data-i="' + i + '" title="' + (ddTemNome(lista) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (ddTemNome(lista) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
+        '<button type="button" class="dd-cor' + (uso ? ' dd-lapis' : '') + '" data-i="' + i + '" title="' + (uso ? 'Editar' : ddTemNome(lista, o.t) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (uso ? 'Editar ' : ddTemNome(lista, o.t) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '"' + (uso ? '>' + icon('pen') : ' style="background:' + corVar(o.c) + '">') + '</button>' +
         '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(opcNome(lista, o.t)) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
-          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista) ? '<input type="text" class="dd-nome" maxlength="60" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
+          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista, o.t) ? '<input type="text" class="dd-nome" maxlength="' + (OPC_MAX[lista] || 60) + '" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
     }).join('') + (q && !existe && !p.el.classList.contains('dd-fixa') ? '<button type="button" class="dd-criar">' + icon('plus') + 'Criar “' + esc(p.el.querySelector('.dd-busca').value.trim()) + '”</button>' : '') +
       (!ops.length && !q ? '<p class="tiny muted" style="padding:6px 10px">Nenhuma opção ainda. Escreva acima para criar.</p>' : '');
   }
@@ -246,7 +253,7 @@
     var el = document.createElement('div');
     el.className = 'dd-pop';
     var fixa = LEITURA || (OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa);
-    el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
+    el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : (OPC_ADAPT[btn.getAttribute('data-lista')] || {}).uso ? ' dd-uso' : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
       (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
     document.body.appendChild(el);
@@ -258,7 +265,7 @@
     var busca = el.querySelector('.dd-busca');
     if (window.matchMedia('(pointer: fine)').matches) busca.focus();
     busca.addEventListener('input', ddDesenhar);
-    busca.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var c = el.querySelector('.dd-criar'); if (c) c.click(); } });
+    busca.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var c = el.querySelector('.dd-criar'), o = el.querySelectorAll('.dd-esc'); if (c) c.click(); else if (o.length === 1 && busca.value.trim() && !o[0].closest('.dd-op').classList.contains('on')) o[0].click(); } });
     el.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
       var lista = ddPop.lista, ops = opcoes(lista).slice(), i = +t.getAttribute('data-i');
@@ -268,8 +275,9 @@
         else { ddAplicar(btn, v); ddFechar(ddRe(btn)); }
       } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(ddRe(btn)); }
       else if (t.classList.contains('dd-criar')) {
-        var nome = busca.value.trim().slice(0, 60), usadas = ops.map(function (o) { return o.c; });
-        var ad = OPC_ADAPT[lista];
+        var nome = busca.value.trim().slice(0, OPC_MAX[lista] || 60), usadas = ops.map(function (o) { return o.c; });
+        var ad = OPC_ADAPT[lista]; if (OPC_NORM[lista]) nome = OPC_NORM[lista](nome); if (nome.length < 2 && OPC_NORM[lista]) return;
+        if (ops.some(function (o) { return o.t.toLowerCase() === nome.toLowerCase(); })) { busca.value = ''; ddDesenhar(); toast('Já existe uma opção com esse nome.', true); return; }
         if (ad && ad.criar) { ad.criar(nome, el, function (v) { if (ddPop && ddPop.btn === btn) { ddAplicar(btn, v); ddFechar(ddRe(btn)); } }); return; } // a lista pergunta mais alguma coisa antes de criar
         var cor = CORES.filter(function (c) { return usadas.indexOf(c) < 0; })[0] || CORES[ops.length % CORES.length];
         ops.push({ t: nome, c: cor }); busca.value = '';
@@ -312,7 +320,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ddPop) { e.stopPropagation(); ddFechar(); } }, true);
   window.addEventListener('hashchange', function () { ddFechar(); });
 
-  /* Etiquetas dos conteúdos: o menu suspenso usa as mesmas listas e cores da Biblioteca > Etiquetas. */
+  /* Etiquetas dos conteúdos (listas e cores das configurações): criar, mudar o nome, a cor e a ordem é no próprio menu. */
   function etiquetaAdapt(g, global, cores) {
     return {
       get: function () { return global().map(function (t) { return { t: t, c: cores()[t] || 'gray' }; }); },

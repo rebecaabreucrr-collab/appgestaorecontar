@@ -672,6 +672,7 @@
     if (out.mount) out.mount(c);
     crmHost(out.crm || false);
     $all('.title-input', c).forEach(autoGrow);
+    $all('.setor-abas [aria-pressed=true]', c).forEach(function (b) { var n = b.closest('.setor-abas'), x = b.getBoundingClientRect(), y = n.getBoundingClientRect(); n.scrollLeft += x.left - y.left - (y.width - x.width) / 2; });
     window.scrollTo(0, navigated ? 0 : y);
     if (UI.docAbrir) { UI.docAbrir = false; docJanela(); } else docPinta();
   }
@@ -1207,13 +1208,12 @@
     var extras = tabCols('conteudos', TAB_DEFS.conteudos || []).filter(function (c) { return c.extra; }).map(function (c) {
       return '<div class="field"><span class="field-label">' + esc(c.t) + '</span>' + ddBtn('x.conteudos.' + c.k, (d.extras || {})[c.k], false, 'data-draft="extras" data-x="' + esc(c.k) + '"') + '</div>';
     }).join('');
-    return '<div class="btn-row" style="margin-bottom:12px"><button class="btn btn-sm" data-act="copy-script">' + icon('copy') + 'Copiar roteiro</button>' +
-      '<button class="btn btn-sm" data-act="ct-dup">' + icon('copy') + 'Duplicar</button></div>' +
+    return '<div class="btn-row" style="margin-bottom:12px"><button class="btn btn-sm" data-act="ct-dup">' + icon('copy') + 'Duplicar</button></div>' +
       '<div class="form-grid">' + inputField('Título', 'titulo', 'text', { full: true }) +
       dd('Etapa', 'ct.etapa', 'etapa') + inputField('Data', 'data_planejada', 'date') + inputField('Horário', 'horario', 'time') +
       dd('Plataformas', 'ct.plataformas', 'plataformas', true) + dd('Perfis', 'ct.perfis', 'perfis', true) + dd('Formato', 'ct.formatos', 'formatos', true) +
       dd('Linha editorial', 'ct.linha_editorial', 'linha_editorial') + dd('Objetivos', 'ct.objetivos', 'objetivos', true) + extras +
-      inputField('Gancho', 'gancho', 'textarea', { full: true, rows: 2 }) + inputField('Observações', 'observacoes', 'textarea', { full: true, rows: 4 }) + '</div>';
+      cbxCampo('gancho', 'Gancho', 'Escolher ou escrever') + caixa('observacoes', 'Observações') + '</div>';
   }
   ACT['ct-abrir'] = function (el) {
     var c = byId(S.conteudos, el.getAttribute('data-id'));
@@ -1222,6 +1222,7 @@
     openSheet(c.titulo || 'Conteúdo', ctForm(),
       '<button class="btn btn-danger" data-act="ct-del" style="margin-right:auto">Excluir</button><a class="btn" href="#/conteudo/' + c.id + '" data-act="close-sheet-nav">' + icon('ext') + 'Abrir completo</a>' +
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="ct-save">Salvar</button>', function () { UI.draft = null; UI.draftKey = null; });
+    caixasMount($('.overlay'));
   };
   ACT['ct-save'] = function (el) {
     var d = UI.draft;
@@ -1331,8 +1332,7 @@
       (nx ? '<button class="btn btn-primary btn-sm ed-next" data-act="next-etapa">' + esc(nx[1]) + icon('next') + '</button>' : et === 'Postado' ? '<span class="tiny muted">' + esc(etapaNome('Postado')) + (d.postado_em ? ' em ' + fmtDate(d.postado_em) : '') + '</span>' : '') + '</div>';
     // Como um documento, um embaixo do outro, em qualquer etapa (antes: abas Planejamento / Roteiro / Resultados).
     var inner = '<section class="card" id="sec-plan"><h2 style="margin-bottom:12px">Planejamento</h2>' + editorPlan(d) + '</section>' +
-      '<section class="card section" id="sec-roteiro"><h2 style="margin-bottom:4px">Roteiro</h2>' +
-      (idx === 0 ? '<p class="tiny muted" style="margin:0 0 12px">Ao começar a escrever o gancho, o roteiro ou o CTA, o post vai sozinho para a etapa <b>' + esc(etapaNome('Roteiro')) + '</b> no fluxo de produção.</p>' : '<div style="height:8px"></div>') +
+      '<section class="card section" id="sec-roteiro"><h2 style="margin-bottom:12px">Roteiro</h2>' +
       editorRoteiro(d) + '</section>' +
       '<section class="card section" id="sec-legenda"><h2 style="margin-bottom:12px">Legenda e hashtags</h2>' + editorLegenda(d) + '</section>' +
       (temResult ? '<section class="card section" id="sec-result"><h2 style="margin-bottom:12px">Resultados</h2>' + resultReminder(d) + editorResult(d) + '</section>' : '');
@@ -1342,13 +1342,14 @@
       inner +
       '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : (isNew ? 'Novo conteúdo' : 'Salvo')) + '</span>' +
       '<button class="btn" data-act="back-flow">Fechar</button><button class="btn btn-primary" data-act="save-content">Salvar</button></div>' +
-      '</div>' + editorAside(d, isNew) + '</div>';
+      '</div></div>';
 
     // Links antigos (?tab=roteiro, ?tab=result) levam direto à parte certa do documento.
     var ir = r.q.tab === 'result' ? 'sec-result' : (r.q.tab === 'roteiro' || r.q.tab === 'legenda' || r.q.sec === 'roteiro' || r.q.roteiro === '1') ? 'sec-' + (r.q.tab === 'legenda' ? 'legenda' : 'roteiro') : '';
     return { title: isNew ? 'Novo conteúdo' : 'Conteúdo', back: '#/conteudos?v=quadro', body: body,
       // Depois do desenho (o app volta a rolagem ao lugar antigo ao redesenhar), por isso o setTimeout.
       mount: function (root) {
+        caixasMount(root);
         var alvo = ir && UI._edIr !== r.raw ? ir : (UI.scrollTo ? 'sec-' + UI.scrollTo : '');
         UI._edIr = r.raw; UI.scrollTo = null;
         var el = alvo && $('#' + alvo, root);
@@ -1372,11 +1373,14 @@
   function flushIdeia() { if (ideiaPend) { ideiaPend = false; clearTimeout(ideiaTimer); ideiaParaRoteiro(); } }
   document.addEventListener('input', function (e) {
     var b = e.target && e.target.getAttribute && e.target.getAttribute('data-bind');
-    if (!b || ['gancho', 'roteiro', 'cta'].indexOf(b) < 0 || !UI.draftKey || UI.draftKey.indexOf('c:') !== 0) return;
+    if (b) ideiaAgenda(b);
+  });
+  function ideiaAgenda(k) {
+    if (['gancho', 'roteiro', 'cta'].indexOf(k) < 0 || !UI.draftKey || UI.draftKey.indexOf('c:') !== 0) return;
     clearTimeout(ideiaTimer);
     ideiaPend = true;
     ideiaTimer = setTimeout(function () { ideiaPend = false; ideiaParaRoteiro(); }, 600);
-  });
+  }
 
   var NEXT = { 'Ideia': ['Roteiro', 'Criar roteiro'], 'Roteiro': ['Gravação', 'Ir para Gravação'], 'Gravação': ['Edição', 'Ir para Edição'], 'Edição': ['Pronto', 'Pronto para postar'], 'Pronto': ['Postado', 'Marcar como postado'] };
   function resultReminder(d) {
@@ -1429,13 +1433,6 @@
       '<span class="ed-n">' + n + '</span><span class="ed-t">' + esc(title) + '</span><span class="ed-s">' + esc(open ? '' : sum) + '</span><span class="ed-c">' + icon(open ? 'up' : 'down') + '</span></button>' +
       (open ? '<div class="ed-body">' + inner + '</div>' : '') + '</section>';
   }
-  function editorAside(d, isNew) {
-    var tips = tipFor(d);
-    return '<aside>' +
-      (tips ? '<div class="card"><h3 style="margin-bottom:8px">Dica</h3><div class="small">' + tips + '</div></div>' : '') + '</aside>';
-  }
-
-  ACT['ig-tipo'] = function (el) { UI.draft.ig_tipo = el.getAttribute('data-val'); markDirty(); renderView(); };
   ACT.sec = function (el) { var id = el.getAttribute('data-sec'); UI.sec[id] = !UI.sec[id]; renderView(); };
   ACT['set-etapa'] = function (el) {
     var v = el.getAttribute('data-val');
@@ -1447,20 +1444,6 @@
   };
   /** "Criar roteiro": move a ideia para Roteiro (já salva) e abre a seção de roteiro na mesma página. */
   ACT['to-roteiro'] = function () { ACT['next-etapa'](); };
-  ACT['to-roteiro-old'] = function () {
-    var d = UI.draft;
-    if (!String(d.titulo || '').trim()) { toast('Dê um título à ideia primeiro.', true); var ti = $('.title-input'); if (ti) ti.focus(); return; }
-    d.etapa = 'Roteiro';
-    UI.sec.roteiro = true; UI.sec.plan = false; UI.scrollTo = 'roteiro';
-    if (d.id) {
-      api('PUT', 'conteudos/' + d.id, { etapa: 'Roteiro' }).then(function (saved) {
-        var c = byId(S.conteudos, d.id); if (c) c.etapa = saved.etapa;
-        toast('Movido para Roteiro. Agora é só escrever ');
-      }, fail);
-    } else { markDirty(); }
-    renderView();
-  };
-
   /** Link "adicionar evento" do Google Agenda (abre já preenchido, sem login no app). */
   function googleCalLink(d) {
     var day = String(d.data_planejada).replace(/-/g, '');
@@ -1479,61 +1462,23 @@
       '&dates=' + dates + '&details=' + encodeURIComponent(details) + (CFG.timezone ? '&ctz=' + encodeURIComponent(CFG.timezone) : '');
   }
 
-  ACT['perfil-novo'] = function () {
-    var v = String(window.prompt('Digite o @ do perfil do Instagram:', '@') || '').trim().replace(/\s+/g, '');
-    if (!v || v === '@') return;
-    if (v.charAt(0) !== '@') v = '@' + v;
-    UI.draft.perfis = arr(UI.draft.perfis).concat(PERFIS.indexOf(v) >= 0 || arr(UI.draft.perfis).indexOf(v) >= 0 ? [] : [v]);
-    if (PERFIS.indexOf(v) < 0) {
-      api('POST', 'settings', { listas_patch: { perfis: PERFIS.concat([v]) }, listas_base: { perfis: PERFIS.slice() } }).then(function (s) { S.settings = s; applyCustom(); renderView(); }, fail);
-      PERFIS.push(v); PERFIL_COR[v] = ['blue', 'green', 'brown', 'purple', 'orange', 'red', 'yellow'][(PERFIS.length - 1) % 7];
-    }
-    markDirty(); renderView();
-  };
+  function refIr() { var a = $('.ref-ir'), u = UI.draft && UI.draft.referencia_url; if (a) { a.hidden = !u; a.setAttribute('href', u || '#'); } }
   function editorPlan(d) {
-    var dd = function (label, lista, k, multi) { return '<div class="field"><span class="field-label">' + label + '</span>' + ddBtn(lista, d[k], multi, 'data-draft="' + k + '"') + '</div>'; };
-    return '<div class="form-grid">' +
+    var dd = function (label, lista, k, multi, extra, v) { return '<div class="field"><span class="field-label">' + label + '</span>' + ddBtn(lista, v || d[k], multi, 'data-draft="' + k + '"' + (extra || '')) + '</div>'; };
+    return '<div class="form-grid plan-grid">' +
       dd('Plataformas', 'ct.plataformas', 'plataformas', true) + dd('Perfil do Instagram', 'ct.perfis', 'perfis', true) +
-      dd('Formato', 'ct.formatos', 'formatos', true) + dd('Linha editorial', 'ct.linha_editorial', 'linha_editorial') +
-      (arr(d.plataformas).indexOf('INSTAGRAM') >= 0 ? '<div class="field full"><span class="field-label">No Instagram</span><div class="chips">' +
-        [['normal', 'Postado normal'], ['teste', 'Reels de teste']].map(function (o) { return '<button type="button" class="toggle" aria-pressed="' + ((d.ig_tipo || 'normal') === o[0]) + '" data-act="ig-tipo" data-val="' + o[0] + '">' + o[1] + '</button>'; }).join('') +
-        '</div><div class="help">Reels de teste aparece primeiro para quem não te segue; depois você decide se compartilha com os seguidores.</div></div>' : '') +
-      dd('Objetivo', 'ct.objetivos', 'objetivos', true) +
-      inputField('Referência / inspiração (link)', 'referencia_url', 'url', { full: true, placeholder: 'https://www.instagram.com/p/…' }) +
-      inputField('Observações', 'observacoes', 'textarea', { full: true, placeholder: 'Ideias soltas, fontes, como gravar…' }) +
-      '</div>';
+      dd('Formato', 'ct.formatos', 'formatos', true) + dd('No Instagram', 'ct.ig', 'ig_tipo', false, ' data-cheio="1"', d.ig_tipo || 'normal') +
+      dd('Linha editorial', 'ct.linha_editorial', 'linha_editorial') + dd('Objetivo', 'ct.objetivos', 'objetivos', true) +
+      dd('Referência <a class="ref-ir" href="' + esc(d.referencia_url || '#') + '" target="_blank" rel="noopener"' + (d.referencia_url ? '' : ' hidden') + '>Abrir</a>', 'ct.ref', 'referencia_url') +
+      caixa('observacoes', 'Observações') + '</div>';
   }
 
   function editorRoteiro(d) {
-    var w = words(d.roteiro) + words(d.gancho) + words(d.cta);
-    var secs = Math.round(w / 2.6);
-    var ctaSug = [];
-    arr(d.objetivos).forEach(function (o) { arr(CTAS[o]).forEach(function (t) { if (ctaSug.indexOf(t) < 0) ctaSug.push(t); }); });
-    if (!ctaSug.length) ctaSug = CTAS['Educativo'].concat(CTAS['Captação de Lead'].slice(0, 1));
-    return '<div class="form-grid">' +
-      '<div class="field full"><label for="f-gancho">Gancho (primeiros 3 segundos)</label><textarea id="f-gancho" data-bind="gancho" rows="2" placeholder="A frase que faz a pessoa parar de rolar o feed">' + esc(d.gancho) + '</textarea>' +
-      '<div class="btn-row"><button class="btn btn-sm" data-act="pick-hook">' + icon('zap') + 'Escolher do banco de ganchos</button>' +
-      (d.gancho ? '<button class="btn btn-sm btn-ghost" data-act="save-hook">Salvar este gancho no banco</button>' : '') + '</div></div>' +
-      inputField('Roteiro', 'roteiro', 'textarea', { full: true, tall: true, placeholder: 'Desenvolvimento: explique de forma simples, com exemplo e números reais.' }) +
-      '<div class="field full"><div class="pill-note">≈ ' + w + ' palavras · ' + (secs >= 60 ? Math.floor(secs / 60) + 'min ' + (secs % 60) + 's' : secs + 's') + ' de vídeo falado. Reels que retêm costumam ter de 20 a 60 segundos.</div></div>' +
-      inputField('Chamada para ação (CTA)', 'cta', 'textarea', { full: true, rows: 2 }) +
-      '<div class="field full"><span class="field-label">Sugestões de CTA ' + (arr(d.objetivos).length ? '(pelo objetivo escolhido)' : '') + '</span><div class="chips">' +
-      ctaSug.map(function (t) { return '<button class="toggle" data-act="set-cta" data-text="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div></div>' +
-      '<div class="field full"><div class="btn-row"><button class="btn btn-primary" data-act="copy-script">' + icon('copy') + 'Copiar roteiro</button>' +
-      '<span class="tiny muted">Copia gancho + roteiro + CTA, pronto para colar no teleprompter que você usa.</span></div></div>' +
-      '</div>';
+    return '<div class="form-grid">' + cbxCampo('gancho', 'Gancho', 'Escolher ou escrever') + caixa('roteiro', 'Roteiro') + cbxCampo('cta', 'Chamada para ação', 'Escolher ou escrever') + '</div>';
   }
 
   function editorLegenda(d) {
-    var tags = (String(d.hashtags || '').match(/#[\wÀ-ÿ]+/g) || []);
-    return '<div class="form-grid">' +
-      inputField('Legenda', 'legenda', 'textarea', { full: true, tall: true, max: 2200, placeholder: 'Primeira linha = gancho. Depois explique o valor em 2 ou 3 frases e feche com o CTA.' }) +
-      inputField('Hashtags e palavras-chave', 'hashtags', 'textarea', { full: true, rows: 2, placeholder: '#mei #contabilidade …', help: tags.length + ' hashtags · hoje o Instagram favorece 3 a 5 hashtags bem específicas + palavras-chave escritas na legenda.' }) +
-      '<div class="field full"><span class="field-label">Adicionar rápido</span><div class="chips">' +
-      hashtagList().map(function (h) { var on = tags.indexOf(h) >= 0; return '<button class="toggle" aria-pressed="' + on + '" data-act="hashtag" data-val="' + h + '">' + h + '</button>'; }).join('') + '</div></div>' +
-      '<div class="field full"><div class="btn-row"><button class="btn btn-primary" data-act="copy-caption">' + icon('copy') + 'Copiar legenda</button><span class="tiny muted">Copia a legenda com as hashtags, pronta para colar na publicação.</span>' +
-      '<button class="btn" data-act="caption-from-script">Montar legenda a partir do roteiro</button></div></div>' +
-      '</div>';
+    return '<div class="form-grid">' + caixa('legenda', 'Legenda') + caixa('hashtags', 'Hashtags', hashMenu()) + '</div>';
   }
 
   /** Checklist escrito: itens padrão (Configurações) + itens só deste post + anotações livres. */
@@ -1586,18 +1531,6 @@
     return html;
   }
 
-  function tipFor(d) {
-    var o = arr(d.objetivos);
-    if (!d.gancho && (d.etapa === 'Roteiro' || d.etapa === 'Gravação')) return 'Ainda sem gancho. Os 3 primeiros segundos decidem se a pessoa fica: abra com uma <b>dor</b>, um <b>alerta</b> ou uma <b>pergunta</b>.';
-    if (o.indexOf('Captação de Lead') >= 0) return 'Para captar leads, ofereça algo concreto (planilha, checklist) e peça uma <b>palavra nos comentários</b>. Responda cada comentário no direct.';
-    if (o.indexOf('Venda') >= 0) return 'Venda sem parecer venda: mostre um <b>caso real</b> (sem identificar o cliente), o problema e como você resolveu. CTA para o direct ou WhatsApp.';
-    if (o.indexOf('Autoridade') >= 0) return 'Autoridade vem de <b>fonte + opinião</b>: cite a fonte oficial na tela e diga o que você recomenda.';
-    if (o.indexOf('Salvamento') >= 0) return 'Conteúdo salvável é <b>lista, passo a passo ou prazo</b>. Termine com “salva para não esquecer”.';
-    if (d.etapa === 'Postado' && !hasMetrics(d)) return 'Post publicado! Volte em 7 dias e registre as métricas na aba <b>Resultados</b>.';
-    if (arr(d.plataformas).length === 1 && d.plataformas[0] === 'INSTAGRAM' && arr(d.formatos).indexOf('Reels falado') >= 0) return 'Reels falado também funciona no <b>TikTok</b> e no <b>YouTube Shorts</b>. Marque as plataformas e reaproveite.';
-    return '';
-  }
-
   ACT.check = function (el) {
     if (!UI.draft) return;
     UI.draft.checklist = UI.draft.checklist && !Array.isArray(UI.draft.checklist) ? UI.draft.checklist : {};
@@ -1610,17 +1543,9 @@
     if (e.target.matches && e.target.matches('input[type="checkbox"][data-check]')) ACT.check(e.target);
   });
 
-  ACT['set-cta'] = function (el) { UI.draft.cta = el.getAttribute('data-text'); markDirty(); renderView(); };
-  ACT.hashtag = function (el) {
-    var h = el.getAttribute('data-val');
-    var cur = String(UI.draft.hashtags || '');
-    var re = new RegExp('(^|\\s)' + h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)');
-    UI.draft.hashtags = re.test(cur) ? cur.replace(re, ' ').replace(/\s+/g, ' ').trim() : (cur.trim() + ' ' + h).trim();
-    markDirty(); renderView();
-  };
   ACT['copy-caption'] = function () {
     var d = UI.draft;
-    var t = [d.legenda, d.hashtags].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
+    var t = [d.legenda, d.hashtags].map(edParaTexto).filter(function (x) { return String(x || '').trim(); }).join('\n\n');
     if (!t) { toast('Escreva a legenda primeiro.', true); return; }
     copyText(t);
   };
@@ -1633,48 +1558,10 @@
   };
   ACT['copy-script'] = function () {
     var d = UI.draft;
-    var t = [d.gancho, d.roteiro, d.cta].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
+    var t = [d.gancho, edParaTexto(d.roteiro), d.cta].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
     if (!t) { toast('Escreva o roteiro primeiro.', true); return; }
     copyText(t);
   };
-  ACT['caption-from-script'] = function () {
-    var d = UI.draft;
-    if (d.legenda && !confirm('Substituir a legenda atual?')) return;
-    var corpo = linesOf(d.roteiro).slice(0, 3).join('\n\n');
-    d.legenda = [d.gancho || d.titulo, corpo, d.cta].filter(Boolean).join('\n\n');
-    markDirty(); renderView();
-  };
-  ACT['save-hook'] = function () {
-    var t = (UI.draft.gancho || '').trim();
-    if (!t) return;
-    if (S.ganchos.some(function (g) { return g.texto.trim() === t; })) { toast('Esse gancho já está no banco.'); return; }
-    saveItem('ganchos', { texto: t, tipo: 'Curiosidade', origem: 'Meus conteúdos', favorito: false, usos: 1 }).then(function () { toast('Gancho salvo no banco.'); }, fail);
-  };
-  ACT['pick-hook'] = function () {
-    var list = S.ganchos.slice().sort(function (a, b) { return (b.favorito - a.favorito) || (b.usos - a.usos); });
-    var body = '<input type="search" placeholder="Buscar gancho…" id="hook-search" style="margin-bottom:10px">' +
-      '<div class="list" id="hook-list">' + list.map(function (g) {
-        return '<div class="hook" data-text="' + esc(slugify(g.texto)) + '"><div class="txt">' + esc(g.texto) + '<div class="src">' + chip(g.tipo, TIPO_COR[g.tipo]) + ' ' + esc(g.origem || '') + '</div></div>' +
-          '<button class="btn btn-sm btn-primary" data-act="use-hook" data-id="' + g.id + '">Usar</button></div>';
-      }).join('') + '</div>';
-    var ov = openSheet('Banco de ganchos', body);
-    $('#hook-search', ov).addEventListener('input', function (e) {
-      var q = slugify(e.target.value);
-      $all('#hook-list .hook', ov).forEach(function (h) { h.hidden = q && h.getAttribute('data-text').indexOf(q) < 0; });
-    });
-  };
-  ACT['use-hook'] = function (el) {
-    var g = byId(S.ganchos, el.getAttribute('data-id'));
-    if (!g || !UI.draft) return;
-    UI.draft.gancho = g.texto;
-    UI.draft._ganchoId = g.id;
-    markDirty();
-    closeSheet();
-    ideiaParaRoteiro();
-    renderView();
-    toast('Gancho aplicado. Troque o que estiver entre [colchetes].');
-  };
-
   ACT['save-content'] = function (el) {
     var d = UI.draft;
     if (!d) return;
@@ -1792,7 +1679,7 @@
   ACT['ed-mais'] = function () {
     var d = UI.draft, isNew = !d.id;
     var it = function (act, ico, t, href) { return href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + icon(ico) + '<span>' + t + '</span></a>' : '<a href="#" data-act="' + act + '">' + icon(ico) + '<span>' + t + '</span></a>'; };
-    openSheet('Opções', '<div class="menu-grid">' + it('ed-colar', 'copy', 'Colar texto') + it('copy-script', 'copy', 'Copiar roteiro') + it('copy-caption', 'copy', 'Copiar legenda') +
+    openSheet('Opções', '<div class="menu-grid">' + it('ed-colar', 'copy', 'Colar texto') + it('copy-caption', 'copy', 'Copiar legenda') +
       (isNew ? '' : it('dup', 'copy', 'Duplicar')) +
       (d.data_planejada ? it('', 'google', 'Google Agenda', googleCalLink(d)) : '') + (d.referencia_url ? it('', 'ext', 'Referência', d.referencia_url) : '') + (d.link_publicado ? it('', 'ext', 'Ver post', d.link_publicado) : '') +
       (isNew ? '' : it('del-content', 'trash', 'Excluir')) + '</div>');
@@ -1811,56 +1698,7 @@
   /* ================================================================== */
   /* Banco de ganchos                                                     */
   /* ================================================================== */
-  VIEWS.ganchos = function () {
-    var f = UI.gf;
-    var list = S.ganchos.filter(function (g) {
-      return (!f.tipo || g.tipo === f.tipo) && (!f.fav || g.favorito) && (!f.busca || slugify(g.texto + ' ' + g.origem).indexOf(slugify(f.busca)) >= 0);
-    });
-    var groups = {};
-    list.forEach(function (g) { (groups[g.tipo || 'Outros'] = groups[g.tipo || 'Outros'] || []).push(g); });
-    var order = TIPOS_GANCHO.concat(['Outros']).filter(function (t) { return groups[t]; });
-    var toolbar = '<div class="toolbar"><input class="search" type="search" placeholder="Buscar gancho…" data-filter="gf.busca" value="' + esc(f.busca) + '">' +
-      sel('gf.tipo', TIPOS_GANCHO, f.tipo, 'Todos os tipos') +
-      '<label class="toggle" style="cursor:pointer"><input type="checkbox" data-filter="gf.fav"' + (f.fav ? ' checked' : '') + ' style="accent-color:var(--brand)"> Só favoritos</label></div>';
-    var intro = '<div class="alert info" style="margin-bottom:14px"><span class="ico"></span><div class="grow small">O gancho decide se a pessoa assiste. Escolha um, troque o que está entre [colchetes] e toque em <b>Usar</b> para criar um conteúdo com ele. Os mais usados sobem para o topo no editor.</div></div>';
-    var body = toolbar + intro + (order.length ? '<div class="grid grid-2">' + order.map(function (t) {
-      return '<section class="card"><div class="card-head"><h2>' + chip(t, TIPO_COR[t], true) + '</h2><span class="tiny muted">' + groups[t].length + '</span></div><div class="list">' +
-        groups[t].map(function (g) {
-          return '<div class="hook"><button class="star' + (g.favorito ? ' on' : '') + '" data-act="fav-hook" data-id="' + g.id + '" aria-label="Favorito">' + (g.favorito ? '★' : '☆') + '</button>' +
-            '<div class="txt">' + esc(g.texto) + '<div class="src">' + esc(g.origem || '') + (g.usos ? ' · usado ' + g.usos + 'x' : '') + '</div></div>' +
-            '<div class="btn-row" style="flex-wrap:nowrap"><button class="btn btn-sm btn-icon" data-act="copy" data-text="' + esc(g.texto) + '" aria-label="Copiar">' + icon('copy') + '</button>' +
-            '<button class="btn btn-sm btn-icon" data-act="edit-hook" data-id="' + g.id + '" aria-label="Editar">' + icon('pen') + '</button>' +
-            '<a class="btn btn-sm btn-primary" href="#/conteudo/novo?gancho=' + g.id + '">Usar</a></div></div>';
-        }).join('') + '</div></section>';
-    }).join('') + '</div>' : '<div class="empty"><div class="big"></div><p>Nenhum gancho encontrado.</p></div>');
-    return { title: 'Banco de ganchos', actions: '<button class="btn btn-primary" data-act="edit-hook">' + icon('plus') + '<span class="hide-mobile">Novo gancho</span></button>', body: body };
-  };
-  ACT['fav-hook'] = function (el) {
-    var g = byId(S.ganchos, el.getAttribute('data-id'));
-    if (!g) return;
-    saveItem('ganchos', Object.assign({}, g, { favorito: !g.favorito })).then(renderView, fail);
-  };
-  ACT['edit-hook'] = function (el) {
-    var id = el.getAttribute('data-id');
-    var g = id ? clone(byId(S.ganchos, id)) : { texto: '', tipo: 'Curiosidade', origem: 'Meus ganchos', favorito: false, usos: 0 };
-    var prevDraft = UI.draft, prevKey = UI.draftKey;
-    UI.draft = g; UI.draftKey = '~hook';
-    var body = '<div class="form-grid" style="grid-template-columns:1fr">' + inputField('Gancho', 'texto', 'textarea', { rows: 3, placeholder: 'Use [colchetes] para as partes que mudam' }) +
-      inputField('Tipo', 'tipo', 'select', { options: TIPOS_GANCHO, empty: false }) + inputField('Origem', 'origem', 'text', { placeholder: 'De onde veio a ideia' }) + '</div>';
-    var foot = (id ? '<button class="btn btn-danger" data-act="del-hook" data-id="' + id + '" style="margin-right:auto">Excluir</button>' : '') +
-      '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="save-hook-sheet">Salvar</button>';
-    openSheet(id ? 'Editar gancho' : 'Novo gancho', body, foot, function () { UI.draft = prevDraft; UI.draftKey = prevKey; });
-  };
-  ACT['save-hook-sheet'] = function () {
-    var g = UI.draft;
-    if (!String(g.texto || '').trim()) { toast('Escreva o gancho.', true); return; }
-    saveItem('ganchos', g).then(function () { closeSheet(); toast('Gancho salvo.'); renderView(); }, fail);
-  };
-  ACT['del-hook'] = function (el) {
-    if (!confirm('Excluir este gancho?')) return;
-    deleteItem('ganchos', el.getAttribute('data-id')).then(function () { closeSheet(); renderView(); }, fail);
-  };
-
+  VIEWS.ganchos = function () { return bnTela('ganchos'); };
 
   /* ================================================================== */
   /* Métricas                                                            */
@@ -2332,21 +2170,12 @@
         ui: clone(normUI(st.ui)),
         c: normCustom(st.custom),
         dna: clone(S.dna),
-        tags: { perfis: PERFIS.slice(), plataformas: PLATAFORMAS.slice(), formatos: FORMATOS.slice(), linhas: LINHAS.slice(), objetivos: OBJETIVOS.slice(), hashtags: hashtagList(),
-          tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice() }, ren: [],
         ck: {
           antes: CHECKLIST.filter(function (c) { return c.fase !== 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n'),
           depois: CHECKLIST.filter(function (c) { return c.fase === 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n')
         }
       };
     }
-  }
-  function cfgListas(D) {
-    return '<p class="small muted">Toque numa etiqueta para mudar o nome e a cor; segure e arraste para mudar a ordem (os conteúdos que já usam são atualizados). No × remove; para criar, escreva e toque em <b>Adicionar</b>.</p>' +
-      tagEditor('perfis', 'Perfis do Instagram', D.tags.perfis) + tagEditor('plataformas', 'Plataformas', D.tags.plataformas, PLAT_NOME) +
-      tagEditor('formatos', 'Formatos', D.tags.formatos) + tagEditor('linhas', 'Linhas editoriais', D.tags.linhas) +
-      tagEditor('objetivos', 'Objetivos', D.tags.objetivos) + tagEditor('hashtags', 'Hashtags favoritas', D.tags.hashtags) +
-      tagEditor('tipos_gancho', 'Tipos de gancho (Biblioteca)', D.tags.tipos_gancho) + tagEditor('gostei', 'O que gostei (Referências)', D.tags.gostei);
   }
   VIEWS.config = function (r) {
     if (r.q.s && UI.cfgOpen._q !== r.raw) { UI.cfgOpen[r.q.s] = true; UI.cfgOpen._q = r.raw; UI.scrollTo = 'cfg-' + r.q.s; }
@@ -2435,9 +2264,7 @@
     };
     var payload = {
       ui: D.ui, calendly: D.s.calendly, claude_url: D.s.claude_url, marca: D.s.marca, cor: D.s.cor, cor2: D.s.cor2, meta_semanal: D.s.meta_semanal, mix: D.s.mix,
-      listas: { perfis: D.tags.perfis, plataformas: D.tags.plataformas, formatos: D.tags.formatos, linhas: D.tags.linhas, objetivos: D.tags.objetivos, tipos_gancho: D.tags.tipos_gancho, gostei: D.tags.gostei, formas: opcoes('fi.forma').map(function (o) { return o.t; }) },
       custom: D.c,
-      hashtags: D.tags.hashtags,
       checklist: mk(D.ck.antes, 'Antes de postar').concat(mk(D.ck.depois, 'Depois de postar'))
     };
     el.disabled = true;
@@ -2446,8 +2273,8 @@
       S.settings = res[0]; S.dna = res[1];
       applyCustom();
       UI.dirty = false; UI.draftKey = null;
-      return moverEtapasExcluidas(etapasAntes).then(function () { return applyRenames(D.ren); }).then(function (n) {
-        toast('Configurações salvas!' + (n ? ' ' + n + ' item(ns) atualizados com os novos nomes.' : ''));
+      return moverEtapasExcluidas(etapasAntes).then(function () {
+        toast('Configurações salvas!');
         var back = UI.route && UI.route.q.back;
         if (back && back.indexOf('#/') === 0) { go(back); return; }
         render();
@@ -2455,76 +2282,6 @@
     }).catch(fail).then(function () { el.disabled = false; });
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Editor de etiquetas (adicionar, renomear, remover)                   */
-  /* ------------------------------------------------------------------ */
-  function tagEditor(g, label, list, labelMap) {
-    return '<div class="tag-ed" id="tags-' + g + '"><div class="field-label">' + esc(label) + '</div><div class="chips" data-sort="tag:' + g + '" data-sort-axis="x">' + arr(list).map(function (t, i) {
-      return '<span class="tag-chip" data-sort-item>' + '<button type="button" class="tag-name" data-act="tag-open" data-g="' + g + '" data-i="' + i + '" title="Editar nome e cor">' + (COR_MAPS[g] ? '<i class="cor-dot" style="background:' + corVar(tagCor(g, t)) + '"></i>' : '') + esc(labelMap && labelMap[t] ? labelMap[t] : t) + '</button>' +
-        '<button type="button" data-act="tag-del" data-g="' + g + '" data-i="' + i + '" aria-label="Remover" title="Remover">×</button></span>';
-    }).join('') + '</div><div class="tag-add"><input type="text" id="tag-new-' + g + '" data-tag-new="' + g + '" placeholder="' + (g === 'perfis' ? '@novoperfil' : g === 'hashtags' ? '#novahashtag' : 'Nova opção') + '"><button type="button" class="btn btn-sm" data-act="tag-add" data-g="' + g + '">' + icon('plus') + 'Adicionar</button></div></div>';
-  }
-  function tagNorm(g, v) {
-    v = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (!v) return '';
-    if (g === 'perfis') { v = v.replace(/\s/g, ''); if (v.charAt(0) !== '@') v = '@' + v; }
-    if (g === 'hashtags') { v = v.replace(/\s/g, ''); if (v.charAt(0) !== '#') v = '#' + v; }
-    return v;
-  }
-  function tagRefresh(g) {
-    markDirty(); renderView();
-    var i = document.getElementById('tag-new-' + g); if (i && window.matchMedia('(pointer: fine)').matches) i.focus();
-  }
-  ACT['tag-add'] = function (el) {
-    var g = el.getAttribute('data-g'), inp = document.getElementById('tag-new-' + g);
-    var v = tagNorm(g, inp && inp.value);
-    if (!v) { toast('Escreva o nome primeiro.', true); return; }
-    var L = UI.draft.tags[g];
-    if (L.indexOf(v) >= 0) { toast('Já existe.', true); return; }
-    L.push(v); tagRefresh(g);
-  };
-  ACT['tag-del'] = function (el) {
-    var g = el.getAttribute('data-g'), i = +el.getAttribute('data-i'), L = UI.draft.tags[g];
-    if (!confirm('Remover “' + L[i] + '” da lista? O que já usa essa opção continua com ela.')) return;
-    L.splice(i, 1); tagRefresh(g);
-  };
-  ACT['tag-ren'] = function (el) {
-    var g = el.getAttribute('data-g'), i = +el.getAttribute('data-i'), L = UI.draft.tags[g];
-    var v = tagNorm(g, window.prompt('Novo nome para “' + L[i] + '”:', L[i]));
-    if (!v || v === L[i]) return;
-    if (L.indexOf(v) >= 0) { toast('Já existe uma opção com esse nome.', true); return; }
-    UI.draft.ren.push({ g: g, de: L[i], para: v });
-    var cm = UI.draft.c.cores[g];
-    if (cm) { cm[v] = tagCor(g, L[i]); delete cm[L[i]]; }
-    if (g === 'linhas' && UI.draft.s.mix[L[i]] != null) { UI.draft.s.mix[v] = UI.draft.s.mix[L[i]]; delete UI.draft.s.mix[L[i]]; }
-    L[i] = v; tagRefresh(g);
-  };
-  document.addEventListener('keydown', function (e) {
-    var g = e.target && e.target.getAttribute && e.target.getAttribute('data-tag-new');
-    if (g && e.key === 'Enter') { e.preventDefault(); ACT['tag-add'](e.target.nextElementSibling); }
-  });
-  /** Renomear uma etiqueta atualiza os conteúdos que já usavam o nome antigo. */
-  function applyRenames(ren) {
-    if (!arr(ren).length) return Promise.resolve(0);
-    var FIELD = { perfis: 'perfis', plataformas: 'plataformas', formatos: 'formatos', objetivos: 'objetivos', linhas: 'linha_editorial' };
-    var jobs = [];
-    S.conteudos.forEach(function (c) {
-      var ch = {};
-      ren.forEach(function (r) {
-        var f = FIELD[r.g]; if (!f) return;
-        var cur = ch[f] !== undefined ? ch[f] : c[f];
-        if (Array.isArray(cur)) { if (cur.indexOf(r.de) >= 0) ch[f] = cur.map(function (x) { return x === r.de ? r.para : x; }); }
-        else if (cur === r.de) ch[f] = r.para;
-      });
-      if (Object.keys(ch).length) jobs.push(function () { return api('PUT', 'conteudos/' + c.id, ch).then(function (s) { Object.assign(c, s); }); });
-    });
-    S.ganchos.forEach(function (h) {
-      var t = h.tipo;
-      ren.forEach(function (r) { if (r.g === 'tipos_gancho' && t === r.de) t = r.para; });
-      if (t !== h.tipo) jobs.push(function () { return api('PUT', 'ganchos/' + h.id, { tipo: t }).then(function (s) { Object.assign(h, s); }); });
-    });
-    return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return jobs.length; });
-  }
 
   /* ================================================================== */
   /* Google Agenda: eventos de todas as agendas (com as cores do Google)  */
@@ -2849,7 +2606,7 @@
     if (!h) {
       h = document.createElement('div');
       h.id = 'crm-host'; h.className = 'content wide crm-host';
-      h.innerHTML = '<div id="rcrm-root" class="rcrm-app-page"></div>';
+      h.innerHTML = '<div id="rcrm-root" class="rcrm-app-page"></div><div id="crm-nb"></div>';
       $('#content').after(h);
       var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = RCG.crm.css; document.head.appendChild(css);
       window.RCRM = RCG.crm.config;
@@ -2860,7 +2617,7 @@
     }
     h.hidden = !on;
     $('#content').classList.toggle('crm-on', !!on);
-    if (!on) return;
+    if (!on) { scriptDesenha(); return; }
     // Base (abas do CRM) ou Administração (sem as abas): troca só quando muda.
     h.classList.toggle('crm-admin', on === 'administracao');
     if (UI.crmModo !== on) {
@@ -2868,32 +2625,31 @@
       UI.crmModo = on;
       if (ir) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(ir); });
     }
+    var s = on === 'base' && UI.route.q.s;
+    if (s && s !== UI.crmNb && (s === 'ativa' || s === 'modelos')) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(s === 'ativa' ? 'ativa' : 'modelos'); });
+    else scriptDesenha();
   }
   ACT['cal-refresh'] = function () { api('GET', 'calendly?refresh=1').then(function (r) { S.calendly = r; renderView(); }, fail); };
 
   /* ================================================================== */
-  /* Biblioteca: Referências | Ganchos | Fontes | Estudos                  */
+  /* Biblioteca: Referências | abas da equipe | Ganchos | CTAs             */
   /* ================================================================== */
   var GOSTEI = ['Edição', 'Conteúdo', 'Gancho', 'Roteiro', 'Só a legislação', 'Conteúdo legal — adaptar', 'Formato', 'Legenda', 'Áudio / música', 'Capa'];
   function gosteiList() { return arr(S.settings.listas && S.settings.listas.gostei).length ? S.settings.listas.gostei : GOSTEI; }
   function hostOf(u) { return String(u || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]; }
 
-  /** Abas da Biblioteca: Referências e as que a equipe criar são blocos de notas; Ganchos, Etiquetas e CTAs são listas próprias. */
+  /** Abas da Biblioteca: Referências e as que a equipe criar são blocos de notas; Ganchos e CTAs são bancos de textos. */
   function bibBarra(ativa) {
-    var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs'], ['etiquetas', 'Etiquetas']]);
+    var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs']]);
     return '<div class="chips setor-abas">' + abas.map(function (t) { return '<a class="toggle" href="#/biblioteca?f=' + esc(t[0]) + '" aria-pressed="' + (ativa === t[0]) + '">' + esc(t[1]) + '</a>'; }).join('') +
       '<button class="toggle" data-act="pg-pasta" data-pai="biblioteca">' + icon('plus') + 'Nova aba</button></div>';
   }
   VIEWS.biblioteca = function (r) {
     var f = r.q.f || 'referencias', pg = pgByChave(r.q.c || f), out;
-    if (['referencias', 'ganchos', 'etiquetas', 'ctas'].indexOf(f) < 0 && !(pg && pgRaiz(pg).chave === 'biblioteca')) f = 'referencias';
+    if (['referencias', 'ganchos', 'ctas'].indexOf(f) < 0 && !(pg && pgRaiz(pg).chave === 'biblioteca')) f = 'referencias';
     if (f === 'ganchos') out = V_GANCHOS(r);
-    else if (f === 'etiquetas' || f === 'ctas') {
-      // Etiquetas dos conteúdos e Sugestões de CTA (vieram das Configurações).
-      cfgPrepara();
-      out = { actions: '', body: '<section class="card section">' + (f === 'ctas' ? cfgCtas() : cfgListas(UI.draft)) + '</section>' +
-        '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : 'Tudo salvo') + '</span><button class="btn btn-primary" data-act="save-cfg">Salvar</button></div>' };
-    } else out = f === 'referencias' ? viewRefs(r) : pgCaderno(pg, r.q.eu);
+    else if (f === 'ctas') out = bnTela('ctas');
+    else out = f === 'referencias' ? viewRefs(r) : pgCaderno(pg, r.q.eu);
     return { title: 'Biblioteca', wide: f === 'referencias' || !!out.mount, actions: out.actions, back: out.back, mount: out.mount, body: bibBarra(f) + out.body };
   };
 
@@ -2906,11 +2662,9 @@
   }
   function refArquivos(pasta) { return arqFilhos(pasta).reduce(function (n, a) { return n + (a.tipo === 'pasta' ? refArquivos(a.id) : 1); }, 0); }
   function refAberta(x) {
-    var campo = function (rot, k, ph, tipo) { return '<label class="nb-prop"><span>' + rot + '</span><input type="' + (tipo || 'text') + '" data-nb="' + k + '" placeholder="' + ph + '" value="' + esc(x[k] || '') + '"></label>'; };
+    var prop = function (rot, lista, k, multi) { return '<div class="nb-prop"><span>' + rot + '</span>' + ddBtn(lista, x[k], multi, 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"') + '</div>'; };
     return { ent: 'referencias', it: x, menu: 'data-act="ref-menu" data-id="' + x.id + '"',
-      props: '<div class="nb-props">' + campo('Link', 'link', 'https://www.instagram.com/reel/…', 'url') + campo('Perfil', 'criador', '@perfil') +
-        '<div class="nb-prop"><span>O que gostei</span>' + ddBtn('ref.gostei', x.tags, true, 'data-ent="referencias" data-id="' + x.id + '" data-k="tags"') + '</div>' +
-        '<label class="nb-prop"><span>Como adaptar</span><textarea rows="1" data-nb="ideia_adaptada" placeholder="Ideia para o seu conteúdo">' + esc(x.ideia_adaptada || '') + '</textarea></label></div>',
+      props: '<div class="nb-props">' + prop('Link', 'ref.link', 'link') + prop('Perfil', 'ref.perfil', 'criador') + prop('O que gostei', 'ref.gostei', 'tags', true) + prop('Como adaptar', 'ref.adapt', 'ideia_adaptada') + '</div>',
       pe: '<div class="btn-row nb-pe">' + (x.link ? '<a class="btn btn-sm" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + icon('ext') + 'Abrir vídeo</a>' : '') + '<a class="btn btn-sm" href="#/conteudo/novo?ref=' + x.id + '">' + icon('plus') + 'Criar conteúdo</a></div>' };
   }
   function viewRefs(r) {
@@ -4222,7 +3976,8 @@
   /* tirar e (segurando) mudar a ordem. Tudo no mesmo lugar.             */
   /* Opções salvas em custom.opcoes[lista] = [{t, c}].                   */
   /* ------------------------------------------------------------------ */
-  var OPC_PADRAO = {}, OPC_ADAPT = {}, OPC_NOME = {};
+  // NOMEAR[lista] = [entidade, campo]: a opção pode mudar de nome e o que já usa acompanha. OPC_NORM ajusta o que foi escrito.
+  var OPC_PADRAO = {}, OPC_ADAPT = {}, OPC_NOME = {}, OPC_NORM = {}, OPC_MAX = {}, NOMEAR = {};
   function opcNome(id, t) { return OPC_NOME[id] ? OPC_NOME[id](t) : t; }
   function opcoes(id) {
     if (OPC_ADAPT[id]) return OPC_ADAPT[id].get();
@@ -4283,23 +4038,29 @@
       else if (mudou) DD_ALVO[alvo].mudou(it, k, v, antes);
       return;
     }
-    if (!ent) { markDirty(); if (mudou && DD_RASCUNHO[UI.draftKey]) DD_RASCUNHO[UI.draftKey](k, v, antes); return; }
+    if (!ent) { if (k === 'referencia_url') refIr(); markDirty(); if (mudou && DD_RASCUNHO[UI.draftKey]) DD_RASCUNHO[UI.draftKey](k, v, antes); return; }
     var body = {}; body[x ? 'extras' : k] = x ? it.extras : v;
     // Campos que acompanham a mudança (ex.: marcar como pago grava a data do pagamento).
     if (mudou && !x && DD_JUNTO[ent]) { var junto = DD_JUNTO[ent](it, k, v, antes); Object.assign(it, junto); Object.assign(body, junto); }
-    api('PUT', ent + '/' + it.id, body).then(function (s) { Object.assign(it, s); if (ent === 'compromissos') gInvalidate(); }, fail);
+    entPut(ent, it.id, body).then(function (s) { Object.assign(it, s); if (ent === 'compromissos') gInvalidate(); }, fail);
   }
   // Mudar o nome de uma categoria ou forma de pagamento: fica junto da cor, e os lançamentos que já usam acompanham.
-  function ddTemNome(lista) { return /^fi\.(cat\.|forma$)/.test(lista); }
+  function ddTemNome(lista, t) { return !!NOMEAR[lista] && !(lista === 'ct.plataformas' && PLAT_NOME[t]) || /^fi\.(cat\.|forma$)/.test(lista); }
+  var FILTROS_NOME = [['gc.tipo', 'gf', 'tipo'], ['ct.objetivos', 'ctaf', 'tipo'], ['crm.seg', 'mdf', 'seg'], ['crm.tipo', 'mdf', 'tipo'], ['crm.canal', 'mdf', 'canal']];
   function ddRenomear() {
     var p = ddPop, inp = p && p.el.querySelector('[data-nome]'); if (!inp || p.mudando) return;
-    var lista = p.lista, ops = opcoes(lista).slice(), i = +inp.getAttribute('data-nome'), de = ops[i] && ops[i].t, para = inp.value.replace(/\s+/g, ' ').trim();
+    var lista = p.lista, ops = opcoes(lista).slice(), i = +inp.getAttribute('data-nome'), de = ops[i] && ops[i].t, para = inp.value.replace(/\s+/g, ' ').trim(); if (para && OPC_NORM[lista]) para = OPC_NORM[lista](para);
     if (!de || !para || para === de) return;
     if (ops.some(function (o, j) { return j !== i && o.t.toLowerCase() === para.toLowerCase(); })) { inp.value = de; toast('Já existe uma opção com esse nome.', true); return; }
     p.mudando = true;
-    var k = lista === 'fi.forma' ? 'forma' : 'categoria', usa = lancs().filter(function (l) { return l[k] === de && (k === 'forma' || listaCat(l) === lista); });
+    var k = lista === 'fi.forma' ? 'forma' : 'categoria', usa = NOMEAR[lista] ? [] : lancs().filter(function (l) { return l[k] === de && (k === 'forma' || listaCat(l) === lista); });
     ops[i] = { t: para, c: ops[i].c };
     opcSalvar(lista, ops).then(function () {
+      if (NOMEAR[lista]) {
+        if (!(OPC_ADAPT[lista] || {}).uso && !opcoes(lista).some(function (o) { return o.t === para; })) return;
+        FILTROS_NOME.forEach(function (f) { if (f[0] === lista && UI[f[1]] && UI[f[1]][f[2]] === de) UI[f[1]][f[2]] = para; });
+        return nomearUsos(lista, de, para).then(function (n) { toast('Nome mudado' + (n ? ' em ' + n + (n === 1 ? ' item' : ' itens') : '') + '.'); });
+      }
       if (!opcoes(lista).some(function (o) { return o.t === para; })) return; // não gravou: o aviso já apareceu
       if (UI.draftKey === '~lanc' && UI.draft && UI.draft[k] === de) UI.draft[k] = para;
       if (k === 'categoria' && UI.lan.cat === de) UI.lan.cat = para;
@@ -4321,15 +4082,15 @@
     var todas = opcoes(lista); // as padrão vêm de uma função: pegar uma vez só para os números baterem
     var ops = todas.filter(function (o) { return !q || opcNome(lista, o.t).toLowerCase().indexOf(q) >= 0; });
     var existe = todas.some(function (o) { return opcNome(lista, o.t).toLowerCase() === q; });
-    var grupo = '';
+    var grupo = '', uso = !!(OPC_ADAPT[lista] && OPC_ADAPT[lista].uso);
     p.el.querySelector('.dd-lista').innerHTML = ops.map(function (o) {
       var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
       grupo = o.g;
       return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
-        '<button type="button" class="dd-cor" data-i="' + i + '" title="' + (ddTemNome(lista) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (ddTemNome(lista) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
+        '<button type="button" class="dd-cor' + (uso ? ' dd-lapis' : '') + '" data-i="' + i + '" title="' + (uso ? 'Editar' : ddTemNome(lista, o.t) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (uso ? 'Editar ' : ddTemNome(lista, o.t) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '"' + (uso ? '>' + icon('pen') : ' style="background:' + corVar(o.c) + '">') + '</button>' +
         '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(opcNome(lista, o.t)) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
-          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista) ? '<input type="text" class="dd-nome" maxlength="60" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
+          '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista, o.t) ? '<input type="text" class="dd-nome" maxlength="' + (OPC_MAX[lista] || 60) + '" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
     }).join('') + (q && !existe && !p.el.classList.contains('dd-fixa') ? '<button type="button" class="dd-criar">' + icon('plus') + 'Criar “' + esc(p.el.querySelector('.dd-busca').value.trim()) + '”</button>' : '') +
       (!ops.length && !q ? '<p class="tiny muted" style="padding:6px 10px">Nenhuma opção ainda. Escreva acima para criar.</p>' : '');
   }
@@ -4339,7 +4100,7 @@
     var el = document.createElement('div');
     el.className = 'dd-pop';
     var fixa = LEITURA || (OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa);
-    el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
+    el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : (OPC_ADAPT[btn.getAttribute('data-lista')] || {}).uso ? ' dd-uso' : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
       (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
     document.body.appendChild(el);
@@ -4351,7 +4112,7 @@
     var busca = el.querySelector('.dd-busca');
     if (window.matchMedia('(pointer: fine)').matches) busca.focus();
     busca.addEventListener('input', ddDesenhar);
-    busca.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var c = el.querySelector('.dd-criar'); if (c) c.click(); } });
+    busca.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var c = el.querySelector('.dd-criar'), o = el.querySelectorAll('.dd-esc'); if (c) c.click(); else if (o.length === 1 && busca.value.trim() && !o[0].closest('.dd-op').classList.contains('on')) o[0].click(); } });
     el.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
       var lista = ddPop.lista, ops = opcoes(lista).slice(), i = +t.getAttribute('data-i');
@@ -4361,8 +4122,9 @@
         else { ddAplicar(btn, v); ddFechar(ddRe(btn)); }
       } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(ddRe(btn)); }
       else if (t.classList.contains('dd-criar')) {
-        var nome = busca.value.trim().slice(0, 60), usadas = ops.map(function (o) { return o.c; });
-        var ad = OPC_ADAPT[lista];
+        var nome = busca.value.trim().slice(0, OPC_MAX[lista] || 60), usadas = ops.map(function (o) { return o.c; });
+        var ad = OPC_ADAPT[lista]; if (OPC_NORM[lista]) nome = OPC_NORM[lista](nome); if (nome.length < 2 && OPC_NORM[lista]) return;
+        if (ops.some(function (o) { return o.t.toLowerCase() === nome.toLowerCase(); })) { busca.value = ''; ddDesenhar(); toast('Já existe uma opção com esse nome.', true); return; }
         if (ad && ad.criar) { ad.criar(nome, el, function (v) { if (ddPop && ddPop.btn === btn) { ddAplicar(btn, v); ddFechar(ddRe(btn)); } }); return; } // a lista pergunta mais alguma coisa antes de criar
         var cor = CORES.filter(function (c) { return usadas.indexOf(c) < 0; })[0] || CORES[ops.length % CORES.length];
         ops.push({ t: nome, c: cor }); busca.value = '';
@@ -4405,7 +4167,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ddPop) { e.stopPropagation(); ddFechar(); } }, true);
   window.addEventListener('hashchange', function () { ddFechar(); });
 
-  /* Etiquetas dos conteúdos: o menu suspenso usa as mesmas listas e cores da Biblioteca > Etiquetas. */
+  /* Etiquetas dos conteúdos (listas e cores das configurações): criar, mudar o nome, a cor e a ordem é no próprio menu. */
   function etiquetaAdapt(g, global, cores) {
     return {
       get: function () { return global().map(function (t) { return { t: t, c: cores()[t] || 'gray' }; }); },
@@ -4467,7 +4229,7 @@
   listaFixa('ff.ano', finAnos);
   listaFixa('ff.anot', function () { return [['todos', 'Todos']].concat(finAnos()); });
   listaFixa('ff.per', [['ano', 'Ano todo']].concat([1, 2, 3, 4].map(function (n) { return ['t' + n, n + 'º trimestre']; }), MESES.map(function (m, i) { return [pad(i + 1), m.charAt(0).toUpperCase() + m.slice(1)]; })));
-  // "O que eu gostei" também é menu suspenso; a lista é a mesma das Etiquetas.
+  // "O que eu gostei" também é menu suspenso; a lista fica nas configurações.
   OPC_ADAPT['ref.gostei'] = { tirar: true, get: function () { return gosteiList().map(function (t) { return { t: t, c: 'pink' }; }); }, set: function (list) {
     var antes = gosteiList().slice(), n = list.map(function (o) { return o.t; });
     return api('POST', 'settings', { listas_patch: { gostei: n }, listas_base: { gostei: antes } }).then(function (st) { S.settings = st; }, fail);
@@ -4726,12 +4488,12 @@
   /* Setores: pastas                                                      */
   /* ------------------------------------------------------------------ */
   var PI_SETORES = ['fiscal', 'dp', 'contabil', 'societario', 'escritorio'];
-  var PG_FIXAS = { biblioteca: ['marketing', 'Biblioteca'], escritorio: ['escritorio', 'Escritório'] }; // raízes que não precisam de página gravada
+  var PG_FIXAS = { biblioteca: ['marketing', 'Biblioteca'], escritorio: ['escritorio', 'Escritório'], script: ['crm', 'Script'], 'script-ativa': ['crm', 'Prospecção ativa', 'script'] }; // raízes que não precisam de página gravada
   // "sobre-fiscal": aba Sobre o setor (o texto fica na própria página do setor). "biblioteca": raiz das abas criadas na Biblioteca.
   function pgByChave(k) {
     var p = S.paginas.filter(function (x) { return x.chave === k; })[0] || null, m = !p && /^sobre-(.+)$/.exec(k || '');
     if (m) { var rz = pgByChave(m[1]); return rz ? { chave: k, pai: m[1], setor: rz.setor, titulo: 'Sobre o setor', tipo: 'pasta', _de: rz } : null; }
-    return p || (PG_FIXAS[k] ? { chave: k, pai: '', setor: PG_FIXAS[k][0], titulo: PG_FIXAS[k][1], tipo: 'pasta' } : null);
+    return p || (PG_FIXAS[k] ? { chave: k, pai: PG_FIXAS[k][2] || '', setor: PG_FIXAS[k][0], titulo: PG_FIXAS[k][1], tipo: 'pasta' } : null);
   }
   function pgFilhas(k) { return S.paginas.filter(function (p) { return p.pai === k; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0) || a.id - b.id; }); }
   function pgRaiz(p) { var x = p, n = 0; while (x && x.pai && n++ < 20) x = pgByChave(x.pai) || null; return x || p; }
@@ -4952,7 +4714,7 @@
   };
   /* ================================================================== */
   /* Bloco de notas: abas dos setores e da Biblioteca.                    */
-  /* Lista com busca, pastas e notas por ano; a nota já abre escrevendo   */
+  /* Lista com busca, pastas e notas; a nota já abre escrevendo           */
   /* e salva sozinha.                                                     */
   /* ================================================================== */
 
@@ -5031,7 +4793,16 @@
   }
 
   /* ---------- escrever ---------- */
-  function edRoot() { return $('.nb-ed'); }
+  // Pode haver mais de um texto na mesma tela (Conteúdo): vale o que está sendo escrito; sem cursor, o último.
+  var ED_AT = null;
+  function edRoot() {
+    var a = document.activeElement; a = a && a.closest && a.closest('.nb-ed'); if (a) return (ED_AT = a);
+    if (ED_AT && document.contains(ED_AT)) return ED_AT;
+    return (ED_AT = $('.nb-ed'));
+  }
+  function edCaixa() { var r = edRoot(); return r && r.closest('.nb-nota, .ed-caixa'); }
+  function edBarra() { var c = edCaixa(); return c && $('.nb-barra', c); }
+  function edDaqui(el) { var c = el && el.closest('.nb-nota, .ed-caixa'), r = c && $('.nb-ed', c); if (r) ED_AT = r; }
   function edAtual() {
     var s = window.getSelection(), n = s && s.anchorNode, r = edRoot();
     if (!n || !r || !r.contains(n)) return null;
@@ -5222,7 +4993,7 @@
       var s = window.getSelection(), a = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode).closest('.nb-ed a');
       if (!edAtual()) return;
       NB.link = { sel: edGuardaSel(), a: a };
-      var b = $('.nb-barra'); b.classList.add('nb-linkando');
+      var b = edBarra(); b.classList.add('nb-linkando');
       b.insertAdjacentHTML('beforeend', '<div class="nb-lk">' + icon('link') + '<input type="url" inputmode="url" placeholder="Colar o link" aria-label="Link" value="' + esc(a ? a.getAttribute('href') : '') + '"><button type="button" data-act="ed-link" aria-label="Colocar o link">' + icon('check') + '</button><button type="button" data-act="ed-link" data-v="x" aria-label="Fechar">' + icon('x') + '</button></div>');
       $('.nb-lk input').focus(); $('.nb-lk input').select();
     },
@@ -5236,7 +5007,7 @@
     }
   };
   ACT['ed-link'] = function (el) {
-    var L = NB.link, b = $('.nb-barra'), inp = $('.nb-lk input'), u = inp ? inp.value.trim() : '', ed = edRoot(); if (!L || !b) return;
+    edDaqui(el); var L = NB.link, b = edBarra(), inp = $('.nb-lk input'), u = inp ? inp.value.trim() : '', ed = edRoot(); if (!L || !b) return;
     NB.link = null; b.classList.remove('nb-linkando'); $('.nb-lk', b).remove(); ed.focus(); edPoeSel(L.sel);
     if (el && el.getAttribute('data-v') === 'x') return;
     if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^[a-z]+:\/*/i, '');
@@ -5254,7 +5025,8 @@
     if (e.key === 'Enter') { e.preventDefault(); ACT['ed-link'](null); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ACT['ed-link']($('.nb-lk [data-v="x"]')); }
   }, true);
   ACT['ed-fmt'] = function (el) {
-    var r = edRoot(); if (!r) return;
+    edDaqui(el); var r = edRoot(); if (!r) return;
+    if (document.activeElement !== r) r.focus({ preventScroll: true });
     if (!edAtual()) { r.focus(); edCursor(r.lastElementChild, true); }
     ED_FAZ[el.getAttribute('data-k')](); edEstado();
   };
@@ -5274,7 +5046,7 @@
   });
   /** Acende na barra o que vale onde está o cursor. */
   function edEstado() {
-    var b = $('.nb-barra'), el = b && edAtual(); if (!b) return;
+    var b = edBarra(), el = b && edAtual(); if (!b) return;
     var on = {}, t = el && el.getAttribute('data-t'), n = el && window.getSelection().anchorNode; if (n && n.nodeType === 3) n = n.parentNode;
     if (el) { ['bold', 'italic', 'underline', 'strikeThrough'].forEach(function (c, i) { try { on['bius'.charAt(i)] = document.queryCommandState(c); } catch (e) { /* sem suporte */ } }); on.m = !!n.closest('.nb-ed mark'); on.lk = !!n.closest('.nb-ed a'); on[t] = true; if (on.lk) on.u = !!n.closest('.nb-ed u'); }
     $all('button[data-k]', b).forEach(function (x) { x.setAttribute('aria-pressed', !!on[x.getAttribute('data-k')]); });
@@ -5292,6 +5064,19 @@
     var ts = edTextos(el), i = 0; while (i < ts.length && n > ts[i].length) n -= ts[i++].length;
     if (ts[i]) window.getSelection().collapse(ts[i], n); else edCursor(el);
   }
+  // Cada texto tem o próprio desfazer.
+  var HISTS = {};
+  function edHist(ed) {
+    var c = ed.closest('.nb-nota, .ed-caixa'), id = c.classList.contains('ed-caixa') ? 'c:' + (UI.draft && UI.draft.id || 0) + ':' + c.getAttribute('data-campo') : c.getAttribute('data-ent') + c.getAttribute('data-id');
+    var x = edTexto(ed), h = HISTS[id]; if (!h || (h.l[h.i] || {}).x !== x) h = HISTS[id] = { nota: id, l: [{ x: x, c: null }], i: 0, t: 0 };
+    HIST = h;
+  }
+  document.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.nb-ed'); if (r) { ED_AT = r; edHist(r); edDesfaz(); } });
+  /** Leva o texto para onde ele mora: a nota (salva sozinha) ou o conteúdo aberto. */
+  function edGrava(x) {
+    var c = edCaixa(); if (!c) return;
+    if (c.classList.contains('ed-caixa')) caixaPoe(c, x); else { var o = nbItem(); if (o) nbPoe(o, o.campo, x); }
+  }
   function edPasso(x, digitando) {
     var a = Date.now(); if (HIST.l[HIST.i] && HIST.l[HIST.i].x === x) return;
     if (digitando && HIST.junta && HIST.i === HIST.l.length - 1 && a - HIST.t < 2500) HIST.l[HIST.i] = { x: x, c: edOnde() };
@@ -5299,46 +5084,52 @@
     HIST.junta = digitando; edDesfaz();
   }
   function edVolta(d) {
-    var p = HIST.l[HIST.i + d], r = edRoot(), o = nbItem(); if (!p || !r || !o) return;
+    var p = HIST.l[HIST.i + d], r = edRoot(); if (!p || !r) return;
     var de = HIST.l[HIST.i]; HIST.i += d; HIST.junta = false;
     r.innerHTML = edHTML(p.x); edFoto(r); r.focus({ preventScroll: true }); edIr((d < 0 ? de.c && [Math.min(de.c[0], r.children.length - 1), p.c && p.c[0] === de.c[0] ? p.c[1] : 9999] : 0) || p.c || [r.children.length - 1, 9999]);
-    nbPoe(o, o.campo, p.x); edVer(); edDesfaz();
+    edGrava(p.x); edVer(); edDesfaz();
   }
   function edDesfaz() { var m = $('.nb-desf'); if (m) { m.children[0].disabled = !HIST.i; m.children[1].disabled = HIST.i >= HIST.l.length - 1; } }
   ACT['ed-desf'] = function (el) {
     var m = $('.nb-desf'); if (m) { m.remove(); return; }
+    edDaqui(el); edHist(edRoot());
     el.parentNode.insertAdjacentHTML('beforeend', '<div class="nb-desf" role="menu"><button type="button" role="menuitem" data-act="ed-volta" data-v="-1">' + icon('desfaz') + 'Desfazer</button><button type="button" role="menuitem" data-act="ed-volta" data-v="1">' + icon('refaz') + 'Refazer</button></div>'); edDesfaz();
   };
   ACT['ed-volta'] = function (el) { edVolta(+el.getAttribute('data-v')); };
   document.addEventListener('pointerdown', function (e) { var m = $('.nb-desf'); if (m && !(e.target.closest && e.target.closest('.nb-desf, [data-act="ed-desf"]'))) m.remove(); });
 
   /* ---------- compartilhar e concluir ---------- */
-  function nbParaMandar(o) { // o texto como a pessoa lê, sem as marcas
-    var it = byId(S[o.ent], o.id), tit = String(it.titulo || '').trim();
-    var l = String(it[o.campo] || '').split('\n').map(function (x) {
+  function edParaTexto(txt) { // o texto como a pessoa lê, sem as marcas
+    return String(txt || '').split('\n').map(function (x) {
       var b = edLer(x), rec = new Array(edRecuo(b.i) + 1).join('  '); if (b.t === 'hr') return ''; if (b.t === 'tb') return b.cel.map(nbLimpo).join(' | ');
       return rec + (b.t === 'li' ? '• ' : b.t === 'num' ? b.n + '. ' : b.t === 'ck' ? (b.on ? '✓ ' : '○ ') : '') + b.x.split(/(\[[^\]]+\]\(https?:[^)]+\)|https?:\/\/\S+)/).map(function (y, i) { var m = i % 2 && /^\[(.+)\]\((.+)\)$/.exec(y); return m ? nbLimpo(m[1]) + ' (' + m[2] + ')' : i % 2 ? y : /^\s*(.*?)\s*$/.test(y) ? y.match(/^\s*/)[0] + nbSemFmt(y.trim()) + (y.trim() ? y.match(/\s*$/)[0] : '') : y; }).join('');
-    });
-    return { title: tit || nbNome(o.ent, it), text: (tit ? tit + '\n\n' : '') + l.join('\n').trim() };
+    }).join('\n').trim();
   }
-  ACT['nb-envia'] = function () {
-    var o = nbItem(); if (!o) return; var d = nbParaMandar(o);
+  function nbParaMandar(o) {
+    var it = byId(S[o.ent], o.id), tit = String(it.titulo || '').trim();
+    return { title: tit || nbNome(o.ent, it), text: (tit && o.ent !== 'modelos' ? tit + '\n\n' : '') + edParaTexto(it[o.campo]) };
+  }
+  ACT['nb-envia'] = function (el) {
+    var cx = el.closest('.ed-caixa'), o = !cx && nbItem(), d; if (!cx && !o) return;
+    d = cx ? { title: String(UI.draft.titulo || ''), text: edParaTexto(edTexto($('.nb-ed', cx))) } : nbParaMandar(o); if (!d.text) return;
     if (navigator.share && ehCel()) { navigator.share(d).catch(function () { /* desistiu */ }); return; }
-    navigator.clipboard.writeText(d.text).then(function () { toast('Nota copiada.'); }, function () { toast('Não deu para copiar.', true); });
+    navigator.clipboard.writeText(d.text).then(function () { toast('Copiado.'); }, function () { toast('Não deu para copiar.', true); });
   };
   ACT['nb-ok-nota'] = function () { if (document.activeElement) document.activeElement.blur(); window.getSelection().removeAllRanges(); nbGuarda(); };
   // Escrevendo: aparece o "concluir" e, no celular, a barra logo acima do teclado.
-  function nbFoco() { var n = $('.nb-nota[data-ent]'); if (n) n.classList.toggle('escrevendo', !!document.activeElement && n.contains(document.activeElement) && /INPUT|TEXTAREA|DIV/.test(document.activeElement.tagName)); nbTeclado(); }
+  function nbFoco() { $all('.ed-caixa').forEach(function (c) { c.classList.toggle('escrevendo', !!document.activeElement && c.contains(document.activeElement) && document.activeElement !== c && /INPUT|DIV/.test(document.activeElement.tagName)); }); var n = $('.nb-nota[data-ent]'); if (n) n.classList.toggle('escrevendo', !!document.activeElement && n.contains(document.activeElement) && /INPUT|TEXTAREA|DIV/.test(document.activeElement.tagName)); nbTeclado(); }
   document.addEventListener('focusin', nbFoco); document.addEventListener('focusout', function () { setTimeout(nbFoco, 60); });
   function nbTeclado() {
-    var n = $('.nb-aberta .nb-nota'), v = window.visualViewport; if (!n || !v || !ehCel()) return;
-    var z = parseFloat(getComputedStyle($('#content')).zoom) || 1, some = window.innerHeight - v.height > 80;
+    var n = $('.nb-aberta .nb-nota'), v = window.visualViewport, cb = $('.ed-caixa.escrevendo .nb-barra'); if (!v || !ehCel()) return;
+    var z = parseFloat(getComputedStyle($('#content') || document.body).zoom) || 1, some = window.innerHeight - v.height > 80;
+    if (cb) cb.style.bottom = some ? Math.max(8, window.innerHeight - v.offsetTop - v.height + 8) / z + 'px' : '';
+    if (!n) return;
     n.style.top = some ? v.offsetTop / z + 'px' : ''; n.style.height = some ? v.height / z + 'px' : ''; n.classList.toggle('com-teclado', some);
   }
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', function () { nbTeclado(); setTimeout(edVer, 50); }); window.visualViewport.addEventListener('scroll', nbTeclado); }
   /** Mantém a linha do cursor à vista, sem ficar atrás da barra. */
   function edVer() {
-    var el = document.activeElement === edRoot() && edAtual(), b = $('.nb-barra'), rol = $('.nb-aberta .nb-rola'); if (!el || !b) return;
+    var el = document.activeElement === edRoot() && edAtual(), b = edBarra(), rol = $('.nb-aberta .nb-rola'); if (!el || !b) return;
     var q = el.getBoundingClientRect(), y = b.getBoundingClientRect().top - 10, dif = q.bottom - y; if (q.height > 200) return;
     var alvo = rol && getComputedStyle(rol).overflowY === 'auto' ? rol : window, topo = alvo === rol ? rol.getBoundingClientRect().top : 70;
     if (dif > 0) alvo.scrollBy(0, dif); else if (q.top < topo) alvo.scrollBy(0, q.top - topo - 10);
@@ -5346,7 +5137,9 @@
 
   /* ---------- salvar sozinho ---------- */
   var NB = { pend: null, timer: null, em: 0, nova: 0 };
-  function nbItem() { var e = $('.nb-nota[data-ent]'); return e ? { ent: e.getAttribute('data-ent'), id: +e.getAttribute('data-id'), campo: e.getAttribute('data-ent') === 'paginas' ? 'conteudo' : 'por_que' } : null; }
+  function nbCampo(ent) { return ent === 'referencias' ? 'por_que' : 'conteudo'; }
+  function nbItem() { var e = $('.nb-nota[data-ent]'); return e ? { ent: e.getAttribute('data-ent'), id: +e.getAttribute('data-id'), campo: nbCampo(e.getAttribute('data-ent')) } : null; }
+  function nbMarca(ent, it) { return ent === 'paginas' ? it.chave : 'n=' + (ent === 'modelos' ? it.key : it.id); }
   function nbStatus(t) { var s = $('.nb-status'); if (s) s.textContent = t; }
   function nbPoe(o, k, v) {
     var it = byId(S[o.ent], o.id); if (!it || it[k] === v) return;
@@ -5354,13 +5147,13 @@
     it[k] = v;
     NB.pend = NB.pend || { ent: o.ent, id: o.id, d: {} }; NB.pend.d[k] = v;
     nbStatus('Salvando…'); clearTimeout(NB.timer); NB.timer = setTimeout(nbGuarda, 800);
-    var lin = $('.nb-lista [data-nota="' + o.id + '"]'); if (lin) { $('.title', lin).textContent = nbNome(o.ent, it); $('.nb-tr', lin).textContent = nbTrecho(o.ent, it); }
+    var lin = $('.nb-lista [data-nota="' + o.id + '"]'); if (lin) { $('.title', lin).textContent = nbNome(o.ent, it); $('time', lin).textContent = fmtDate(todayISO()); }
   }
-  function edMudou(digitando) { var o = nbItem(), r = edRoot(), x; if (!o || !r) return; x = edTexto(r); edPasso(x, digitando === true); nbPoe(o, o.campo, x); if (digitando === true) edVer(); }
+  function edMudou(digitando) { var r = edRoot(), x; if (!r) return; x = edTexto(r); edPasso(x, digitando === true); edGrava(x); if (digitando === true) edVer(); }
   function nbGuarda() {
     clearTimeout(NB.timer);
     var p = NB.pend; if (!p) return Promise.resolve(); NB.pend = null;
-    return api('PUT', p.ent + '/' + p.id, p.d).then(function (sv) {
+    return entPut(p.ent, p.id, p.d).then(function (sv) {
       var it = byId(S[p.ent], p.id); NB.em = Date.now();
       if (it) { it.updated_at = sv.updated_at; if (!NB.pend) nbStatus('Salvo'); }
     }, function (e) {
@@ -5377,12 +5170,13 @@
   window.addEventListener('hashchange', function () {
     var n = NB.nova; NB.nova = 0; nbGuarda();
     if (!n) return;
-    var it = byId(S[n.ent], n.id); if (!it || location.hash.indexOf(n.ent === 'paginas' ? it.chave : 'n=' + it.id) >= 0) { NB.nova = n; return; }
-    if (!String(it.titulo || '').trim() && !String(it.conteudo || it.por_que || '').trim() && !it.link) deleteItem(n.ent, n.id).then(function () { if ($('.nb')) renderView(); }, function () {});
+    var it = byId(S[n.ent], n.id); if (!it || location.hash.indexOf(nbMarca(n.ent, it)) >= 0) { NB.nova = n; return; }
+    if (!String(it.titulo || '').trim() && !String(it.conteudo || it.por_que || '').trim() && !it.link) (n.ent === 'modelos' ? mdApaga(it) : deleteItem(n.ent, n.id)).then(function () { if ($('.nb')) renderView(); }, function () {});
   });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') nbGuarda(); });
   window.addEventListener('pagehide', function () {
     var p = NB.pend; if (!p) return;
+    if (p.ent === 'modelos') { nbGuarda(); return; }
     try { fetch(CFG.api + p.ent + '/' + p.id, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'X-WP-Nonce': CFG.nonce, 'X-HTTP-Method-Override': 'PUT', 'Content-Type': 'application/json' }, body: JSON.stringify(p.d) }); NB.pend = null; } catch (e) { /* fica para a próxima */ }
   });
 
@@ -5390,50 +5184,47 @@
   UI.nb = { busca: '' };
   function nbSemFmt(t) { for (var i = 0; i < 4; i++) t = t.replace(/(\*\*|\^\^|\+\+|~~|==)(\S|\S.*?\S)\1/g, '$2'); return t.replace(/\*\*|\^\^/g, ''); }
   function nbLimpo(t) { return nbSemFmt(String(t || '').replace(/^\s*(#{2,4}\s+|>\s?|- \[[ x]\]\s?|[-*]\s+|\d+\.\s+)/i, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).replace(/^\||\|\s*$/g, '').replace(/\s*\|\s*/g, ' · ').trim(); }
-  function nbLinhas(ent, it) { return String((ent === 'paginas' ? it.conteudo : it.por_que) || '').split('\n').map(nbLimpo).filter(function (l) { return l && !/^-{3,}$/.test(l); }); }
+  function nbLinhas(ent, it) { return String(it[nbCampo(ent)] || '').split('\n').map(nbLimpo).filter(function (l) { return l && !/^-{3,}$/.test(l); }); }
   function nbNome(ent, it) { return String(it.titulo || '').trim() || trunc(nbLinhas(ent, it)[0] || '', 60) || (it.link ? hostOf(it.link) : '') || 'Nova nota'; }
-  function nbTrecho(ent, it) { var l = nbLinhas(ent, it); if (!String(it.titulo || '').trim()) l.shift(); return trunc(l.slice(0, 2).join(' '), 90) || (it.link ? hostOf(it.link) : 'Sem mais texto'); }
   function nbQtd(n, um, mais) { return n + ' ' + (n === 1 ? um : mais); }
+  function nbBt(a, ic, t, cls) { return '<button type="button" class="' + (cls || '') + '" ' + a + ' aria-label="' + t + '" title="' + t + '">' + icon(ic) + '</button>'; }
+  function edBotoes() { return ED_BARRA.map(function (b) { return b ? nbBt('data-act="ed-fmt" data-k="' + b[0] + '"', 'ed-' + b[0], b[1]) : '<i></i>'; }).join(''); }
   /**
    * o: titulo, voltar {t, href}, menu (atributos do botão ...), pastas [{t, n, href}], notas [{ent, it, href, nome, em}],
    * aberta (nota aberta), extra (html depois das notas), nova e novaPasta (atributos dos botões), mais (botões).
    */
   function nbTela(o) {
-    var q = slugify(UI.nb.busca), notas = (q ? o.todas || o.notas : o.notas).filter(function (n) { return !q || slugify(nbNome(n.ent, n.it) + ' ' + (n.nome || '') + ' ' + (n.it.conteudo || n.it.por_que || '') + ' ' + (n.it.link || '') + ' ' + (n.it.criador || '')).indexOf(q) >= 0; });
+    var q = o.filtros ? '' : slugify(UI.nb.busca), notas = (q ? o.todas || o.notas : o.notas).filter(function (n) { return !q || slugify(nbNome(n.ent, n.it) + ' ' + (n.nome || '') + ' ' + (n.it.conteudo || n.it.por_que || '') + ' ' + (n.it.link || '') + ' ' + (n.it.criador || '')).indexOf(q) >= 0; });
     var d = function (n) { return String(n.it.updated_at || n.it.created_at || '').slice(0, 10); };
     notas.sort(function (a, b) { return d(a) < d(b) ? 1 : d(a) > d(b) ? -1 : (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; });
-    var anos = [], por = {};
-    notas.forEach(function (n) { var a = d(n).slice(0, 4) || 'Sem data'; if (!por[a]) { por[a] = []; anos.push(a); } por[a].push(n); });
     var lista = '<aside class="nb-lista"><div class="nb-cab">' + (o.voltar ? '<a class="nb-volta" href="' + esc(o.voltar.href) + '">' + icon('back') + esc(o.voltar.t) + '</a>' : '') +
       '<div class="nb-tl"><div class="grow"><h2>' + esc(o.titulo) + '</h2><span class="tiny muted">' + nbQtd(o.notas.length, 'nota', 'notas') + (o.pastas.length ? ' · ' + nbQtd(o.pastas.length, 'pasta', 'pastas') : '') + (o.nArq ? ' · ' + nbQtd(o.nArq, 'arquivo', 'arquivos') : '') + '</span></div>' +
       '<button class="btn btn-primary btn-icon" ' + o.nova + ' aria-label="Nova nota" title="Nova nota">' + icon('plus') + '</button>' +
       (o.menu ? '<button class="btn btn-ghost btn-icon" ' + o.menu + ' aria-label="Opções">' + icon('dots') + '</button>' : '') + '</div></div>' +
-      '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>' +
+      (o.filtros || '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>') +
       (o.pastas.length && !q ? '<h3 class="nb-h">Pastas</h3><div class="nb-grupo">' + o.pastas.map(function (p) { return '<a class="nb-pasta" href="' + esc(p.href) + '">' + icon('folder') + '<span class="grow">' + esc(p.t) + '</span><small>' + (p.n || '') + '</small>' + icon('next') + '</a>'; }).join('') + '</div>' : '') +
-      anos.map(function (a) {
-        return '<h3 class="nb-h">' + a + '</h3><div class="nb-grupo">' + por[a].map(function (n) {
-          var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent;
-          return '<a class="nb-it" href="' + esc(n.href) + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><span class="nb-sub"><time>' + fmtDate(d(n)) + '</time><span class="nb-tr">' + esc(nbTrecho(n.ent, n.it)) + '</span></span></a>';
-        }).join('') + '</div>';
-      }).join('') +
-      (!notas.length && (q || !o.pastas.length) && !o.nArq ? '<p class="muted small nb-vazio">' + (q ? 'Nada encontrado.' : 'Nada escrito aqui ainda. Toque em + para começar.') + '</p>' : '') + (q ? '' : o.extra || '') +
-      '<div class="nb-acoes"><button class="btn" ' + o.novaPasta + '>' + icon('folder') + 'Pasta</button>' + (o.mais || '') + '</div></aside>';
+      (notas.length ? (o.pastas.length && !q ? '<h3 class="nb-h">Notas</h3>' : '') + '<div class="nb-grupo nb-notas">' + notas.map(function (n) {
+        var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent;
+        return '<a class="nb-it" href="' + esc(n.href) + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time></a>';
+      }).join('') + '</div>' : '') +
+      (!notas.length && (q || !o.pastas.length) && !o.nArq ? '<p class="muted small nb-vazio">' + (q || o.filtrado ? 'Nada encontrado.' : 'Nada escrito aqui ainda. Toque em + para começar.') + '</p>' : '') + (q ? '' : o.extra || '') +
+      (o.novaPasta ? '<div class="nb-acoes"><button class="btn" ' + o.novaPasta + '>' + icon('folder') + 'Pasta</button>' + (o.mais || '') + '</div>' : '') + '</aside>';
     var n = o.aberta, nota = '<section class="nb-nota nb-sem"><p class="muted">Escolha uma nota ao lado ou crie uma nova.</p></section>';
     if (n) {
-      var bt = function (a, ic, t, cls) { return '<button type="button" class="' + (cls || '') + '" ' + a + ' aria-label="' + t + '" title="' + t + '">' + icon(ic) + '</button>'; };
+      var bt = nbBt;
       nota = '<section class="nb-nota" data-ent="' + n.ent + '" data-id="' + n.it.id + '"><div class="nb-topo"><a class="nb-red nb-fecha" href="' + esc(o.fechar) + '" aria-label="Voltar para ' + esc(o.titulo) + '">' + icon('back') + '</a><span class="nb-meio"></span>' +
-        '<span class="nb-dv">' + bt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer', 'nb-red') + '</span><span class="nb-cap">' + bt('data-act="nb-envia"', 'envia', 'Compartilhar') + bt(n.menu, 'dots', 'Opções da nota') + '</span>' + bt('data-act="nb-ok-nota"', 'check', 'Concluir', 'nb-red nb-pronto') + '</div>' +
-        '<div class="nb-rola"><div class="nb-quando tiny"><time>' + fmtDate(d(n)) + '</time><span class="nb-status" role="status"></span></div>' +
-        (n.nome ? '<div class="nb-tit">' + esc(n.nome) + '</div>' : '<input class="nb-tit" data-nb="titulo" placeholder="Título" aria-label="Título" value="' + esc(n.it.titulo || '') + '">') + (n.props || '') +
-        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.ent === 'paginas' ? n.it.conteudo : n.it.por_que) + '</div>' + (n.pe || '') + '</div>' +
-        '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + ED_BARRA.map(function (b) { return b ? bt('data-act="ed-fmt" data-k="' + b[0] + '"', 'ed-' + b[0], b[1]) : '<i></i>'; }).join('') + '</div></div></section>';
+        '<span class="nb-dv">' + bt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer', 'nb-red') + '</span><span class="nb-cap">' + bt('data-act="nb-envia"', 'envia', 'Compartilhar') + bt(n.menu, n.icone || 'dots', n.icone ? 'Excluir' : 'Opções da nota') + '</span>' + bt('data-act="nb-ok-nota"', 'check', 'Concluir', 'nb-red nb-pronto') + '</div>' +
+        '<div class="nb-rola"><div class="nb-quando tiny"><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time><span class="nb-status" role="status"></span></div>' +
+        (n.nome ? '<div class="nb-tit">' + esc(n.nome) + '</div>' : '<input class="nb-tit" data-nb="titulo" placeholder="' + (n.rotulo || 'Título') + '" aria-label="' + (n.rotulo || 'Título') + '" value="' + esc(n.it.titulo || '') + '">') + (n.props || '') +
+        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.it[nbCampo(n.ent)]) + '</div>' + (n.pe || '') + '</div>' +
+        '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + edBotoes() + '</div></div></section>';
     }
     return '<div class="nb' + (n && !o.sozinha ? ' nb-aberta' : '') + '">' + lista + nota + '</div>';
   }
   function nbMount(root) {
     var ed = $('.nb-ed', root); if (!ed) return;
     edFoto(ed);
-    var o = nbItem(), id = o.ent + o.id, x = edTexto(ed); if (HIST.nota !== id || (HIST.l[HIST.i] || {}).x !== x) HIST = { nota: id, l: [{ x: x, c: null }], i: 0, t: 0 };
+    ED_AT = ed; edHist(ed);
     nbFoco();
     try { document.execCommand('defaultParagraphSeparator', false, 'div'); document.execCommand('styleWithCSS', false, false); } catch (e) { /* sem suporte */ }
     $all('.nb-nota textarea', root).forEach(autoGrow);
@@ -5445,6 +5236,7 @@
   /* ------------------------------------------------------------------ */
   function pgHref(k, eu) {
     var p = pgByChave(k), rz = p && pgRaiz(p);
+    if (rz && rz.chave === 'script') return '#/crm?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
     if (rz && rz.chave === 'biblioteca') return '#/biblioteca?f=' + encodeURIComponent(pgTopo(p).chave) + '&c=' + encodeURIComponent(k) + (eu ? '&eu=1' : '');
     return '#/processos/' + encodeURIComponent(k) + (eu ? '?eu=1' : '');
   }
@@ -5483,7 +5275,7 @@
       back: !past || eu ? fecha : aba ? null : pgHref(F.pai), mount: nbMount,
       body: nbTela({
         titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai) }, fechar: fecha, sozinha: auto, aberta: ab,
-        menu: F._de ? '' : 'data-act="pg-menu" data-k="' + esc(F.chave) + '"',
+        menu: F._de || !F.id ? '' : 'data-act="pg-menu" data-k="' + esc(F.chave) + '"',
         pastas: pgFilhas(F.chave).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave) }; }),
         notas: notas, todas: pgNotas(F.chave, true),
         nova: 'data-act="pg-nota" data-pai="' + esc(F.chave) + '"', novaPasta: 'data-act="pg-pasta" data-pai="' + esc(F.chave) + '"'
@@ -5706,6 +5498,271 @@
     var setor = el.getAttribute('data-setor');
     openSheet('Atividades', '<div class="list" data-sort="ctl:' + setor + '" data-sort-axis="y">' + ctlCols(setor).map(function (c, i) { return '<div class="row" data-sort-item data-act="ctl-col" data-setor="' + setor + '" data-i="' + i + '"><div class="grow"><div class="title">' + esc(c.t) + '</div></div>' + icon('next') + '</div>'; }).join('') + '</div><p class="tiny muted" style="margin-top:10px">Toque para mudar. Segure e arraste para mudar a ordem.</p>',
       '<button class="btn btn-primary" data-act="ctl-col" data-setor="' + setor + '" data-i="-1">' + icon('plus') + 'Atividade</button>');
+  };
+  /* ================================================================== */
+  /* Bancos de textos (ganchos e CTAs), textos do Conteúdo em bloco de    */
+  /* notas e a parte Script do CRM.                                       */
+  /* ================================================================== */
+
+  /* ---------- opções dos menus suspensos ---------- */
+  function semRepetir(l) { var v = {}; return l.filter(function (x) { x = String(x || '').trim(); if (!x || v[x]) return false; return (v[x] = 1); }); }
+  function opcCores(l) { return l.map(function (t, i) { return { t: t, c: CORES[i % CORES.length] }; }); }
+  function linkCurto(u) { return trunc(String(u || '').replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, ''), 44); }
+  function linkNorm(u) { u = String(u || '').trim(); return !u ? '' : /^https?:\/\//i.test(u) ? u : 'https://' + u.replace(/^[a-z]+:\/*/i, ''); }
+  // Links: a lista é o que já foi usado nas referências; escrever um novo já escolhe.
+  function listaLinks(extra) {
+    return { uso: true, get: function () { return semRepetir((extra ? extra() : []).concat(S.referencias.map(function (r) { return r.link; }))).map(function (u) { return { t: u, c: 'gray' }; }); }, set: function () { return Promise.resolve(); },
+      criar: function (nome, el, ok) { var u = linkNorm(nome); if (!/^https?:\/\/[^\s.]+\.\S+$/.test(u)) { toast('Esse link não parece certo.', true); return; } ok(u); } };
+  }
+  OPC_ADAPT['ref.link'] = listaLinks();
+  OPC_ADAPT['ct.ref'] = listaLinks(function () { return [UI.draft && UI.draft.referencia_url]; });
+  OPC_NOME['ref.link'] = linkCurto;
+  OPC_NOME['ct.ref'] = function (u) { var r = S.referencias.filter(function (x) { return x.link === u; })[0]; return r && String(r.titulo || '').trim() ? trunc(r.titulo, 44) : linkCurto(u); };
+  OPC_PADRAO['ref.perfil'] = function () { return opcCores(semRepetir(S.referencias.map(function (r) { return r.criador; }))); };
+  OPC_PADRAO['ref.adapt'] = function () { return opcCores(semRepetir(['Usar o mesmo gancho', 'Usar o mesmo formato', 'Trazer para a contabilidade', 'Contar com um caso real'].concat(S.referencias.map(function (r) { var t = String(r.ideia_adaptada || '').trim(); return t.length <= 120 && t.indexOf('\n') < 0 ? t : ''; })))); };
+  OPC_ADAPT['gc.tipo'] = etiquetaAdapt('tipos_gancho', function () { return TIPOS_GANCHO; }, function () { return TIPO_COR; });
+  OPC_ADAPT['ct.hashtags'] = { get: function () { return hashtagList().map(function (t) { return { t: t, c: 'gray' }; }); }, set: function (l) {
+    return api('POST', 'settings', { hashtags: l.map(function (o) { return o.t; }) }).then(function (st) { S.settings = st; applyCustom(); }, fail);
+  } };
+  listaFixa('ct.ig', [['normal', 'Postado normal'], ['teste', 'Reels de teste']]);
+  OPC_PADRAO['crm.seg'] = function () { return opcCores(semRepetir(['Geral'].concat(S.modelos.map(function (m) { return m.segment; }).sort(function (a, b) { return String(a).localeCompare(String(b), 'pt-BR'); })))); };
+  OPC_PADRAO['crm.tipo'] = function () { return opcCores(semRepetir(['Primeiro contato', 'Follow-up', 'Diagnóstico', 'Pós-reunião', 'Proposta', 'Objeção', 'Reativação', 'Indicação', 'Outro'].concat(S.modelos.map(function (m) { return m.category; })))); };
+  OPC_PADRAO['crm.canal'] = function () { return opcCores(semRepetir(['WhatsApp', 'Instagram', 'E-mail', 'Telefone / roteiro', 'Outro'].concat(S.modelos.map(function (m) { return m.channel; })))); };
+
+  // Como o nome novo entra na lista, e até que tamanho.
+  OPC_NORM['ct.perfis'] = function (v) { v = v.replace(/\s/g, ''); return v.charAt(0) === '@' ? v : '@' + v; };
+  OPC_NORM['ct.hashtags'] = function (v) { return '#' + v.replace(/[^\wÀ-ÿ]/g, ''); };
+  OPC_NORM['ref.link'] = OPC_NORM['ct.ref'] = linkNorm;
+  Object.assign(OPC_MAX, { 'ref.link': 500, 'ct.ref': 500, 'ref.adapt': 280, 'ref.perfil': 120 });
+
+  // Mudou o nome de uma opção: o que já usa acompanha.
+  Object.assign(NOMEAR, {
+    'ref.link': ['referencias', 'link'], 'ref.perfil': ['referencias', 'criador'], 'ref.adapt': ['referencias', 'ideia_adaptada'], 'ref.gostei': ['referencias', 'tags'], 'gc.tipo': ['ganchos', 'tipo'],
+    'ct.plataformas': ['conteudos', 'plataformas'], 'ct.formatos': ['conteudos', 'formatos'], 'ct.linha_editorial': ['conteudos', 'linha_editorial'], 'ct.objetivos': ['conteudos', 'objetivos'], 'ct.perfis': ['conteudos', 'perfis'], 'ct.ref': ['conteudos', 'referencia_url'], 'ct.hashtags': ['', ''],
+    'crm.seg': ['modelos', 'segment'], 'crm.tipo': ['modelos', 'category'], 'crm.canal': ['modelos', 'channel']
+  });
+  function nomearUsos(lista, de, para) {
+    var ent = NOMEAR[lista][0], k = NOMEAR[lista][1], jobs = [];
+    if (!ent) return Promise.resolve(0);
+    var troca = function (v) { return Array.isArray(v) ? (v.indexOf(de) >= 0 ? v.map(function (x) { return x === de ? para : x; }) : null) : v === de ? para : null; };
+    S[ent].forEach(function (it) { var v = troca(it[k]); if (v !== null) jobs.push(function () { var d = {}; d[k] = v; return entPut(ent, it.id, d).then(function (s) { it[k] = s[k]; }); }); });
+    var d = UI.draft; if (ent === 'conteudos' && d && /^(c:|~)/.test(UI.draftKey || '') && troca(d[k]) !== null) d[k] = troca(d[k]);
+    if (lista === 'ct.objetivos') { var b = ctaBanco(); if (b.some(function (x) { return x.g === de; })) ctaSalva(b.map(function (x) { return x.g === de ? { t: x.t, g: para, f: x.f } : x; })); }
+    if (lista === 'ct.linha_editorial' && S.settings.mix && S.settings.mix[de] != null) { var mx = Object.assign({}, S.settings.mix); mx[para] = mx[de]; delete mx[de]; jobs.push(function () { return api('POST', 'settings', { mix: mx }).then(function (st) { S.settings = st; }); }); }
+    return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return jobs.length; });
+  }
+
+  /* ---------- banco de CTAs: textos com objetivo, na ordem da equipe ---------- */
+  var CTA_PEND = 0, CTA_FILA = Promise.resolve(), CTA_ULT = null;
+  function ctaBanco() {
+    if (CTA_ULT) return CTA_ULT;
+    var s = S.settings.custom && S.settings.custom.opcoes && S.settings.custom.opcoes['ct.cta'];
+    if (Array.isArray(s)) return s;
+    var out = [], v = {}; Object.keys(CTAS).forEach(function (o) { arr(CTAS[o]).forEach(function (t) { t = String(t).trim(); if (t && !v[t]) { v[t] = 1; out.push({ t: t, g: o }); } }); });
+    return out;
+  }
+  function ctaSalva(novo) {
+    var antes = ctaBanco(), limpa = function (l) { return l.map(function (x) { return { t: x.t, g: x.g || '', f: x.f ? 1 : 0 }; }); };
+    CTA_ULT = novo; CTA_PEND++;
+    CTA_FILA = CTA_FILA.then(function () { return salvarCustom('opcoes', 'ct.cta', limpa(novo), limpa(antes)); }).catch(fail).then(function () { if (!--CTA_PEND) CTA_ULT = null; });
+    return CTA_FILA;
+  }
+
+  /* ---------- a tela dos bancos: escrever no lugar, tipo no menu suspenso, tirar no × ---------- */
+  UI.ctaf = { tipo: '', fav: false, busca: '' };
+  var BN = {
+    ganchos: { f: 'gf', lista: 'gc.tipo', nome: 'Novo gancho', ph: 'Escreva o gancho', itens: function () { return S.ganchos.map(function (g) { return { id: g.id, texto: g.texto, tipo: g.tipo, fav: g.favorito, usos: g.usos || 0 }; }); },
+      dd: function (x) { return ddBtn('gc.tipo', x.tipo, false, 'data-ent="ganchos" data-id="' + x.id + '" data-k="tipo"'); }, tipos: function () { return TIPOS_GANCHO; },
+      poe: function (id, d) { var g = byId(S.ganchos, id); if (!g) return Promise.resolve(); if (d.texto !== undefined) g.texto = d.texto; if (d.fav !== undefined) d = { favorito: d.fav }; Object.assign(g, d); return api('PUT', 'ganchos/' + g.id, d).catch(fail); },
+      cria: function (t, tipo) { return saveItem('ganchos', { texto: t, tipo: tipo, origem: 'Meus ganchos', favorito: false, usos: 0 }); },
+      tira: function (id) { return deleteItem('ganchos', id); } },
+    ctas: { f: 'ctaf', lista: 'ct.objetivos', nome: 'Nova CTA', ph: 'Escreva a chamada para ação', itens: function () { return ctaBanco().map(function (x, i) { return { id: i, texto: x.t, tipo: x.g, fav: !!x.f, usos: 0 }; }); },
+      dd: function (x) { return ddBtn('ct.objetivos', x.tipo, false, 'data-alvo="cta" data-id="' + x.id + '" data-k="g"'); }, tipos: function () { return OBJETIVOS; },
+      poe: function (id, d) { return ctaSalva(ctaBanco().map(function (x, i) { return i !== +id ? x : { t: d.texto !== undefined ? d.texto : x.t, g: d.tipo !== undefined ? d.tipo : x.g, f: d.fav !== undefined ? d.fav : x.f }; })); },
+      cria: function (t, tipo) { return ctaSalva([{ t: t, g: tipo }].concat(ctaBanco())); },
+      tira: function (id) { return ctaSalva(ctaBanco().filter(function (x, i) { return i !== +id; })); } }
+  };
+  DD_ALVO.cta = { item: function (id) { return Object.assign({}, ctaBanco()[+id], { _i: +id }); }, mudou: function (it, k, v) { BN.ctas.poe(it._i, { tipo: v }); } };
+  function bnTem(k, t, menos) { t = slugify(String(t).trim()); return BN[k].itens().some(function (x) { return x.id !== menos && slugify(x.texto.trim()) === t; }); }
+  function bnOrdem(k) { var t = BN[k].tipos(); return BN[k].itens().sort(function (a, b) { var x = t.indexOf(a.tipo), y = t.indexOf(b.tipo); return (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }); }
+  function bnLinha(k, x) {
+    return '<div class="bn-l" data-bn="' + k + '" data-id="' + x.id + '"><button type="button" class="star' + (x.fav ? ' on' : '') + '" data-act="bn-fav" aria-label="Favorito" aria-pressed="' + !!x.fav + '">' + (x.fav ? '★' : '☆') + '</button>' +
+      '<textarea rows="1" maxlength="290" aria-label="Texto">' + esc(x.texto) + '</textarea>' + BN[k].dd(x) + '<button type="button" class="dd-tira" data-act="bn-tira" aria-label="Tirar">' + icon('x') + '</button></div>';
+  }
+  function bnTela(k) {
+    var B = BN[k], f = UI[B.f], q = slugify(f.busca);
+    var l = bnOrdem(k).filter(function (x) { return (!f.tipo || x.tipo === f.tipo) && (!f.fav || x.fav) && (!q || slugify(x.texto).indexOf(q) >= 0); });
+    return { actions: '', mount: function (root) { $all('.bn-l textarea', root).forEach(autoGrow); var n = $('.bn-novo textarea', root); if (n) n.focus(); },
+      body: '<div class="vista-bar bn-bar"><input class="search" type="search" placeholder="Buscar" aria-label="Buscar" data-filter="' + B.f + '.busca" value="' + esc(f.busca) + '">' + ddFiltro(B.lista, 'Tipo', B.f, 'tipo', 'Todos') +
+        '<button type="button" class="btn btn-icon bn-so" data-act="bn-so" data-k="' + k + '" aria-pressed="' + !!f.fav + '" aria-label="Só favoritos" title="Só favoritos">' + (f.fav ? '★' : '☆') + '</button>' +
+        '<button type="button" class="btn btn-primary btn-icon" data-act="bn-nova" data-k="' + k + '" aria-label="' + B.nome + '" title="' + B.nome + '">' + icon('plus') + '</button></div>' +
+        '<section class="card bn">' + (UI.bnNovo === k ? '<div class="bn-l bn-novo" data-bn="' + k + '"><span class="star">☆</span><textarea rows="1" maxlength="290" placeholder="' + B.ph + '" aria-label="' + B.nome + '"></textarea></div>' : '') +
+        (l.map(function (x) { return bnLinha(k, x); }).join('') || (UI.bnNovo === k ? '' : '<div class="empty">Nada por aqui.</div>')) + '</section>' };
+  }
+  ACT['bn-so'] = function (el) { var f = UI[BN[el.getAttribute('data-k')].f]; f.fav = !f.fav; renderView(); };
+  ACT['bn-nova'] = function (el) { UI.bnNovo = el.getAttribute('data-k'); renderView(); };
+  ACT['bn-fav'] = function (el) {
+    var l = el.closest('.bn-l'), on = !el.classList.contains('on'); bnGuarda();
+    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.textContent = on ? '★' : '☆'; BN[l.getAttribute('data-bn')].poe(l.getAttribute('data-id'), { fav: on });
+  };
+  ACT['bn-tira'] = function (el) {
+    var l = el.closest('.bn-l'), k = l.getAttribute('data-bn'); if (!confirm('Tirar “' + trunc($('textarea', l).value, 60) + '” do banco?')) return;
+    clearTimeout(BNP.t); BNP.d = null; BN[k].tira(l.getAttribute('data-id')).then(renderView, fail); if (k === 'ctas') renderView();
+  };
+  var BNP = { d: null, t: 0 };
+  function bnGuarda() { clearTimeout(BNP.t); var p = BNP.d; BNP.d = null; return p ? BN[p.k].poe(p.id, { texto: p.x }) : Promise.resolve(); }
+  document.addEventListener('input', function (e) {
+    var l = e.target.closest && e.target.closest('.bn-l'); if (!l || e.target.tagName !== 'TEXTAREA') return;
+    autoGrow(e.target); if (l.classList.contains('bn-novo')) return;
+    var k = l.getAttribute('data-bn'), id = l.getAttribute('data-id'), x = e.target.value.trim(); if (BNP.d && (BNP.d.id !== id || BNP.d.k !== k)) bnGuarda();
+    clearTimeout(BNP.t); BNP.d = x ? { k: k, id: id, x: x } : null; if (x) BNP.t = setTimeout(bnGuarda, 900);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.closest && e.target.closest('.bn-l')) { if (e.target.tagName === 'TEXTAREA') { e.preventDefault(); e.target.blur(); } } });
+  document.addEventListener('focusout', function (e) {
+    var l = e.target.closest && e.target.closest('.bn-l'); if (!l || e.target.tagName !== 'TEXTAREA') return;
+    var k = l.getAttribute('data-bn'), x = e.target.value.trim();
+    if (!l.classList.contains('bn-novo')) {
+      if (x) { bnGuarda(); return; }
+      BNP.d = null; var it = BN[k].itens().filter(function (y) { return String(y.id) === l.getAttribute('data-id'); })[0]; e.target.value = it ? it.texto : ''; autoGrow(e.target); return;
+    }
+    if (!UI.bnNovo) return; UI.bnNovo = '';
+    if (!x) { setTimeout(function () { l.remove(); }, 0); return; }
+    if (bnTem(k, x)) { toast('Já está no banco.'); setTimeout(renderView, 0); return; }
+    BN[k].cria(x, UI[BN[k].f].tipo || BN[k].tipos()[0]).then(function () { renderView(); }, fail);
+  });
+  window.addEventListener('hashchange', function () { UI.bnNovo = ''; bnGuarda(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') bnGuarda(); });
+
+  /* ---------- gancho e chamada para ação no Conteúdo: escolhe do banco ou escreve ---------- */
+  var CX = { gancho: 'ganchos', cta: 'ctas' };
+  function cbxCampo(k, rot, ph) {
+    return '<div class="field full cbx" data-cbx="' + k + '"><label class="field-label" for="f-' + k + '">' + rot + '</label><div class="cbx-c"><textarea id="f-' + k + '" rows="1" data-bind="' + k + '" placeholder="' + ph + '">' + esc(UI.draft[k] || '') + '</textarea>' +
+      '<button type="button" data-act="cbx" aria-label="Abrir o banco">' + icon('down') + '</button></div></div>';
+  }
+  function cbxFecha() { $all('.cbx-pop').forEach(function (p) { p.remove(); }); }
+  function cbxAbre(c, tudo) {
+    var k = c.getAttribute('data-cbx'), b = CX[k], v = $('textarea', c).value.trim(), q = slugify(v), no = bnTem(b, v), pop = $('.cbx-pop', c), l = bnOrdem(b);
+    if (k === 'cta') { var ob = arr(UI.draft.objetivos); l.sort(function (x, y) { return (ob.indexOf(y.tipo) >= 0 ? 1 : 0) - (ob.indexOf(x.tipo) >= 0 ? 1 : 0); }); }
+    if (q && !tudo && !no) l = l.filter(function (x) { return slugify(x.texto).indexOf(q) >= 0; });
+    if (!l.length && !v) { cbxFecha(); return; }
+    if (!pop) { cbxFecha(); pop = document.createElement('div'); pop.className = 'cbx-pop'; c.appendChild(pop); }
+    pop.innerHTML = (l.length ? '<div class="cbx-l">' + l.map(function (x) { return '<button type="button" class="cbx-op' + (x.texto.trim() === v ? ' on' : '') + '" data-act="cbx-usa" data-id="' + x.id + '"><span>' + esc(x.texto) + '</span>' + (x.tipo ? chip(x.tipo, opcCor(BN[b].lista, x.tipo)) : '') + '</button>'; }).join('') + '</div>' : '') +
+      (v && !no ? '<button type="button" class="dd-criar" data-act="cbx-add">' + icon('plus') + 'Adicionar no banco</button>' : '');
+    if (!pop.innerHTML) cbxFecha();
+  }
+  ACT.cbx = function (el) { var c = el.closest('.cbx'); if ($('.cbx-pop', c)) cbxFecha(); else cbxAbre(c, true); };
+  ACT['cbx-usa'] = function (el) {
+    var c = el.closest('.cbx'), k = c.getAttribute('data-cbx'), id = el.getAttribute('data-id'), x = BN[CX[k]].itens().filter(function (y) { return String(y.id) === id; })[0], t = $('textarea', c); if (!x) return;
+    t.value = x.texto; if (k === 'gancho') UI.draft._ganchoId = x.id;
+    t.dispatchEvent(new Event('input', { bubbles: true })); cbxFecha();
+  };
+  ACT['cbx-add'] = function (el) {
+    var c = el.closest('.cbx'), k = c.getAttribute('data-cbx'), b = CX[k], v = $('textarea', c).value.trim().slice(0, 290); if (!v) return;
+    var tp = BN[b].tipos(), g = k === 'cta' ? arr(UI.draft.objetivos)[0] || tp[0] : tp[0];
+    cbxFecha(); BN[b].cria(v, g).then(function () { toast('Está no banco.'); }, fail);
+  };
+  document.addEventListener('focusin', function (e) { var c = e.target.closest && e.target.closest('.cbx'); if (c && e.target.tagName === 'TEXTAREA') cbxAbre(c); else if (!c) cbxFecha(); });
+  document.addEventListener('input', function (e) { var c = e.target.closest && e.target.closest('.cbx'); if (c) { autoGrow(e.target); cbxAbre(c); } });
+  document.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('.cbx-pop, .cbx-c > button, .ed-cab')) e.preventDefault(); });
+  document.addEventListener('pointerdown', function (e) { if (!(e.target.closest && e.target.closest('.cbx'))) cbxFecha(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('.cbx-pop')) { e.stopPropagation(); cbxFecha(); } }, true);
+
+  /* ---------- textos do Conteúdo em bloco de notas ---------- */
+  function caixaConta(k, x) {
+    if (k === 'legenda') { var n = edParaTexto(x).length; return n ? n + ' / 2200' : ''; }
+    if (k !== 'roteiro') return '';
+    var w = words(edParaTexto(x)) + words(UI.draft.gancho) + words(UI.draft.cta), s = Math.round(w / 2.6);
+    return w ? (s >= 60 ? Math.floor(s / 60) + 'min ' + (s % 60) + 's' : s + 's') : '';
+  }
+  function caixa(k, tit, extra) {
+    var v = UI.draft[k] || '';
+    return '<div class="ed-caixa field full" data-campo="' + k + '"><div class="ed-cab"><span class="ed-tt">' + tit + '</span><span class="tiny muted ed-conta">' + caixaConta(k, v) + '</span><span class="grow"></span>' + (extra || '') +
+      '<span class="nb-dv">' + nbBt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer') + '</span>' + nbBt('data-act="nb-envia"', 'envia', 'Compartilhar') + '</div>' +
+      '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="' + tit + '">' + edHTML(v) + '</div>' +
+      '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + edBotoes() + '</div></div></div>';
+  }
+  function caixasMount(root) {
+    $all('.ed-caixa .nb-ed', root).forEach(edFoto); $all('.cbx textarea', root).forEach(autoGrow);
+    try { document.execCommand('defaultParagraphSeparator', false, 'div'); document.execCommand('styleWithCSS', false, false); } catch (e) { /* sem suporte */ }
+  }
+  function caixaPoe(c, x) {
+    var k = c.getAttribute('data-campo'); if (!UI.draft || UI.draft[k] === x) return;
+    UI.draft[k] = x; markDirty(); ideiaAgenda(k);
+    var n = $('.ed-conta', c); if (n) { n.textContent = caixaConta(k, x); n.classList.toggle('over', k === 'legenda' && edParaTexto(x).length > 2200); }
+    if (k === 'hashtags') { var b = $('.dd-hash', c); if (b) b.innerHTML = ddDentro('ct.hashtags', hashNoTexto(x), true); }
+  }
+  function hashNoTexto(x) { return semRepetir(String(x || '').match(/#[\wÀ-ÿ]+/g) || []); }
+  function hashMenu() { return ddBtn('ct.hashtags', hashNoTexto(UI.draft.hashtags), true, 'data-alvo="hash" data-id="0" data-k="h" aria-label="Hashtags salvas"').replace('class="dd"', 'class="dd dd-hash"'); }
+  DD_ALVO.hash = { item: function () { return { h: hashNoTexto(UI.draft && UI.draft.hashtags) }; }, mudou: function (it, k, v, antes) {
+    var ed = $('.ed-caixa[data-campo="hashtags"] .nb-ed'), x = String(UI.draft.hashtags || ''); if (!ed) return; v = arr(v); antes = arr(antes);
+    antes.forEach(function (h) { if (v.indexOf(h) < 0) x = x.replace(new RegExp('(^|\\s)' + h + '(?![\\wÀ-ÿ])', 'g'), '$1').replace(/ {2,}/g, ' ').trim(); });
+    v.forEach(function (h) { if (antes.indexOf(h) < 0) x = (x.replace(/\s+$/, '') + ' ' + h).trim(); });
+    ED_AT = ed; edHist(ed); ed.innerHTML = edHTML(x); edFoto(ed); edPasso(x); caixaPoe(ed.closest('.ed-caixa'), x);
+  } };
+
+  /* ================================================================== */
+  /* CRM > Script: Prospecção ativa e Modelos em bloco de notas           */
+  /* ================================================================== */
+  S.modelos = [];
+  UI.mdf = { busca: '', seg: '', tipo: '', canal: '' };
+  var MD_CAMPOS = { titulo: 'title', conteudo: 'content' }, MD_IDS = {}, MD_N = 0;
+  function crmApi(m, path, body) { // a parte do CRM tem endereço próprio
+    var u = RCG.crm.config.rest + path; if (m === 'GET') u += (u.indexOf('?') < 0 ? '?' : '&') + '_r=' + Date.now();
+    var h = { 'X-WP-Nonce': CFG.nonce, 'Content-Type': 'application/json' }; if (m === 'DELETE') h['X-HTTP-Method-Override'] = 'DELETE';
+    return fetch(u, { method: m === 'GET' ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok) throw new Error((d && d.message) || 'Erro ' + r.status); return d; });
+    });
+  }
+  function mdDe(x) { return { titulo: x.title, conteudo: x.content, segment: x.segment, category: x.category, channel: x.channel, updated_at: x.updated_at || '' }; }
+  function mdItem(x) { if (!MD_IDS[x.id]) MD_IDS[x.id] = ++MD_N; return Object.assign({ id: MD_IDS[x.id], key: x.id }, mdDe(x)); }
+  function mdCarrega() { return crmApi('GET', 'scripts').then(function (l) { var p = NB.pend && NB.pend.ent === 'modelos' ? NB.pend : null; S.modelos = arr(l).map(mdItem); if (p) Object.assign(byId(S.modelos, p.id) || {}, p.d); }); }
+  function mdApaga(it) { return crmApi('DELETE', 'script/' + it.key).then(function () { S.modelos = S.modelos.filter(function (x) { return x !== it; }); }); }
+  /** Grava um pedaço de um item, more ele no app ou no CRM. */
+  function entPut(ent, id, d) {
+    if (ent !== 'modelos') return api('PUT', ent + '/' + id, d);
+    var it = byId(S.modelos, id), o = {}; if (!it) return Promise.resolve({});
+    Object.keys(d).forEach(function (k) { o[MD_CAMPOS[k] || k] = d[k]; }); if (o.segment) o.vertical = o.segment;
+    return crmApi('POST', 'script/' + it.key, o).then(mdDe);
+  }
+  function mdTela(q) {
+    var f = UI.mdf, b = slugify(f.busca), href = function (it) { return '#/crm?s=modelos&n=' + it.key; };
+    var notas = S.modelos.filter(function (m) { return (!f.seg || m.segment === f.seg) && (!f.tipo || m.category === f.tipo) && (!f.canal || m.channel === f.canal) && (!b || slugify([m.titulo, m.conteudo, m.segment].join(' ')).indexOf(b) >= 0); })
+      .map(function (m) { return { ent: 'modelos', it: m, href: href(m) }; });
+    var x = q.n ? S.modelos.filter(function (m) { return m.key === q.n; })[0] : null, auto = false;
+    if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
+    var prop = function (rot, lista, k) { return '<div class="nb-prop"><span>' + rot + '</span>' + ddBtn(lista, x[k], false, 'data-ent="modelos" data-id="' + x.id + '" data-k="' + k + '"') + '</div>'; };
+    return { mount: nbMount, body: '<div class="vista-bar md-bar"><input class="search" type="search" placeholder="Buscar" aria-label="Buscar" data-filter="mdf.busca" value="' + esc(f.busca) + '">' +
+      ddFiltro('crm.seg', 'Segmento', 'mdf', 'seg', 'Todos') + ddFiltro('crm.tipo', 'Tipo', 'mdf', 'tipo', 'Todos') + ddFiltro('crm.canal', 'Canal de interação', 'mdf', 'canal', 'Todos') + '</div>' +
+      nbTela({ titulo: 'Modelos', voltar: null, fechar: '#/crm?s=modelos', sozinha: auto, pastas: [], notas: notas, filtros: ' ', filtrado: !!(b || f.seg || f.tipo || f.canal), nova: 'data-act="md-nova"',
+        aberta: x ? { ent: 'modelos', it: x, rotulo: 'Nome da mensagem', menu: 'data-act="md-del" data-id="' + x.id + '"', icone: 'trash',
+          props: '<div class="nb-props nb-tres">' + prop('Segmento', 'crm.seg', 'segment') + prop('Tipo de mensagem', 'crm.tipo', 'category') + prop('Canal principal', 'crm.canal', 'channel') + '</div>' } : null }) };
+  }
+  ACT['md-nova'] = function (el) {
+    el.disabled = true; nbGuarda(); var f = UI.mdf;
+    crmApi('POST', 'scripts', { title: '', content: '', segment: f.seg || 'Geral', vertical: f.seg || 'Geral', category: f.tipo || 'Primeiro contato', channel: f.canal || 'WhatsApp' }).then(function (s) {
+      var it = mdItem(s); S.modelos.unshift(it); f.busca = ''; NB.foco = true; go('#/crm?s=modelos&n=' + it.key); setTimeout(function () { NB.nova = { ent: 'modelos', id: it.id }; }, 0);
+    }, function (e) { el.disabled = false; fail(e); });
+  };
+  ACT['md-del'] = function (el) {
+    var it = byId(S.modelos, el.getAttribute('data-id')); if (!it || !confirm('Excluir “' + nbNome('modelos', it) + '”?')) return;
+    if (NB.pend && NB.pend.ent === 'modelos' && NB.pend.id === it.id) { clearTimeout(NB.timer); NB.pend = null; }
+    mdApaga(it).then(function () { NB.nova = 0; if (UI.route.q.n) go('#/crm?s=modelos'); else renderView(); }, fail);
+  };
+  function scriptRota(s) { // o endereço acompanha a parte aberta, sem redesenhar
+    if (!UI.route || UI.route.name !== 'crm' || (UI.route.q.s || '') === s) return;
+    history.replaceState(null, '', location.pathname + location.search + '#/crm' + (s ? '?s=' + s : '')); UI.route = parseHash(); UI.lastHash = location.hash;
+  }
+  function scriptDesenha() {
+    var h = $('#crm-nb'); if (!h) return;
+    if (!UI.crmNb || $('#crm-host').hidden) { h.innerHTML = ''; return; }
+    var q = UI.route.q.s === UI.crmNb ? UI.route.q : {}, p = q.c && pgByChave(q.c);
+    var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave('script-ativa'), q.eu);
+    h.innerHTML = out.body; if (out.mount) out.mount(h);
+  }
+  // O CRM avisa qual parte está aberta.
+  window.RCG_SCRIPT = {
+    mostra: function (s) { UI.crmNb = s; scriptRota(s); if (s !== 'modelos') { scriptDesenha(); return; } mdCarrega().then(function () { if (UI.crmNb === s) scriptDesenha(); }, fail); },
+    esconde: function () { if (!UI.crmNb) return; nbGuarda(); UI.crmNb = ''; scriptRota(''); scriptDesenha(); }
   };
   /* ================================================================== */
   /* Personalizar: aparência, abas, menu e tela inicial                   */
@@ -6130,19 +6187,6 @@
   };
   ACT['c-met-del'] = function (el) { if (!confirm('Remover esta métrica? Os números já anotados ficam guardados.')) return; UI.draft.c.metricas.splice(+el.getAttribute('data-i'), 1); markDirty(); renderView(); };
 
-  function cfgCtas() {
-    var c = UI.draft.c.ctas;
-    return '<p class="small muted">Frases sugeridas na seção Roteiro, conforme o objetivo do post. Uma por linha.</p><div class="form-grid">' +
-      OBJETIVOS.map(function (o) {
-        var v = arr(c[o]).length ? c[o] : arr(DEF_CTAS[o]);
-        return '<div class="field"><label>' + esc(o) + '</label><textarea rows="3" data-cta="' + esc(o) + '">' + esc(v.join('\n')) + '</textarea></div>';
-      }).join('') + '</div>';
-  }
-  document.addEventListener('input', function (e) {
-    var o = e.target && e.target.getAttribute && e.target.getAttribute('data-cta');
-    if (o && UI.draft && UI.draft.c) { UI.draft.c.ctas[o] = linesOf(e.target.value); markDirty(); }
-  });
-
   function cfgFinBlocos() {
     var c = UI.draft.c;
     return '<div class="order-list" data-sort="c-fin">' +
@@ -6154,18 +6198,6 @@
       toggleIn(UI.draft.c.fin_off, UI.draft.c.fin_blocos[+el.getAttribute('data-i')]); markDirty(); renderView();
     }
   });
-
-  /** Cor de cada etiqueta, no editor de etiquetas. */
-  function tagCor(g, t) {
-    var m = UI.draft.c.cores[g] || {};
-    return m[t] || (COR_MAPS[g] && COR_MAPS[g][t]) || 'gray';
-  }
-  ACT['tag-cor'] = function (el) {
-    var g = el.getAttribute('data-g'), t = UI.draft.tags[g][+el.getAttribute('data-i')];
-    UI.draft.c.cores[g] = UI.draft.c.cores[g] || {};
-    UI.draft.c.cores[g][t] = nextCor(tagCor(g, t));
-    markDirty(); renderView();
-  };
 
   /* ------------------------------------------------------------------ */
   /* Voltar das Configurações para onde estava                           */
@@ -6292,38 +6324,6 @@
   };
 
   /* ================================================================== */
-  /* Etiquetas: tocar abre nome + cor                                     */
-  /* ================================================================== */
-  ACT['tag-open'] = function (el) {
-    var g = el.getAttribute('data-g'), i = +el.getAttribute('data-i'), t = UI.draft.tags[g][i];
-    var temCor = !!COR_MAPS[g];
-    UI.tagEd = { g: g, i: i, cor: temCor ? tagCor(g, t) : '' };
-    var body = '<div class="field"><label for="tag-nome-ed">Nome</label><input id="tag-nome-ed" type="text" value="' + esc(t) + '" maxlength="60"></div>' +
-      (temCor ? '<div class="field" style="margin-top:14px"><label for="tag-cor-ed">Cor</label><div class="cor-linha"><input type="color" id="tag-cor-ed" class="cor-pick cor-pick-g" value="' + corHex(UI.tagEd.cor) + '"><span class="tiny muted">Toque no quadrado para abrir a paleta de cores.</span></div></div>' : '');
-    openSheet('Editar etiqueta', body, '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="tag-ok">Aplicar</button>');
-  };
-  ACT['tag-cor-pick'] = function (el) {
-    UI.tagEd.cor = el.getAttribute('data-c');
-    $all('.cor-escolha [data-act=tag-cor-pick]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === el)); });
-  };
-  ACT['tag-ok'] = function () {
-    var e = UI.tagEd, L = UI.draft.tags[e.g], old = L[e.i];
-    var v = tagNorm(e.g, ($('#tag-nome-ed') || {}).value);
-    if (!v) { toast('Escreva o nome.', true); return; }
-    if (v !== old && L.indexOf(v) >= 0) { toast('Já existe uma etiqueta com esse nome.', true); return; }
-    UI.draft.c.cores[e.g] = UI.draft.c.cores[e.g] || {};
-    if (v !== old) {
-      UI.draft.ren.push({ g: e.g, de: old, para: v });
-      delete UI.draft.c.cores[e.g][old];
-      if (e.g === 'linhas' && UI.draft.s.mix[old] != null) { UI.draft.s.mix[v] = UI.draft.s.mix[old]; delete UI.draft.s.mix[old]; }
-      L[e.i] = v;
-    }
-    var pick = $('#tag-cor-ed');
-    if (pick) UI.draft.c.cores[e.g][v] = pick.value;
-    closeSheet(); markDirty(); renderView();
-    toast('Toque em Salvar configurações para guardar.');
-  };
-  /* ================================================================== */
   /* Segurar e arrastar para mudar a ordem (como os ícones do iPhone).    */
   /* Lista: <div data-sort="chave"> com filhos [data-sort-item].         */
   /* Ao soltar chama SORT[chave](de, para, lista). Mouse: arrasta logo;   */
@@ -6395,7 +6395,6 @@
     var id = box.getAttribute('data-sort').slice(4);
     tabSalvar(id, moverPara(tabCols(id, TAB_DEFS[id]), de, para), 'Ordem salva.');
   };
-  SORT['tag:*'] = function (de, para, box) { moverPara(UI.draft.tags[box.getAttribute('data-sort').slice(4)], de, para); markDirty(); renderView(); };
   SORT['ctl:*'] = function (de, para, box) {
     var setor = box.getAttribute('data-sort').slice(4);
     ctlColsSalvar(setor, moverPara(clone(ctlCols(setor)), de, para), 'Ordem salva.');

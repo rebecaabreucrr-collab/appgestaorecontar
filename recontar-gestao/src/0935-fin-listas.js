@@ -39,7 +39,7 @@
   listaFixa('ff.ano', finAnos);
   listaFixa('ff.anot', function () { return [['todos', 'Todos']].concat(finAnos()); });
   listaFixa('ff.per', [['ano', 'Ano todo']].concat([1, 2, 3, 4].map(function (n) { return ['t' + n, n + 'º trimestre']; }), MESES.map(function (m, i) { return [pad(i + 1), m.charAt(0).toUpperCase() + m.slice(1)]; })));
-  // "O que eu gostei" também é menu suspenso; a lista é a mesma das Etiquetas.
+  // "O que eu gostei" também é menu suspenso; a lista fica nas configurações.
   OPC_ADAPT['ref.gostei'] = { tirar: true, get: function () { return gosteiList().map(function (t) { return { t: t, c: 'pink' }; }); }, set: function (list) {
     var antes = gosteiList().slice(), n = list.map(function (o) { return o.t; });
     return api('POST', 'settings', { listas_patch: { gostei: n }, listas_base: { gostei: antes } }).then(function (st) { S.settings = st; }, fail);

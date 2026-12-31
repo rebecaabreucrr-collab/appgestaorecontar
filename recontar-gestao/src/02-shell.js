@@ -367,6 +367,7 @@
     if (out.mount) out.mount(c);
     crmHost(out.crm || false);
     $all('.title-input', c).forEach(autoGrow);
+    $all('.setor-abas [aria-pressed=true]', c).forEach(function (b) { var n = b.closest('.setor-abas'), x = b.getBoundingClientRect(), y = n.getBoundingClientRect(); n.scrollLeft += x.left - y.left - (y.width - x.width) / 2; });
     window.scrollTo(0, navigated ? 0 : y);
     if (UI.docAbrir) { UI.docAbrir = false; docJanela(); } else docPinta();
   }

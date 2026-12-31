@@ -322,7 +322,7 @@
     if (!h) {
       h = document.createElement('div');
       h.id = 'crm-host'; h.className = 'content wide crm-host';
-      h.innerHTML = '<div id="rcrm-root" class="rcrm-app-page"></div>';
+      h.innerHTML = '<div id="rcrm-root" class="rcrm-app-page"></div><div id="crm-nb"></div>';
       $('#content').after(h);
       var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = RCG.crm.css; document.head.appendChild(css);
       window.RCRM = RCG.crm.config;
@@ -333,7 +333,7 @@
     }
     h.hidden = !on;
     $('#content').classList.toggle('crm-on', !!on);
-    if (!on) return;
+    if (!on) { scriptDesenha(); return; }
     // Base (abas do CRM) ou Administração (sem as abas): troca só quando muda.
     h.classList.toggle('crm-admin', on === 'administracao');
     if (UI.crmModo !== on) {
@@ -341,32 +341,31 @@
       UI.crmModo = on;
       if (ir) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(ir); });
     }
+    var s = on === 'base' && UI.route.q.s;
+    if (s && s !== UI.crmNb && (s === 'ativa' || s === 'modelos')) UI.crmPronto.then(function () { if (window.RCRMNavigateTo) window.RCRMNavigateTo(s === 'ativa' ? 'ativa' : 'modelos'); });
+    else scriptDesenha();
   }
   ACT['cal-refresh'] = function () { api('GET', 'calendly?refresh=1').then(function (r) { S.calendly = r; renderView(); }, fail); };
 
   /* ================================================================== */
-  /* Biblioteca: Referências | Ganchos | Fontes | Estudos                  */
+  /* Biblioteca: Referências | abas da equipe | Ganchos | CTAs             */
   /* ================================================================== */
   var GOSTEI = ['Edição', 'Conteúdo', 'Gancho', 'Roteiro', 'Só a legislação', 'Conteúdo legal — adaptar', 'Formato', 'Legenda', 'Áudio / música', 'Capa'];
   function gosteiList() { return arr(S.settings.listas && S.settings.listas.gostei).length ? S.settings.listas.gostei : GOSTEI; }
   function hostOf(u) { return String(u || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]; }
 
-  /** Abas da Biblioteca: Referências e as que a equipe criar são blocos de notas; Ganchos, Etiquetas e CTAs são listas próprias. */
+  /** Abas da Biblioteca: Referências e as que a equipe criar são blocos de notas; Ganchos e CTAs são bancos de textos. */
   function bibBarra(ativa) {
-    var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs'], ['etiquetas', 'Etiquetas']]);
+    var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs']]);
     return '<div class="chips setor-abas">' + abas.map(function (t) { return '<a class="toggle" href="#/biblioteca?f=' + esc(t[0]) + '" aria-pressed="' + (ativa === t[0]) + '">' + esc(t[1]) + '</a>'; }).join('') +
       '<button class="toggle" data-act="pg-pasta" data-pai="biblioteca">' + icon('plus') + 'Nova aba</button></div>';
   }
   VIEWS.biblioteca = function (r) {
     var f = r.q.f || 'referencias', pg = pgByChave(r.q.c || f), out;
-    if (['referencias', 'ganchos', 'etiquetas', 'ctas'].indexOf(f) < 0 && !(pg && pgRaiz(pg).chave === 'biblioteca')) f = 'referencias';
+    if (['referencias', 'ganchos', 'ctas'].indexOf(f) < 0 && !(pg && pgRaiz(pg).chave === 'biblioteca')) f = 'referencias';
     if (f === 'ganchos') out = V_GANCHOS(r);
-    else if (f === 'etiquetas' || f === 'ctas') {
-      // Etiquetas dos conteúdos e Sugestões de CTA (vieram das Configurações).
-      cfgPrepara();
-      out = { actions: '', body: '<section class="card section">' + (f === 'ctas' ? cfgCtas() : cfgListas(UI.draft)) + '</section>' +
-        '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : 'Tudo salvo') + '</span><button class="btn btn-primary" data-act="save-cfg">Salvar</button></div>' };
-    } else out = f === 'referencias' ? viewRefs(r) : pgCaderno(pg, r.q.eu);
+    else if (f === 'ctas') out = bnTela('ctas');
+    else out = f === 'referencias' ? viewRefs(r) : pgCaderno(pg, r.q.eu);
     return { title: 'Biblioteca', wide: f === 'referencias' || !!out.mount, actions: out.actions, back: out.back, mount: out.mount, body: bibBarra(f) + out.body };
   };
 
@@ -379,11 +378,9 @@
   }
   function refArquivos(pasta) { return arqFilhos(pasta).reduce(function (n, a) { return n + (a.tipo === 'pasta' ? refArquivos(a.id) : 1); }, 0); }
   function refAberta(x) {
-    var campo = function (rot, k, ph, tipo) { return '<label class="nb-prop"><span>' + rot + '</span><input type="' + (tipo || 'text') + '" data-nb="' + k + '" placeholder="' + ph + '" value="' + esc(x[k] || '') + '"></label>'; };
+    var prop = function (rot, lista, k, multi) { return '<div class="nb-prop"><span>' + rot + '</span>' + ddBtn(lista, x[k], multi, 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"') + '</div>'; };
     return { ent: 'referencias', it: x, menu: 'data-act="ref-menu" data-id="' + x.id + '"',
-      props: '<div class="nb-props">' + campo('Link', 'link', 'https://www.instagram.com/reel/…', 'url') + campo('Perfil', 'criador', '@perfil') +
-        '<div class="nb-prop"><span>O que gostei</span>' + ddBtn('ref.gostei', x.tags, true, 'data-ent="referencias" data-id="' + x.id + '" data-k="tags"') + '</div>' +
-        '<label class="nb-prop"><span>Como adaptar</span><textarea rows="1" data-nb="ideia_adaptada" placeholder="Ideia para o seu conteúdo">' + esc(x.ideia_adaptada || '') + '</textarea></label></div>',
+      props: '<div class="nb-props">' + prop('Link', 'ref.link', 'link') + prop('Perfil', 'ref.perfil', 'criador') + prop('O que gostei', 'ref.gostei', 'tags', true) + prop('Como adaptar', 'ref.adapt', 'ideia_adaptada') + '</div>',
       pe: '<div class="btn-row nb-pe">' + (x.link ? '<a class="btn btn-sm" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + icon('ext') + 'Abrir vídeo</a>' : '') + '<a class="btn btn-sm" href="#/conteudo/novo?ref=' + x.id + '">' + icon('plus') + 'Criar conteúdo</a></div>' };
   }
   function viewRefs(r) {

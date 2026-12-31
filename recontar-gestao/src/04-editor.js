@@ -84,8 +84,7 @@
       (nx ? '<button class="btn btn-primary btn-sm ed-next" data-act="next-etapa">' + esc(nx[1]) + icon('next') + '</button>' : et === 'Postado' ? '<span class="tiny muted">' + esc(etapaNome('Postado')) + (d.postado_em ? ' em ' + fmtDate(d.postado_em) : '') + '</span>' : '') + '</div>';
     // Como um documento, um embaixo do outro, em qualquer etapa (antes: abas Planejamento / Roteiro / Resultados).
     var inner = '<section class="card" id="sec-plan"><h2 style="margin-bottom:12px">Planejamento</h2>' + editorPlan(d) + '</section>' +
-      '<section class="card section" id="sec-roteiro"><h2 style="margin-bottom:4px">Roteiro</h2>' +
-      (idx === 0 ? '<p class="tiny muted" style="margin:0 0 12px">Ao começar a escrever o gancho, o roteiro ou o CTA, o post vai sozinho para a etapa <b>' + esc(etapaNome('Roteiro')) + '</b> no fluxo de produção.</p>' : '<div style="height:8px"></div>') +
+      '<section class="card section" id="sec-roteiro"><h2 style="margin-bottom:12px">Roteiro</h2>' +
       editorRoteiro(d) + '</section>' +
       '<section class="card section" id="sec-legenda"><h2 style="margin-bottom:12px">Legenda e hashtags</h2>' + editorLegenda(d) + '</section>' +
       (temResult ? '<section class="card section" id="sec-result"><h2 style="margin-bottom:12px">Resultados</h2>' + resultReminder(d) + editorResult(d) + '</section>' : '');
@@ -95,13 +94,14 @@
       inner +
       '<div class="savebar"><span class="status">' + (UI.dirty ? 'Alterações não salvas' : (isNew ? 'Novo conteúdo' : 'Salvo')) + '</span>' +
       '<button class="btn" data-act="back-flow">Fechar</button><button class="btn btn-primary" data-act="save-content">Salvar</button></div>' +
-      '</div>' + editorAside(d, isNew) + '</div>';
+      '</div></div>';
 
     // Links antigos (?tab=roteiro, ?tab=result) levam direto à parte certa do documento.
     var ir = r.q.tab === 'result' ? 'sec-result' : (r.q.tab === 'roteiro' || r.q.tab === 'legenda' || r.q.sec === 'roteiro' || r.q.roteiro === '1') ? 'sec-' + (r.q.tab === 'legenda' ? 'legenda' : 'roteiro') : '';
     return { title: isNew ? 'Novo conteúdo' : 'Conteúdo', back: '#/conteudos?v=quadro', body: body,
       // Depois do desenho (o app volta a rolagem ao lugar antigo ao redesenhar), por isso o setTimeout.
       mount: function (root) {
+        caixasMount(root);
         var alvo = ir && UI._edIr !== r.raw ? ir : (UI.scrollTo ? 'sec-' + UI.scrollTo : '');
         UI._edIr = r.raw; UI.scrollTo = null;
         var el = alvo && $('#' + alvo, root);
@@ -125,11 +125,14 @@
   function flushIdeia() { if (ideiaPend) { ideiaPend = false; clearTimeout(ideiaTimer); ideiaParaRoteiro(); } }
   document.addEventListener('input', function (e) {
     var b = e.target && e.target.getAttribute && e.target.getAttribute('data-bind');
-    if (!b || ['gancho', 'roteiro', 'cta'].indexOf(b) < 0 || !UI.draftKey || UI.draftKey.indexOf('c:') !== 0) return;
+    if (b) ideiaAgenda(b);
+  });
+  function ideiaAgenda(k) {
+    if (['gancho', 'roteiro', 'cta'].indexOf(k) < 0 || !UI.draftKey || UI.draftKey.indexOf('c:') !== 0) return;
     clearTimeout(ideiaTimer);
     ideiaPend = true;
     ideiaTimer = setTimeout(function () { ideiaPend = false; ideiaParaRoteiro(); }, 600);
-  });
+  }
 
   var NEXT = { 'Ideia': ['Roteiro', 'Criar roteiro'], 'Roteiro': ['Gravação', 'Ir para Gravação'], 'Gravação': ['Edição', 'Ir para Edição'], 'Edição': ['Pronto', 'Pronto para postar'], 'Pronto': ['Postado', 'Marcar como postado'] };
   function resultReminder(d) {
@@ -182,13 +185,6 @@
       '<span class="ed-n">' + n + '</span><span class="ed-t">' + esc(title) + '</span><span class="ed-s">' + esc(open ? '' : sum) + '</span><span class="ed-c">' + icon(open ? 'up' : 'down') + '</span></button>' +
       (open ? '<div class="ed-body">' + inner + '</div>' : '') + '</section>';
   }
-  function editorAside(d, isNew) {
-    var tips = tipFor(d);
-    return '<aside>' +
-      (tips ? '<div class="card"><h3 style="margin-bottom:8px">Dica</h3><div class="small">' + tips + '</div></div>' : '') + '</aside>';
-  }
-
-  ACT['ig-tipo'] = function (el) { UI.draft.ig_tipo = el.getAttribute('data-val'); markDirty(); renderView(); };
   ACT.sec = function (el) { var id = el.getAttribute('data-sec'); UI.sec[id] = !UI.sec[id]; renderView(); };
   ACT['set-etapa'] = function (el) {
     var v = el.getAttribute('data-val');
@@ -200,20 +196,6 @@
   };
   /** "Criar roteiro": move a ideia para Roteiro (já salva) e abre a seção de roteiro na mesma página. */
   ACT['to-roteiro'] = function () { ACT['next-etapa'](); };
-  ACT['to-roteiro-old'] = function () {
-    var d = UI.draft;
-    if (!String(d.titulo || '').trim()) { toast('Dê um título à ideia primeiro.', true); var ti = $('.title-input'); if (ti) ti.focus(); return; }
-    d.etapa = 'Roteiro';
-    UI.sec.roteiro = true; UI.sec.plan = false; UI.scrollTo = 'roteiro';
-    if (d.id) {
-      api('PUT', 'conteudos/' + d.id, { etapa: 'Roteiro' }).then(function (saved) {
-        var c = byId(S.conteudos, d.id); if (c) c.etapa = saved.etapa;
-        toast('Movido para Roteiro. Agora é só escrever ');
-      }, fail);
-    } else { markDirty(); }
-    renderView();
-  };
-
   /** Link "adicionar evento" do Google Agenda (abre já preenchido, sem login no app). */
   function googleCalLink(d) {
     var day = String(d.data_planejada).replace(/-/g, '');
@@ -232,61 +214,23 @@
       '&dates=' + dates + '&details=' + encodeURIComponent(details) + (CFG.timezone ? '&ctz=' + encodeURIComponent(CFG.timezone) : '');
   }
 
-  ACT['perfil-novo'] = function () {
-    var v = String(window.prompt('Digite o @ do perfil do Instagram:', '@') || '').trim().replace(/\s+/g, '');
-    if (!v || v === '@') return;
-    if (v.charAt(0) !== '@') v = '@' + v;
-    UI.draft.perfis = arr(UI.draft.perfis).concat(PERFIS.indexOf(v) >= 0 || arr(UI.draft.perfis).indexOf(v) >= 0 ? [] : [v]);
-    if (PERFIS.indexOf(v) < 0) {
-      api('POST', 'settings', { listas_patch: { perfis: PERFIS.concat([v]) }, listas_base: { perfis: PERFIS.slice() } }).then(function (s) { S.settings = s; applyCustom(); renderView(); }, fail);
-      PERFIS.push(v); PERFIL_COR[v] = ['blue', 'green', 'brown', 'purple', 'orange', 'red', 'yellow'][(PERFIS.length - 1) % 7];
-    }
-    markDirty(); renderView();
-  };
+  function refIr() { var a = $('.ref-ir'), u = UI.draft && UI.draft.referencia_url; if (a) { a.hidden = !u; a.setAttribute('href', u || '#'); } }
   function editorPlan(d) {
-    var dd = function (label, lista, k, multi) { return '<div class="field"><span class="field-label">' + label + '</span>' + ddBtn(lista, d[k], multi, 'data-draft="' + k + '"') + '</div>'; };
-    return '<div class="form-grid">' +
+    var dd = function (label, lista, k, multi, extra, v) { return '<div class="field"><span class="field-label">' + label + '</span>' + ddBtn(lista, v || d[k], multi, 'data-draft="' + k + '"' + (extra || '')) + '</div>'; };
+    return '<div class="form-grid plan-grid">' +
       dd('Plataformas', 'ct.plataformas', 'plataformas', true) + dd('Perfil do Instagram', 'ct.perfis', 'perfis', true) +
-      dd('Formato', 'ct.formatos', 'formatos', true) + dd('Linha editorial', 'ct.linha_editorial', 'linha_editorial') +
-      (arr(d.plataformas).indexOf('INSTAGRAM') >= 0 ? '<div class="field full"><span class="field-label">No Instagram</span><div class="chips">' +
-        [['normal', 'Postado normal'], ['teste', 'Reels de teste']].map(function (o) { return '<button type="button" class="toggle" aria-pressed="' + ((d.ig_tipo || 'normal') === o[0]) + '" data-act="ig-tipo" data-val="' + o[0] + '">' + o[1] + '</button>'; }).join('') +
-        '</div><div class="help">Reels de teste aparece primeiro para quem não te segue; depois você decide se compartilha com os seguidores.</div></div>' : '') +
-      dd('Objetivo', 'ct.objetivos', 'objetivos', true) +
-      inputField('Referência / inspiração (link)', 'referencia_url', 'url', { full: true, placeholder: 'https://www.instagram.com/p/…' }) +
-      inputField('Observações', 'observacoes', 'textarea', { full: true, placeholder: 'Ideias soltas, fontes, como gravar…' }) +
-      '</div>';
+      dd('Formato', 'ct.formatos', 'formatos', true) + dd('No Instagram', 'ct.ig', 'ig_tipo', false, ' data-cheio="1"', d.ig_tipo || 'normal') +
+      dd('Linha editorial', 'ct.linha_editorial', 'linha_editorial') + dd('Objetivo', 'ct.objetivos', 'objetivos', true) +
+      dd('Referência <a class="ref-ir" href="' + esc(d.referencia_url || '#') + '" target="_blank" rel="noopener"' + (d.referencia_url ? '' : ' hidden') + '>Abrir</a>', 'ct.ref', 'referencia_url') +
+      caixa('observacoes', 'Observações') + '</div>';
   }
 
   function editorRoteiro(d) {
-    var w = words(d.roteiro) + words(d.gancho) + words(d.cta);
-    var secs = Math.round(w / 2.6);
-    var ctaSug = [];
-    arr(d.objetivos).forEach(function (o) { arr(CTAS[o]).forEach(function (t) { if (ctaSug.indexOf(t) < 0) ctaSug.push(t); }); });
-    if (!ctaSug.length) ctaSug = CTAS['Educativo'].concat(CTAS['Captação de Lead'].slice(0, 1));
-    return '<div class="form-grid">' +
-      '<div class="field full"><label for="f-gancho">Gancho (primeiros 3 segundos)</label><textarea id="f-gancho" data-bind="gancho" rows="2" placeholder="A frase que faz a pessoa parar de rolar o feed">' + esc(d.gancho) + '</textarea>' +
-      '<div class="btn-row"><button class="btn btn-sm" data-act="pick-hook">' + icon('zap') + 'Escolher do banco de ganchos</button>' +
-      (d.gancho ? '<button class="btn btn-sm btn-ghost" data-act="save-hook">Salvar este gancho no banco</button>' : '') + '</div></div>' +
-      inputField('Roteiro', 'roteiro', 'textarea', { full: true, tall: true, placeholder: 'Desenvolvimento: explique de forma simples, com exemplo e números reais.' }) +
-      '<div class="field full"><div class="pill-note">≈ ' + w + ' palavras · ' + (secs >= 60 ? Math.floor(secs / 60) + 'min ' + (secs % 60) + 's' : secs + 's') + ' de vídeo falado. Reels que retêm costumam ter de 20 a 60 segundos.</div></div>' +
-      inputField('Chamada para ação (CTA)', 'cta', 'textarea', { full: true, rows: 2 }) +
-      '<div class="field full"><span class="field-label">Sugestões de CTA ' + (arr(d.objetivos).length ? '(pelo objetivo escolhido)' : '') + '</span><div class="chips">' +
-      ctaSug.map(function (t) { return '<button class="toggle" data-act="set-cta" data-text="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div></div>' +
-      '<div class="field full"><div class="btn-row"><button class="btn btn-primary" data-act="copy-script">' + icon('copy') + 'Copiar roteiro</button>' +
-      '<span class="tiny muted">Copia gancho + roteiro + CTA, pronto para colar no teleprompter que você usa.</span></div></div>' +
-      '</div>';
+    return '<div class="form-grid">' + cbxCampo('gancho', 'Gancho', 'Escolher ou escrever') + caixa('roteiro', 'Roteiro') + cbxCampo('cta', 'Chamada para ação', 'Escolher ou escrever') + '</div>';
   }
 
   function editorLegenda(d) {
-    var tags = (String(d.hashtags || '').match(/#[\wÀ-ÿ]+/g) || []);
-    return '<div class="form-grid">' +
-      inputField('Legenda', 'legenda', 'textarea', { full: true, tall: true, max: 2200, placeholder: 'Primeira linha = gancho. Depois explique o valor em 2 ou 3 frases e feche com o CTA.' }) +
-      inputField('Hashtags e palavras-chave', 'hashtags', 'textarea', { full: true, rows: 2, placeholder: '#mei #contabilidade …', help: tags.length + ' hashtags · hoje o Instagram favorece 3 a 5 hashtags bem específicas + palavras-chave escritas na legenda.' }) +
-      '<div class="field full"><span class="field-label">Adicionar rápido</span><div class="chips">' +
-      hashtagList().map(function (h) { var on = tags.indexOf(h) >= 0; return '<button class="toggle" aria-pressed="' + on + '" data-act="hashtag" data-val="' + h + '">' + h + '</button>'; }).join('') + '</div></div>' +
-      '<div class="field full"><div class="btn-row"><button class="btn btn-primary" data-act="copy-caption">' + icon('copy') + 'Copiar legenda</button><span class="tiny muted">Copia a legenda com as hashtags, pronta para colar na publicação.</span>' +
-      '<button class="btn" data-act="caption-from-script">Montar legenda a partir do roteiro</button></div></div>' +
-      '</div>';
+    return '<div class="form-grid">' + caixa('legenda', 'Legenda') + caixa('hashtags', 'Hashtags', hashMenu()) + '</div>';
   }
 
   /** Checklist escrito: itens padrão (Configurações) + itens só deste post + anotações livres. */
@@ -339,18 +283,6 @@
     return html;
   }
 
-  function tipFor(d) {
-    var o = arr(d.objetivos);
-    if (!d.gancho && (d.etapa === 'Roteiro' || d.etapa === 'Gravação')) return 'Ainda sem gancho. Os 3 primeiros segundos decidem se a pessoa fica: abra com uma <b>dor</b>, um <b>alerta</b> ou uma <b>pergunta</b>.';
-    if (o.indexOf('Captação de Lead') >= 0) return 'Para captar leads, ofereça algo concreto (planilha, checklist) e peça uma <b>palavra nos comentários</b>. Responda cada comentário no direct.';
-    if (o.indexOf('Venda') >= 0) return 'Venda sem parecer venda: mostre um <b>caso real</b> (sem identificar o cliente), o problema e como você resolveu. CTA para o direct ou WhatsApp.';
-    if (o.indexOf('Autoridade') >= 0) return 'Autoridade vem de <b>fonte + opinião</b>: cite a fonte oficial na tela e diga o que você recomenda.';
-    if (o.indexOf('Salvamento') >= 0) return 'Conteúdo salvável é <b>lista, passo a passo ou prazo</b>. Termine com “salva para não esquecer”.';
-    if (d.etapa === 'Postado' && !hasMetrics(d)) return 'Post publicado! Volte em 7 dias e registre as métricas na aba <b>Resultados</b>.';
-    if (arr(d.plataformas).length === 1 && d.plataformas[0] === 'INSTAGRAM' && arr(d.formatos).indexOf('Reels falado') >= 0) return 'Reels falado também funciona no <b>TikTok</b> e no <b>YouTube Shorts</b>. Marque as plataformas e reaproveite.';
-    return '';
-  }
-
   ACT.check = function (el) {
     if (!UI.draft) return;
     UI.draft.checklist = UI.draft.checklist && !Array.isArray(UI.draft.checklist) ? UI.draft.checklist : {};
@@ -363,17 +295,9 @@
     if (e.target.matches && e.target.matches('input[type="checkbox"][data-check]')) ACT.check(e.target);
   });
 
-  ACT['set-cta'] = function (el) { UI.draft.cta = el.getAttribute('data-text'); markDirty(); renderView(); };
-  ACT.hashtag = function (el) {
-    var h = el.getAttribute('data-val');
-    var cur = String(UI.draft.hashtags || '');
-    var re = new RegExp('(^|\\s)' + h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)');
-    UI.draft.hashtags = re.test(cur) ? cur.replace(re, ' ').replace(/\s+/g, ' ').trim() : (cur.trim() + ' ' + h).trim();
-    markDirty(); renderView();
-  };
   ACT['copy-caption'] = function () {
     var d = UI.draft;
-    var t = [d.legenda, d.hashtags].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
+    var t = [d.legenda, d.hashtags].map(edParaTexto).filter(function (x) { return String(x || '').trim(); }).join('\n\n');
     if (!t) { toast('Escreva a legenda primeiro.', true); return; }
     copyText(t);
   };
@@ -386,48 +310,10 @@
   };
   ACT['copy-script'] = function () {
     var d = UI.draft;
-    var t = [d.gancho, d.roteiro, d.cta].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
+    var t = [d.gancho, edParaTexto(d.roteiro), d.cta].filter(function (x) { return String(x || '').trim(); }).join('\n\n');
     if (!t) { toast('Escreva o roteiro primeiro.', true); return; }
     copyText(t);
   };
-  ACT['caption-from-script'] = function () {
-    var d = UI.draft;
-    if (d.legenda && !confirm('Substituir a legenda atual?')) return;
-    var corpo = linesOf(d.roteiro).slice(0, 3).join('\n\n');
-    d.legenda = [d.gancho || d.titulo, corpo, d.cta].filter(Boolean).join('\n\n');
-    markDirty(); renderView();
-  };
-  ACT['save-hook'] = function () {
-    var t = (UI.draft.gancho || '').trim();
-    if (!t) return;
-    if (S.ganchos.some(function (g) { return g.texto.trim() === t; })) { toast('Esse gancho já está no banco.'); return; }
-    saveItem('ganchos', { texto: t, tipo: 'Curiosidade', origem: 'Meus conteúdos', favorito: false, usos: 1 }).then(function () { toast('Gancho salvo no banco.'); }, fail);
-  };
-  ACT['pick-hook'] = function () {
-    var list = S.ganchos.slice().sort(function (a, b) { return (b.favorito - a.favorito) || (b.usos - a.usos); });
-    var body = '<input type="search" placeholder="Buscar gancho…" id="hook-search" style="margin-bottom:10px">' +
-      '<div class="list" id="hook-list">' + list.map(function (g) {
-        return '<div class="hook" data-text="' + esc(slugify(g.texto)) + '"><div class="txt">' + esc(g.texto) + '<div class="src">' + chip(g.tipo, TIPO_COR[g.tipo]) + ' ' + esc(g.origem || '') + '</div></div>' +
-          '<button class="btn btn-sm btn-primary" data-act="use-hook" data-id="' + g.id + '">Usar</button></div>';
-      }).join('') + '</div>';
-    var ov = openSheet('Banco de ganchos', body);
-    $('#hook-search', ov).addEventListener('input', function (e) {
-      var q = slugify(e.target.value);
-      $all('#hook-list .hook', ov).forEach(function (h) { h.hidden = q && h.getAttribute('data-text').indexOf(q) < 0; });
-    });
-  };
-  ACT['use-hook'] = function (el) {
-    var g = byId(S.ganchos, el.getAttribute('data-id'));
-    if (!g || !UI.draft) return;
-    UI.draft.gancho = g.texto;
-    UI.draft._ganchoId = g.id;
-    markDirty();
-    closeSheet();
-    ideiaParaRoteiro();
-    renderView();
-    toast('Gancho aplicado. Troque o que estiver entre [colchetes].');
-  };
-
   ACT['save-content'] = function (el) {
     var d = UI.draft;
     if (!d) return;
@@ -545,7 +431,7 @@
   ACT['ed-mais'] = function () {
     var d = UI.draft, isNew = !d.id;
     var it = function (act, ico, t, href) { return href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + icon(ico) + '<span>' + t + '</span></a>' : '<a href="#" data-act="' + act + '">' + icon(ico) + '<span>' + t + '</span></a>'; };
-    openSheet('Opções', '<div class="menu-grid">' + it('ed-colar', 'copy', 'Colar texto') + it('copy-script', 'copy', 'Copiar roteiro') + it('copy-caption', 'copy', 'Copiar legenda') +
+    openSheet('Opções', '<div class="menu-grid">' + it('ed-colar', 'copy', 'Colar texto') + it('copy-caption', 'copy', 'Copiar legenda') +
       (isNew ? '' : it('dup', 'copy', 'Duplicar')) +
       (d.data_planejada ? it('', 'google', 'Google Agenda', googleCalLink(d)) : '') + (d.referencia_url ? it('', 'ext', 'Referência', d.referencia_url) : '') + (d.link_publicado ? it('', 'ext', 'Ver post', d.link_publicado) : '') +
       (isNew ? '' : it('del-content', 'trash', 'Excluir')) + '</div>');

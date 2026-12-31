@@ -70,7 +70,6 @@
     var id = box.getAttribute('data-sort').slice(4);
     tabSalvar(id, moverPara(tabCols(id, TAB_DEFS[id]), de, para), 'Ordem salva.');
   };
-  SORT['tag:*'] = function (de, para, box) { moverPara(UI.draft.tags[box.getAttribute('data-sort').slice(4)], de, para); markDirty(); renderView(); };
   SORT['ctl:*'] = function (de, para, box) {
     var setor = box.getAttribute('data-sort').slice(4);
     ctlColsSalvar(setor, moverPara(clone(ctlCols(setor)), de, para), 'Ordem salva.');

@@ -1,6 +1,6 @@
   /* ================================================================== */
   /* Bloco de notas: abas dos setores e da Biblioteca.                    */
-  /* Lista com busca, pastas e notas por ano; a nota já abre escrevendo   */
+  /* Lista com busca, pastas e notas; a nota já abre escrevendo           */
   /* e salva sozinha.                                                     */
   /* ================================================================== */
 
@@ -79,7 +79,16 @@
   }
 
   /* ---------- escrever ---------- */
-  function edRoot() { return $('.nb-ed'); }
+  // Pode haver mais de um texto na mesma tela (Conteúdo): vale o que está sendo escrito; sem cursor, o último.
+  var ED_AT = null;
+  function edRoot() {
+    var a = document.activeElement; a = a && a.closest && a.closest('.nb-ed'); if (a) return (ED_AT = a);
+    if (ED_AT && document.contains(ED_AT)) return ED_AT;
+    return (ED_AT = $('.nb-ed'));
+  }
+  function edCaixa() { var r = edRoot(); return r && r.closest('.nb-nota, .ed-caixa'); }
+  function edBarra() { var c = edCaixa(); return c && $('.nb-barra', c); }
+  function edDaqui(el) { var c = el && el.closest('.nb-nota, .ed-caixa'), r = c && $('.nb-ed', c); if (r) ED_AT = r; }
   function edAtual() {
     var s = window.getSelection(), n = s && s.anchorNode, r = edRoot();
     if (!n || !r || !r.contains(n)) return null;
@@ -270,7 +279,7 @@
       var s = window.getSelection(), a = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode).closest('.nb-ed a');
       if (!edAtual()) return;
       NB.link = { sel: edGuardaSel(), a: a };
-      var b = $('.nb-barra'); b.classList.add('nb-linkando');
+      var b = edBarra(); b.classList.add('nb-linkando');
       b.insertAdjacentHTML('beforeend', '<div class="nb-lk">' + icon('link') + '<input type="url" inputmode="url" placeholder="Colar o link" aria-label="Link" value="' + esc(a ? a.getAttribute('href') : '') + '"><button type="button" data-act="ed-link" aria-label="Colocar o link">' + icon('check') + '</button><button type="button" data-act="ed-link" data-v="x" aria-label="Fechar">' + icon('x') + '</button></div>');
       $('.nb-lk input').focus(); $('.nb-lk input').select();
     },
@@ -284,7 +293,7 @@
     }
   };
   ACT['ed-link'] = function (el) {
-    var L = NB.link, b = $('.nb-barra'), inp = $('.nb-lk input'), u = inp ? inp.value.trim() : '', ed = edRoot(); if (!L || !b) return;
+    edDaqui(el); var L = NB.link, b = edBarra(), inp = $('.nb-lk input'), u = inp ? inp.value.trim() : '', ed = edRoot(); if (!L || !b) return;
     NB.link = null; b.classList.remove('nb-linkando'); $('.nb-lk', b).remove(); ed.focus(); edPoeSel(L.sel);
     if (el && el.getAttribute('data-v') === 'x') return;
     if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^[a-z]+:\/*/i, '');
@@ -302,7 +311,8 @@
     if (e.key === 'Enter') { e.preventDefault(); ACT['ed-link'](null); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ACT['ed-link']($('.nb-lk [data-v="x"]')); }
   }, true);
   ACT['ed-fmt'] = function (el) {
-    var r = edRoot(); if (!r) return;
+    edDaqui(el); var r = edRoot(); if (!r) return;
+    if (document.activeElement !== r) r.focus({ preventScroll: true });
     if (!edAtual()) { r.focus(); edCursor(r.lastElementChild, true); }
     ED_FAZ[el.getAttribute('data-k')](); edEstado();
   };
@@ -322,7 +332,7 @@
   });
   /** Acende na barra o que vale onde está o cursor. */
   function edEstado() {
-    var b = $('.nb-barra'), el = b && edAtual(); if (!b) return;
+    var b = edBarra(), el = b && edAtual(); if (!b) return;
     var on = {}, t = el && el.getAttribute('data-t'), n = el && window.getSelection().anchorNode; if (n && n.nodeType === 3) n = n.parentNode;
     if (el) { ['bold', 'italic', 'underline', 'strikeThrough'].forEach(function (c, i) { try { on['bius'.charAt(i)] = document.queryCommandState(c); } catch (e) { /* sem suporte */ } }); on.m = !!n.closest('.nb-ed mark'); on.lk = !!n.closest('.nb-ed a'); on[t] = true; if (on.lk) on.u = !!n.closest('.nb-ed u'); }
     $all('button[data-k]', b).forEach(function (x) { x.setAttribute('aria-pressed', !!on[x.getAttribute('data-k')]); });
@@ -340,6 +350,19 @@
     var ts = edTextos(el), i = 0; while (i < ts.length && n > ts[i].length) n -= ts[i++].length;
     if (ts[i]) window.getSelection().collapse(ts[i], n); else edCursor(el);
   }
+  // Cada texto tem o próprio desfazer.
+  var HISTS = {};
+  function edHist(ed) {
+    var c = ed.closest('.nb-nota, .ed-caixa'), id = c.classList.contains('ed-caixa') ? 'c:' + (UI.draft && UI.draft.id || 0) + ':' + c.getAttribute('data-campo') : c.getAttribute('data-ent') + c.getAttribute('data-id');
+    var x = edTexto(ed), h = HISTS[id]; if (!h || (h.l[h.i] || {}).x !== x) h = HISTS[id] = { nota: id, l: [{ x: x, c: null }], i: 0, t: 0 };
+    HIST = h;
+  }
+  document.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('.nb-ed'); if (r) { ED_AT = r; edHist(r); edDesfaz(); } });
+  /** Leva o texto para onde ele mora: a nota (salva sozinha) ou o conteúdo aberto. */
+  function edGrava(x) {
+    var c = edCaixa(); if (!c) return;
+    if (c.classList.contains('ed-caixa')) caixaPoe(c, x); else { var o = nbItem(); if (o) nbPoe(o, o.campo, x); }
+  }
   function edPasso(x, digitando) {
     var a = Date.now(); if (HIST.l[HIST.i] && HIST.l[HIST.i].x === x) return;
     if (digitando && HIST.junta && HIST.i === HIST.l.length - 1 && a - HIST.t < 2500) HIST.l[HIST.i] = { x: x, c: edOnde() };
@@ -347,46 +370,52 @@
     HIST.junta = digitando; edDesfaz();
   }
   function edVolta(d) {
-    var p = HIST.l[HIST.i + d], r = edRoot(), o = nbItem(); if (!p || !r || !o) return;
+    var p = HIST.l[HIST.i + d], r = edRoot(); if (!p || !r) return;
     var de = HIST.l[HIST.i]; HIST.i += d; HIST.junta = false;
     r.innerHTML = edHTML(p.x); edFoto(r); r.focus({ preventScroll: true }); edIr((d < 0 ? de.c && [Math.min(de.c[0], r.children.length - 1), p.c && p.c[0] === de.c[0] ? p.c[1] : 9999] : 0) || p.c || [r.children.length - 1, 9999]);
-    nbPoe(o, o.campo, p.x); edVer(); edDesfaz();
+    edGrava(p.x); edVer(); edDesfaz();
   }
   function edDesfaz() { var m = $('.nb-desf'); if (m) { m.children[0].disabled = !HIST.i; m.children[1].disabled = HIST.i >= HIST.l.length - 1; } }
   ACT['ed-desf'] = function (el) {
     var m = $('.nb-desf'); if (m) { m.remove(); return; }
+    edDaqui(el); edHist(edRoot());
     el.parentNode.insertAdjacentHTML('beforeend', '<div class="nb-desf" role="menu"><button type="button" role="menuitem" data-act="ed-volta" data-v="-1">' + icon('desfaz') + 'Desfazer</button><button type="button" role="menuitem" data-act="ed-volta" data-v="1">' + icon('refaz') + 'Refazer</button></div>'); edDesfaz();
   };
   ACT['ed-volta'] = function (el) { edVolta(+el.getAttribute('data-v')); };
   document.addEventListener('pointerdown', function (e) { var m = $('.nb-desf'); if (m && !(e.target.closest && e.target.closest('.nb-desf, [data-act="ed-desf"]'))) m.remove(); });
 
   /* ---------- compartilhar e concluir ---------- */
-  function nbParaMandar(o) { // o texto como a pessoa lê, sem as marcas
-    var it = byId(S[o.ent], o.id), tit = String(it.titulo || '').trim();
-    var l = String(it[o.campo] || '').split('\n').map(function (x) {
+  function edParaTexto(txt) { // o texto como a pessoa lê, sem as marcas
+    return String(txt || '').split('\n').map(function (x) {
       var b = edLer(x), rec = new Array(edRecuo(b.i) + 1).join('  '); if (b.t === 'hr') return ''; if (b.t === 'tb') return b.cel.map(nbLimpo).join(' | ');
       return rec + (b.t === 'li' ? '• ' : b.t === 'num' ? b.n + '. ' : b.t === 'ck' ? (b.on ? '✓ ' : '○ ') : '') + b.x.split(/(\[[^\]]+\]\(https?:[^)]+\)|https?:\/\/\S+)/).map(function (y, i) { var m = i % 2 && /^\[(.+)\]\((.+)\)$/.exec(y); return m ? nbLimpo(m[1]) + ' (' + m[2] + ')' : i % 2 ? y : /^\s*(.*?)\s*$/.test(y) ? y.match(/^\s*/)[0] + nbSemFmt(y.trim()) + (y.trim() ? y.match(/\s*$/)[0] : '') : y; }).join('');
-    });
-    return { title: tit || nbNome(o.ent, it), text: (tit ? tit + '\n\n' : '') + l.join('\n').trim() };
+    }).join('\n').trim();
   }
-  ACT['nb-envia'] = function () {
-    var o = nbItem(); if (!o) return; var d = nbParaMandar(o);
+  function nbParaMandar(o) {
+    var it = byId(S[o.ent], o.id), tit = String(it.titulo || '').trim();
+    return { title: tit || nbNome(o.ent, it), text: (tit && o.ent !== 'modelos' ? tit + '\n\n' : '') + edParaTexto(it[o.campo]) };
+  }
+  ACT['nb-envia'] = function (el) {
+    var cx = el.closest('.ed-caixa'), o = !cx && nbItem(), d; if (!cx && !o) return;
+    d = cx ? { title: String(UI.draft.titulo || ''), text: edParaTexto(edTexto($('.nb-ed', cx))) } : nbParaMandar(o); if (!d.text) return;
     if (navigator.share && ehCel()) { navigator.share(d).catch(function () { /* desistiu */ }); return; }
-    navigator.clipboard.writeText(d.text).then(function () { toast('Nota copiada.'); }, function () { toast('Não deu para copiar.', true); });
+    navigator.clipboard.writeText(d.text).then(function () { toast('Copiado.'); }, function () { toast('Não deu para copiar.', true); });
   };
   ACT['nb-ok-nota'] = function () { if (document.activeElement) document.activeElement.blur(); window.getSelection().removeAllRanges(); nbGuarda(); };
   // Escrevendo: aparece o "concluir" e, no celular, a barra logo acima do teclado.
-  function nbFoco() { var n = $('.nb-nota[data-ent]'); if (n) n.classList.toggle('escrevendo', !!document.activeElement && n.contains(document.activeElement) && /INPUT|TEXTAREA|DIV/.test(document.activeElement.tagName)); nbTeclado(); }
+  function nbFoco() { $all('.ed-caixa').forEach(function (c) { c.classList.toggle('escrevendo', !!document.activeElement && c.contains(document.activeElement) && document.activeElement !== c && /INPUT|DIV/.test(document.activeElement.tagName)); }); var n = $('.nb-nota[data-ent]'); if (n) n.classList.toggle('escrevendo', !!document.activeElement && n.contains(document.activeElement) && /INPUT|TEXTAREA|DIV/.test(document.activeElement.tagName)); nbTeclado(); }
   document.addEventListener('focusin', nbFoco); document.addEventListener('focusout', function () { setTimeout(nbFoco, 60); });
   function nbTeclado() {
-    var n = $('.nb-aberta .nb-nota'), v = window.visualViewport; if (!n || !v || !ehCel()) return;
-    var z = parseFloat(getComputedStyle($('#content')).zoom) || 1, some = window.innerHeight - v.height > 80;
+    var n = $('.nb-aberta .nb-nota'), v = window.visualViewport, cb = $('.ed-caixa.escrevendo .nb-barra'); if (!v || !ehCel()) return;
+    var z = parseFloat(getComputedStyle($('#content') || document.body).zoom) || 1, some = window.innerHeight - v.height > 80;
+    if (cb) cb.style.bottom = some ? Math.max(8, window.innerHeight - v.offsetTop - v.height + 8) / z + 'px' : '';
+    if (!n) return;
     n.style.top = some ? v.offsetTop / z + 'px' : ''; n.style.height = some ? v.height / z + 'px' : ''; n.classList.toggle('com-teclado', some);
   }
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', function () { nbTeclado(); setTimeout(edVer, 50); }); window.visualViewport.addEventListener('scroll', nbTeclado); }
   /** Mantém a linha do cursor à vista, sem ficar atrás da barra. */
   function edVer() {
-    var el = document.activeElement === edRoot() && edAtual(), b = $('.nb-barra'), rol = $('.nb-aberta .nb-rola'); if (!el || !b) return;
+    var el = document.activeElement === edRoot() && edAtual(), b = edBarra(), rol = $('.nb-aberta .nb-rola'); if (!el || !b) return;
     var q = el.getBoundingClientRect(), y = b.getBoundingClientRect().top - 10, dif = q.bottom - y; if (q.height > 200) return;
     var alvo = rol && getComputedStyle(rol).overflowY === 'auto' ? rol : window, topo = alvo === rol ? rol.getBoundingClientRect().top : 70;
     if (dif > 0) alvo.scrollBy(0, dif); else if (q.top < topo) alvo.scrollBy(0, q.top - topo - 10);
@@ -394,7 +423,9 @@
 
   /* ---------- salvar sozinho ---------- */
   var NB = { pend: null, timer: null, em: 0, nova: 0 };
-  function nbItem() { var e = $('.nb-nota[data-ent]'); return e ? { ent: e.getAttribute('data-ent'), id: +e.getAttribute('data-id'), campo: e.getAttribute('data-ent') === 'paginas' ? 'conteudo' : 'por_que' } : null; }
+  function nbCampo(ent) { return ent === 'referencias' ? 'por_que' : 'conteudo'; }
+  function nbItem() { var e = $('.nb-nota[data-ent]'); return e ? { ent: e.getAttribute('data-ent'), id: +e.getAttribute('data-id'), campo: nbCampo(e.getAttribute('data-ent')) } : null; }
+  function nbMarca(ent, it) { return ent === 'paginas' ? it.chave : 'n=' + (ent === 'modelos' ? it.key : it.id); }
   function nbStatus(t) { var s = $('.nb-status'); if (s) s.textContent = t; }
   function nbPoe(o, k, v) {
     var it = byId(S[o.ent], o.id); if (!it || it[k] === v) return;
@@ -402,13 +433,13 @@
     it[k] = v;
     NB.pend = NB.pend || { ent: o.ent, id: o.id, d: {} }; NB.pend.d[k] = v;
     nbStatus('Salvando…'); clearTimeout(NB.timer); NB.timer = setTimeout(nbGuarda, 800);
-    var lin = $('.nb-lista [data-nota="' + o.id + '"]'); if (lin) { $('.title', lin).textContent = nbNome(o.ent, it); $('.nb-tr', lin).textContent = nbTrecho(o.ent, it); }
+    var lin = $('.nb-lista [data-nota="' + o.id + '"]'); if (lin) { $('.title', lin).textContent = nbNome(o.ent, it); $('time', lin).textContent = fmtDate(todayISO()); }
   }
-  function edMudou(digitando) { var o = nbItem(), r = edRoot(), x; if (!o || !r) return; x = edTexto(r); edPasso(x, digitando === true); nbPoe(o, o.campo, x); if (digitando === true) edVer(); }
+  function edMudou(digitando) { var r = edRoot(), x; if (!r) return; x = edTexto(r); edPasso(x, digitando === true); edGrava(x); if (digitando === true) edVer(); }
   function nbGuarda() {
     clearTimeout(NB.timer);
     var p = NB.pend; if (!p) return Promise.resolve(); NB.pend = null;
-    return api('PUT', p.ent + '/' + p.id, p.d).then(function (sv) {
+    return entPut(p.ent, p.id, p.d).then(function (sv) {
       var it = byId(S[p.ent], p.id); NB.em = Date.now();
       if (it) { it.updated_at = sv.updated_at; if (!NB.pend) nbStatus('Salvo'); }
     }, function (e) {
@@ -425,12 +456,13 @@
   window.addEventListener('hashchange', function () {
     var n = NB.nova; NB.nova = 0; nbGuarda();
     if (!n) return;
-    var it = byId(S[n.ent], n.id); if (!it || location.hash.indexOf(n.ent === 'paginas' ? it.chave : 'n=' + it.id) >= 0) { NB.nova = n; return; }
-    if (!String(it.titulo || '').trim() && !String(it.conteudo || it.por_que || '').trim() && !it.link) deleteItem(n.ent, n.id).then(function () { if ($('.nb')) renderView(); }, function () {});
+    var it = byId(S[n.ent], n.id); if (!it || location.hash.indexOf(nbMarca(n.ent, it)) >= 0) { NB.nova = n; return; }
+    if (!String(it.titulo || '').trim() && !String(it.conteudo || it.por_que || '').trim() && !it.link) (n.ent === 'modelos' ? mdApaga(it) : deleteItem(n.ent, n.id)).then(function () { if ($('.nb')) renderView(); }, function () {});
   });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') nbGuarda(); });
   window.addEventListener('pagehide', function () {
     var p = NB.pend; if (!p) return;
+    if (p.ent === 'modelos') { nbGuarda(); return; }
     try { fetch(CFG.api + p.ent + '/' + p.id, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'X-WP-Nonce': CFG.nonce, 'X-HTTP-Method-Override': 'PUT', 'Content-Type': 'application/json' }, body: JSON.stringify(p.d) }); NB.pend = null; } catch (e) { /* fica para a próxima */ }
   });
 
@@ -438,50 +470,47 @@
   UI.nb = { busca: '' };
   function nbSemFmt(t) { for (var i = 0; i < 4; i++) t = t.replace(/(\*\*|\^\^|\+\+|~~|==)(\S|\S.*?\S)\1/g, '$2'); return t.replace(/\*\*|\^\^/g, ''); }
   function nbLimpo(t) { return nbSemFmt(String(t || '').replace(/^\s*(#{2,4}\s+|>\s?|- \[[ x]\]\s?|[-*]\s+|\d+\.\s+)/i, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).replace(/^\||\|\s*$/g, '').replace(/\s*\|\s*/g, ' · ').trim(); }
-  function nbLinhas(ent, it) { return String((ent === 'paginas' ? it.conteudo : it.por_que) || '').split('\n').map(nbLimpo).filter(function (l) { return l && !/^-{3,}$/.test(l); }); }
+  function nbLinhas(ent, it) { return String(it[nbCampo(ent)] || '').split('\n').map(nbLimpo).filter(function (l) { return l && !/^-{3,}$/.test(l); }); }
   function nbNome(ent, it) { return String(it.titulo || '').trim() || trunc(nbLinhas(ent, it)[0] || '', 60) || (it.link ? hostOf(it.link) : '') || 'Nova nota'; }
-  function nbTrecho(ent, it) { var l = nbLinhas(ent, it); if (!String(it.titulo || '').trim()) l.shift(); return trunc(l.slice(0, 2).join(' '), 90) || (it.link ? hostOf(it.link) : 'Sem mais texto'); }
   function nbQtd(n, um, mais) { return n + ' ' + (n === 1 ? um : mais); }
+  function nbBt(a, ic, t, cls) { return '<button type="button" class="' + (cls || '') + '" ' + a + ' aria-label="' + t + '" title="' + t + '">' + icon(ic) + '</button>'; }
+  function edBotoes() { return ED_BARRA.map(function (b) { return b ? nbBt('data-act="ed-fmt" data-k="' + b[0] + '"', 'ed-' + b[0], b[1]) : '<i></i>'; }).join(''); }
   /**
    * o: titulo, voltar {t, href}, menu (atributos do botão ...), pastas [{t, n, href}], notas [{ent, it, href, nome, em}],
    * aberta (nota aberta), extra (html depois das notas), nova e novaPasta (atributos dos botões), mais (botões).
    */
   function nbTela(o) {
-    var q = slugify(UI.nb.busca), notas = (q ? o.todas || o.notas : o.notas).filter(function (n) { return !q || slugify(nbNome(n.ent, n.it) + ' ' + (n.nome || '') + ' ' + (n.it.conteudo || n.it.por_que || '') + ' ' + (n.it.link || '') + ' ' + (n.it.criador || '')).indexOf(q) >= 0; });
+    var q = o.filtros ? '' : slugify(UI.nb.busca), notas = (q ? o.todas || o.notas : o.notas).filter(function (n) { return !q || slugify(nbNome(n.ent, n.it) + ' ' + (n.nome || '') + ' ' + (n.it.conteudo || n.it.por_que || '') + ' ' + (n.it.link || '') + ' ' + (n.it.criador || '')).indexOf(q) >= 0; });
     var d = function (n) { return String(n.it.updated_at || n.it.created_at || '').slice(0, 10); };
     notas.sort(function (a, b) { return d(a) < d(b) ? 1 : d(a) > d(b) ? -1 : (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; });
-    var anos = [], por = {};
-    notas.forEach(function (n) { var a = d(n).slice(0, 4) || 'Sem data'; if (!por[a]) { por[a] = []; anos.push(a); } por[a].push(n); });
     var lista = '<aside class="nb-lista"><div class="nb-cab">' + (o.voltar ? '<a class="nb-volta" href="' + esc(o.voltar.href) + '">' + icon('back') + esc(o.voltar.t) + '</a>' : '') +
       '<div class="nb-tl"><div class="grow"><h2>' + esc(o.titulo) + '</h2><span class="tiny muted">' + nbQtd(o.notas.length, 'nota', 'notas') + (o.pastas.length ? ' · ' + nbQtd(o.pastas.length, 'pasta', 'pastas') : '') + (o.nArq ? ' · ' + nbQtd(o.nArq, 'arquivo', 'arquivos') : '') + '</span></div>' +
       '<button class="btn btn-primary btn-icon" ' + o.nova + ' aria-label="Nova nota" title="Nova nota">' + icon('plus') + '</button>' +
       (o.menu ? '<button class="btn btn-ghost btn-icon" ' + o.menu + ' aria-label="Opções">' + icon('dots') + '</button>' : '') + '</div></div>' +
-      '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>' +
+      (o.filtros || '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>') +
       (o.pastas.length && !q ? '<h3 class="nb-h">Pastas</h3><div class="nb-grupo">' + o.pastas.map(function (p) { return '<a class="nb-pasta" href="' + esc(p.href) + '">' + icon('folder') + '<span class="grow">' + esc(p.t) + '</span><small>' + (p.n || '') + '</small>' + icon('next') + '</a>'; }).join('') + '</div>' : '') +
-      anos.map(function (a) {
-        return '<h3 class="nb-h">' + a + '</h3><div class="nb-grupo">' + por[a].map(function (n) {
-          var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent;
-          return '<a class="nb-it" href="' + esc(n.href) + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><span class="nb-sub"><time>' + fmtDate(d(n)) + '</time><span class="nb-tr">' + esc(nbTrecho(n.ent, n.it)) + '</span></span></a>';
-        }).join('') + '</div>';
-      }).join('') +
-      (!notas.length && (q || !o.pastas.length) && !o.nArq ? '<p class="muted small nb-vazio">' + (q ? 'Nada encontrado.' : 'Nada escrito aqui ainda. Toque em + para começar.') + '</p>' : '') + (q ? '' : o.extra || '') +
-      '<div class="nb-acoes"><button class="btn" ' + o.novaPasta + '>' + icon('folder') + 'Pasta</button>' + (o.mais || '') + '</div></aside>';
+      (notas.length ? (o.pastas.length && !q ? '<h3 class="nb-h">Notas</h3>' : '') + '<div class="nb-grupo nb-notas">' + notas.map(function (n) {
+        var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent;
+        return '<a class="nb-it" href="' + esc(n.href) + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time></a>';
+      }).join('') + '</div>' : '') +
+      (!notas.length && (q || !o.pastas.length) && !o.nArq ? '<p class="muted small nb-vazio">' + (q || o.filtrado ? 'Nada encontrado.' : 'Nada escrito aqui ainda. Toque em + para começar.') + '</p>' : '') + (q ? '' : o.extra || '') +
+      (o.novaPasta ? '<div class="nb-acoes"><button class="btn" ' + o.novaPasta + '>' + icon('folder') + 'Pasta</button>' + (o.mais || '') + '</div>' : '') + '</aside>';
     var n = o.aberta, nota = '<section class="nb-nota nb-sem"><p class="muted">Escolha uma nota ao lado ou crie uma nova.</p></section>';
     if (n) {
-      var bt = function (a, ic, t, cls) { return '<button type="button" class="' + (cls || '') + '" ' + a + ' aria-label="' + t + '" title="' + t + '">' + icon(ic) + '</button>'; };
+      var bt = nbBt;
       nota = '<section class="nb-nota" data-ent="' + n.ent + '" data-id="' + n.it.id + '"><div class="nb-topo"><a class="nb-red nb-fecha" href="' + esc(o.fechar) + '" aria-label="Voltar para ' + esc(o.titulo) + '">' + icon('back') + '</a><span class="nb-meio"></span>' +
-        '<span class="nb-dv">' + bt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer', 'nb-red') + '</span><span class="nb-cap">' + bt('data-act="nb-envia"', 'envia', 'Compartilhar') + bt(n.menu, 'dots', 'Opções da nota') + '</span>' + bt('data-act="nb-ok-nota"', 'check', 'Concluir', 'nb-red nb-pronto') + '</div>' +
-        '<div class="nb-rola"><div class="nb-quando tiny"><time>' + fmtDate(d(n)) + '</time><span class="nb-status" role="status"></span></div>' +
-        (n.nome ? '<div class="nb-tit">' + esc(n.nome) + '</div>' : '<input class="nb-tit" data-nb="titulo" placeholder="Título" aria-label="Título" value="' + esc(n.it.titulo || '') + '">') + (n.props || '') +
-        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.ent === 'paginas' ? n.it.conteudo : n.it.por_que) + '</div>' + (n.pe || '') + '</div>' +
-        '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + ED_BARRA.map(function (b) { return b ? bt('data-act="ed-fmt" data-k="' + b[0] + '"', 'ed-' + b[0], b[1]) : '<i></i>'; }).join('') + '</div></div></section>';
+        '<span class="nb-dv">' + bt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer', 'nb-red') + '</span><span class="nb-cap">' + bt('data-act="nb-envia"', 'envia', 'Compartilhar') + bt(n.menu, n.icone || 'dots', n.icone ? 'Excluir' : 'Opções da nota') + '</span>' + bt('data-act="nb-ok-nota"', 'check', 'Concluir', 'nb-red nb-pronto') + '</div>' +
+        '<div class="nb-rola"><div class="nb-quando tiny"><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time><span class="nb-status" role="status"></span></div>' +
+        (n.nome ? '<div class="nb-tit">' + esc(n.nome) + '</div>' : '<input class="nb-tit" data-nb="titulo" placeholder="' + (n.rotulo || 'Título') + '" aria-label="' + (n.rotulo || 'Título') + '" value="' + esc(n.it.titulo || '') + '">') + (n.props || '') +
+        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.it[nbCampo(n.ent)]) + '</div>' + (n.pe || '') + '</div>' +
+        '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + edBotoes() + '</div></div></section>';
     }
     return '<div class="nb' + (n && !o.sozinha ? ' nb-aberta' : '') + '">' + lista + nota + '</div>';
   }
   function nbMount(root) {
     var ed = $('.nb-ed', root); if (!ed) return;
     edFoto(ed);
-    var o = nbItem(), id = o.ent + o.id, x = edTexto(ed); if (HIST.nota !== id || (HIST.l[HIST.i] || {}).x !== x) HIST = { nota: id, l: [{ x: x, c: null }], i: 0, t: 0 };
+    ED_AT = ed; edHist(ed);
     nbFoco();
     try { document.execCommand('defaultParagraphSeparator', false, 'div'); document.execCommand('styleWithCSS', false, false); } catch (e) { /* sem suporte */ }
     $all('.nb-nota textarea', root).forEach(autoGrow);
@@ -493,6 +522,7 @@
   /* ------------------------------------------------------------------ */
   function pgHref(k, eu) {
     var p = pgByChave(k), rz = p && pgRaiz(p);
+    if (rz && rz.chave === 'script') return '#/crm?s=ativa' + (k === 'script-ativa' ? '' : '&c=' + encodeURIComponent(k)) + (eu ? '&eu=1' : '');
     if (rz && rz.chave === 'biblioteca') return '#/biblioteca?f=' + encodeURIComponent(pgTopo(p).chave) + '&c=' + encodeURIComponent(k) + (eu ? '&eu=1' : '');
     return '#/processos/' + encodeURIComponent(k) + (eu ? '?eu=1' : '');
   }
@@ -531,7 +561,7 @@
       back: !past || eu ? fecha : aba ? null : pgHref(F.pai), mount: nbMount,
       body: nbTela({
         titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai) }, fechar: fecha, sozinha: auto, aberta: ab,
-        menu: F._de ? '' : 'data-act="pg-menu" data-k="' + esc(F.chave) + '"',
+        menu: F._de || !F.id ? '' : 'data-act="pg-menu" data-k="' + esc(F.chave) + '"',
         pastas: pgFilhas(F.chave).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave) }; }),
         notas: notas, todas: pgNotas(F.chave, true),
         nova: 'data-act="pg-nota" data-pai="' + esc(F.chave) + '"', novaPasta: 'data-act="pg-pasta" data-pai="' + esc(F.chave) + '"'

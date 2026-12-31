@@ -11,7 +11,7 @@ Aplicativo de gestão da empresa — módulos **Financeiro**, **Marketing** e **
   - **Biblioteca** — referências (links de vídeos, fotos e arquivos, em pastas) e ganchos.
 - **Agenda** — todas as agendas do Google, com as cores e os prazos fiscais.
 - **Datas estratégicas** — prazos fiscais e datas boas para conteúdo, num lugar só.
-- **Comercial** — CRM e Reuniões (Calendly).
+- **Comercial** — CRM (Base cadastral, Dashboard, **Captação**: Prospecção e Quadro, **Script**: Prospecção ativa, Central de primeiras abordagens, Modelos e Objeções, Operações) e Reuniões (Calendly).
 - **Financeiro**
   - **Painel financeiro** — filtros de ano e período; saldo em caixa, aportes, retiradas e investimentos do período; receitas, despesas, resultado líquido com a margem e pendências; comparativo mês a mês; composição do período; recebimentos por cliente, pagamentos por fornecedor e os dois por categoria; saldo em caixa, DRE e indicadores.
   - **Lançamentos** — só receitas (com cliente) e despesas (com fornecedor), em tabela com menus suspensos.
@@ -34,11 +34,11 @@ Aplicativo de gestão da empresa — módulos **Financeiro**, **Marketing** e **
 
 **Arrastar no celular:** no Quadro, segure o cartão por meio segundo e arraste para outra etapa; perto da borda da tela o quadro rola sozinho. Toque rápido abre o post e deslizar continua rolando o quadro.
 
-**Copiar com um toque:** no conteúdo, **Copiar roteiro** copia gancho + roteiro + CTA (para colar no teleprompter que você usa) e **Copiar legenda** copia a legenda com as hashtags (para colar na publicação). Os mesmos botões aparecem nos cartões do Quadro.
+**Copiar a legenda:** o cartão em Pronto, no Quadro, tem **Copiar legenda** (legenda com as hashtags, sem as marcas de formato).
 
 **Perfil do Instagram:** no conteúdo, com Instagram ou Stories marcado, escolha em qual perfil vai: **@rebecacontadora** ou **@recontarcontabilidade**. Pode marcar os dois, ou tocar em **＋ Outro @** para criar outro. O perfil aparece como etiqueta no cartão. No **Quadro** e na **Lista**, o filtro **Perfis** fica junto com os outros filtros (plataforma, data, Instagram normal/teste, linha, formato).
 
-**Etiquetas e categorias:** em **Biblioteca → Etiquetas** (ou no **＋ editar** ao lado de cada campo do conteúdo) você adiciona, renomeia (), muda de ordem (‹) ou remove perfis, plataformas, formatos, linhas editoriais, objetivos e hashtags. Renomear atualiza os conteúdos que já usam. As categorias do financeiro ficam em **Configurações → Categorias do financeiro**.
+**Opções dos menus:** plataformas, perfis, formatos, linhas, objetivos, hashtags, tipos de gancho e as listas das referências e dos modelos do CRM se criam, mudam de nome e de cor, ordenam e tiram no próprio menu suspenso. Mudar o nome atualiza o que já usa.
 
 **Página do conteúdo por etapa:** ao abrir um cartão, a página já mostra o que importa naquela etapa:
 - **Ideia:** a página inteira, com planejamento, roteiro e legenda. Ao começar a escrever o gancho, o roteiro ou o CTA, o post vai sozinho para **Roteiro** no fluxo.
@@ -216,7 +216,7 @@ O JavaScript fica em `src/` e é unido em `assets/app.js` com `./build.sh`. Não
 - Se o plugin "RECONTAR — CRM Comercial" separado ainda estiver ativo, ele é usado no lugar do embutido. Depois de instalar esta versão, pode desativar e excluir o plugin separado.
 - O CRM também abre em tela cheia em /comercial.
 
-## Captação automática pela Receita (CRM > Comercial > Prospecção)
+## Captação automática pela Receita (CRM > Captação > Prospecção)
 Empresas novas do DF, nos CNAEs configurados no CRM, entram sozinhas na Captação pelos dados abertos da Receita Federal. O processamento roda de graça no GitHub Actions toda segunda-feira. Passo a passo em `crm/tools/COMO-USAR.txt`.
 
 ## Comercial: CRM e Reuniões
@@ -246,7 +246,7 @@ Cor principal, cor de destaque e cor de fundo lado a lado, com seletor de cor co
 Em todas as listas e tabelas que têm ordem (tela inicial, painel financeiro, etapas, etiquetas, colunas das tabelas), não há setas: no computador, clique e arraste; no celular, segure um instante e arraste.
 
 ## Biblioteca
-Ganhou as abas Etiquetas (dos conteúdos) e CTAs (sugestões de CTA), que antes ficavam nas Configurações.
+Referências, Ganchos e CTAs. Ganchos e CTAs são listas: o texto se altera clicando nele e salva sozinho. Nas referências, Link, Perfil, O que gostei e Como adaptar são menus suspensos.
 
 ## Menus suspensos com cores
 Status, setor, classificação, tipo, mês e responsável das tarefas, e etapa, plataformas, perfis, formato, linha e objetivos dos Conteúdos, são menus suspensos na própria tabela e na janela. No menu: escrever e Enter cria uma opção; a bolinha troca a cor (9 cores ou um código); o × tira a opção; segurando, muda a ordem. Colunas novas viram menu suspenso também e aparecem na janela.
@@ -273,3 +273,9 @@ Em Equipe, "O que pode ver" e "Quais clientes pode abrir" são menus suspensos d
 
 ## Importar extrato em PDF e imagem
 Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escaneado), foto, print da tela (vários de uma vez), OFX, CSV e a planilha do aplicativo. A leitura acontece no próprio aparelho: o extrato não vai para nenhum serviço de fora. Depois de ler, compare com o original (botão **Ver original**) e clique na data ou no valor para corrigir. "Talvez já esteja" marca o que tem a mesma data e o mesmo valor de um lançamento que já existe. Os programas livres usados ficam em `assets/leitor/`.
+
+## 1.35.0 — Captação, Script e Conteúdo em bloco de notas
+- CRM: Captação (Prospecção e Quadro) e Script (Prospecção ativa, Central de primeiras abordagens, Modelos e Objeções). As Propostas saíram da tela por enquanto; o que estava registrado continua guardado.
+- Modelos: filtros em cima, em menu suspenso, e a mensagem em bloco de notas. No WhatsApp, negrito, itálico e riscado viram as marcas do próprio WhatsApp.
+- Blocos de notas: lista sem o ano, só com a data da última edição.
+- Conteúdo: planejamento em menus suspensos; gancho e chamada para ação escolhidos no banco ou escritos (com Adicionar no banco); observações, roteiro, legenda e hashtags em bloco de notas.

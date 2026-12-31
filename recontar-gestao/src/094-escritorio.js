@@ -157,12 +157,12 @@
   /* Setores: pastas                                                      */
   /* ------------------------------------------------------------------ */
   var PI_SETORES = ['fiscal', 'dp', 'contabil', 'societario', 'escritorio'];
-  var PG_FIXAS = { biblioteca: ['marketing', 'Biblioteca'], escritorio: ['escritorio', 'Escritório'] }; // raízes que não precisam de página gravada
+  var PG_FIXAS = { biblioteca: ['marketing', 'Biblioteca'], escritorio: ['escritorio', 'Escritório'], script: ['crm', 'Script'], 'script-ativa': ['crm', 'Prospecção ativa', 'script'] }; // raízes que não precisam de página gravada
   // "sobre-fiscal": aba Sobre o setor (o texto fica na própria página do setor). "biblioteca": raiz das abas criadas na Biblioteca.
   function pgByChave(k) {
     var p = S.paginas.filter(function (x) { return x.chave === k; })[0] || null, m = !p && /^sobre-(.+)$/.exec(k || '');
     if (m) { var rz = pgByChave(m[1]); return rz ? { chave: k, pai: m[1], setor: rz.setor, titulo: 'Sobre o setor', tipo: 'pasta', _de: rz } : null; }
-    return p || (PG_FIXAS[k] ? { chave: k, pai: '', setor: PG_FIXAS[k][0], titulo: PG_FIXAS[k][1], tipo: 'pasta' } : null);
+    return p || (PG_FIXAS[k] ? { chave: k, pai: PG_FIXAS[k][2] || '', setor: PG_FIXAS[k][0], titulo: PG_FIXAS[k][1], tipo: 'pasta' } : null);
   }
   function pgFilhas(k) { return S.paginas.filter(function (p) { return p.pai === k; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0) || a.id - b.id; }); }
   function pgRaiz(p) { var x = p, n = 0; while (x && x.pai && n++ < 20) x = pgByChave(x.pai) || null; return x || p; }

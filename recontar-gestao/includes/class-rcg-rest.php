@@ -17,7 +17,7 @@ class RCG_REST {
 
 	/** Cada dado do app pertence a uma parte que a gerente libera para a equipe. */
 	const ENT_MOD = array( 'conteudos' => 'marketing', 'referencias' => 'marketing', 'ganchos' => 'marketing', 'pautas' => 'marketing', 'fontes' => 'marketing', 'arquivos' => 'marketing',
-		'lancamentos' => 'financeiro', 'precos' => 'financeiro', 'compromissos' => 'compromissos', 'controles' => 'setores', 'paginas' => 'setores', 'datas' => 'agenda' ); // datas fiscais aparecem na Agenda
+		'lancamentos' => 'financeiro', 'precos' => 'financeiro', 'compromissos' => 'compromissos', 'controles' => 'setores', 'paginas' => 'setores', 'datas' => 'agenda', 'crm' => 'crm' ); // datas fiscais aparecem na Agenda
 	public static function pode_ent( $entity ) {
 		$m = isset( self::ENT_MOD[ $entity ] ) ? self::ENT_MOD[ $entity ] : 'tudo';
 		if ( 'arquivos' === $entity && RCG_Equipe::pode( 'financeiro' ) ) {
@@ -25,6 +25,9 @@ class RCG_REST {
 		}
 		if ( 'paginas' === $entity && RCG_Equipe::pode( 'marketing' ) ) {
 			return true; // blocos de notas criados na Biblioteca (setor "marketing")
+		}
+		if ( 'paginas' === $entity && RCG_Equipe::pode( 'crm' ) ) {
+			return true; // CRM > Script (setor "crm")
 		}
 		return 'tudo' === $m ? RCG_Equipe::gerente() : RCG_Equipe::pode( $m );
 	}
@@ -36,6 +39,9 @@ class RCG_REST {
 		$setor = (string) ( isset( $item['setor'] ) ? $item['setor'] : '' );
 		if ( 'marketing' === $setor ) {
 			return 'paginas' === $entity && RCG_Equipe::pode( 'marketing' );
+		}
+		if ( 'crm' === $setor ) {
+			return 'paginas' === $entity && RCG_Equipe::pode( 'crm' );
 		}
 		return in_array( $setor, RCG_Equipe::setores(), true );
 	}
@@ -468,7 +474,7 @@ class RCG_REST {
 		if ( RCG_Fin::$cliente ) {
 			return in_array( $k, array( 'fi', 'lancamentos', 'aportes', 'investimentos', 'pc', 'precos', 'doc', 'documentos' ), true );
 		}
-		$k = strtr( $k, array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos', 'pc' => 'precos' ) );
+		$k = strtr( $k, array( 'cp' => 'compromissos', 'ct' => 'conteudos', 'ref' => 'referencias', 'fi' => 'lancamentos', 'aportes' => 'lancamentos', 'investimentos' => 'lancamentos', 'pc' => 'precos' ) );
 		return self::pode_ent( $k );
 	}
 
@@ -562,7 +568,7 @@ class RCG_REST {
 		if ( ! RCG_Equipe::gerente() ) {
 			// A equipe só cria opções e colunas das partes dela; o resto é da gerente.
 			$precif = isset( $p['fin']['precif'] ) && RCG_Equipe::pode( 'financeiro' ) ? $p['fin']['precif'] : null; // e os percentuais da Precificação
-			$p      = array_intersect_key( $p, array_flip( array( 'custom_patch', 'custom_base', 'listas_patch', 'listas_base' ) ) );
+			$p      = array_intersect_key( $p, array_flip( array_merge( array( 'custom_patch', 'custom_base', 'listas_patch', 'listas_base' ), RCG_Equipe::pode( 'marketing' ) ? array( 'hashtags' ) : array() ) ) );
 			if ( $precif ) {
 				$p['fin'] = array( 'precif' => $precif );
 			}

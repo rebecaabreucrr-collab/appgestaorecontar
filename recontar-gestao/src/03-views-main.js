@@ -489,13 +489,12 @@
     var extras = tabCols('conteudos', TAB_DEFS.conteudos || []).filter(function (c) { return c.extra; }).map(function (c) {
       return '<div class="field"><span class="field-label">' + esc(c.t) + '</span>' + ddBtn('x.conteudos.' + c.k, (d.extras || {})[c.k], false, 'data-draft="extras" data-x="' + esc(c.k) + '"') + '</div>';
     }).join('');
-    return '<div class="btn-row" style="margin-bottom:12px"><button class="btn btn-sm" data-act="copy-script">' + icon('copy') + 'Copiar roteiro</button>' +
-      '<button class="btn btn-sm" data-act="ct-dup">' + icon('copy') + 'Duplicar</button></div>' +
+    return '<div class="btn-row" style="margin-bottom:12px"><button class="btn btn-sm" data-act="ct-dup">' + icon('copy') + 'Duplicar</button></div>' +
       '<div class="form-grid">' + inputField('Título', 'titulo', 'text', { full: true }) +
       dd('Etapa', 'ct.etapa', 'etapa') + inputField('Data', 'data_planejada', 'date') + inputField('Horário', 'horario', 'time') +
       dd('Plataformas', 'ct.plataformas', 'plataformas', true) + dd('Perfis', 'ct.perfis', 'perfis', true) + dd('Formato', 'ct.formatos', 'formatos', true) +
       dd('Linha editorial', 'ct.linha_editorial', 'linha_editorial') + dd('Objetivos', 'ct.objetivos', 'objetivos', true) + extras +
-      inputField('Gancho', 'gancho', 'textarea', { full: true, rows: 2 }) + inputField('Observações', 'observacoes', 'textarea', { full: true, rows: 4 }) + '</div>';
+      cbxCampo('gancho', 'Gancho', 'Escolher ou escrever') + caixa('observacoes', 'Observações') + '</div>';
   }
   ACT['ct-abrir'] = function (el) {
     var c = byId(S.conteudos, el.getAttribute('data-id'));
@@ -504,6 +503,7 @@
     openSheet(c.titulo || 'Conteúdo', ctForm(),
       '<button class="btn btn-danger" data-act="ct-del" style="margin-right:auto">Excluir</button><a class="btn" href="#/conteudo/' + c.id + '" data-act="close-sheet-nav">' + icon('ext') + 'Abrir completo</a>' +
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="ct-save">Salvar</button>', function () { UI.draft = null; UI.draftKey = null; });
+    caixasMount($('.overlay'));
   };
   ACT['ct-save'] = function (el) {
     var d = UI.draft;

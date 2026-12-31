@@ -105,35 +105,3 @@
       .then(function () { closeSheet(); toast('Excluído.'); if (a.tipo === 'pasta' && UI.arq.pasta === a.id) go(refHref(+a.pasta || 0)); else renderView(); }, fail);
   };
 
-  /* ================================================================== */
-  /* Etiquetas: tocar abre nome + cor                                     */
-  /* ================================================================== */
-  ACT['tag-open'] = function (el) {
-    var g = el.getAttribute('data-g'), i = +el.getAttribute('data-i'), t = UI.draft.tags[g][i];
-    var temCor = !!COR_MAPS[g];
-    UI.tagEd = { g: g, i: i, cor: temCor ? tagCor(g, t) : '' };
-    var body = '<div class="field"><label for="tag-nome-ed">Nome</label><input id="tag-nome-ed" type="text" value="' + esc(t) + '" maxlength="60"></div>' +
-      (temCor ? '<div class="field" style="margin-top:14px"><label for="tag-cor-ed">Cor</label><div class="cor-linha"><input type="color" id="tag-cor-ed" class="cor-pick cor-pick-g" value="' + corHex(UI.tagEd.cor) + '"><span class="tiny muted">Toque no quadrado para abrir a paleta de cores.</span></div></div>' : '');
-    openSheet('Editar etiqueta', body, '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="tag-ok">Aplicar</button>');
-  };
-  ACT['tag-cor-pick'] = function (el) {
-    UI.tagEd.cor = el.getAttribute('data-c');
-    $all('.cor-escolha [data-act=tag-cor-pick]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === el)); });
-  };
-  ACT['tag-ok'] = function () {
-    var e = UI.tagEd, L = UI.draft.tags[e.g], old = L[e.i];
-    var v = tagNorm(e.g, ($('#tag-nome-ed') || {}).value);
-    if (!v) { toast('Escreva o nome.', true); return; }
-    if (v !== old && L.indexOf(v) >= 0) { toast('Já existe uma etiqueta com esse nome.', true); return; }
-    UI.draft.c.cores[e.g] = UI.draft.c.cores[e.g] || {};
-    if (v !== old) {
-      UI.draft.ren.push({ g: e.g, de: old, para: v });
-      delete UI.draft.c.cores[e.g][old];
-      if (e.g === 'linhas' && UI.draft.s.mix[old] != null) { UI.draft.s.mix[v] = UI.draft.s.mix[old]; delete UI.draft.s.mix[old]; }
-      L[e.i] = v;
-    }
-    var pick = $('#tag-cor-ed');
-    if (pick) UI.draft.c.cores[e.g][v] = pick.value;
-    closeSheet(); markDirty(); renderView();
-    toast('Toque em Salvar configurações para guardar.');
-  };

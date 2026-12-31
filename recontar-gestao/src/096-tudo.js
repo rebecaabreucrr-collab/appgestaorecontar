@@ -196,19 +196,6 @@
   };
   ACT['c-met-del'] = function (el) { if (!confirm('Remover esta métrica? Os números já anotados ficam guardados.')) return; UI.draft.c.metricas.splice(+el.getAttribute('data-i'), 1); markDirty(); renderView(); };
 
-  function cfgCtas() {
-    var c = UI.draft.c.ctas;
-    return '<p class="small muted">Frases sugeridas na seção Roteiro, conforme o objetivo do post. Uma por linha.</p><div class="form-grid">' +
-      OBJETIVOS.map(function (o) {
-        var v = arr(c[o]).length ? c[o] : arr(DEF_CTAS[o]);
-        return '<div class="field"><label>' + esc(o) + '</label><textarea rows="3" data-cta="' + esc(o) + '">' + esc(v.join('\n')) + '</textarea></div>';
-      }).join('') + '</div>';
-  }
-  document.addEventListener('input', function (e) {
-    var o = e.target && e.target.getAttribute && e.target.getAttribute('data-cta');
-    if (o && UI.draft && UI.draft.c) { UI.draft.c.ctas[o] = linesOf(e.target.value); markDirty(); }
-  });
-
   function cfgFinBlocos() {
     var c = UI.draft.c;
     return '<div class="order-list" data-sort="c-fin">' +
@@ -220,18 +207,6 @@
       toggleIn(UI.draft.c.fin_off, UI.draft.c.fin_blocos[+el.getAttribute('data-i')]); markDirty(); renderView();
     }
   });
-
-  /** Cor de cada etiqueta, no editor de etiquetas. */
-  function tagCor(g, t) {
-    var m = UI.draft.c.cores[g] || {};
-    return m[t] || (COR_MAPS[g] && COR_MAPS[g][t]) || 'gray';
-  }
-  ACT['tag-cor'] = function (el) {
-    var g = el.getAttribute('data-g'), t = UI.draft.tags[g][+el.getAttribute('data-i')];
-    UI.draft.c.cores[g] = UI.draft.c.cores[g] || {};
-    UI.draft.c.cores[g][t] = nextCor(tagCor(g, t));
-    markDirty(); renderView();
-  };
 
   /* ------------------------------------------------------------------ */
   /* Voltar das Configurações para onde estava                           */

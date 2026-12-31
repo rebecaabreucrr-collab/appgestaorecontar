@@ -185,21 +185,12 @@
         ui: clone(normUI(st.ui)),
         c: normCustom(st.custom),
         dna: clone(S.dna),
-        tags: { perfis: PERFIS.slice(), plataformas: PLATAFORMAS.slice(), formatos: FORMATOS.slice(), linhas: LINHAS.slice(), objetivos: OBJETIVOS.slice(), hashtags: hashtagList(),
-          tipos_gancho: TIPOS_GANCHO.slice(), gostei: gosteiList().slice() }, ren: [],
         ck: {
           antes: CHECKLIST.filter(function (c) { return c.fase !== 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n'),
           depois: CHECKLIST.filter(function (c) { return c.fase === 'Depois de postar'; }).map(function (c) { return c.t; }).join('\n')
         }
       };
     }
-  }
-  function cfgListas(D) {
-    return '<p class="small muted">Toque numa etiqueta para mudar o nome e a cor; segure e arraste para mudar a ordem (os conteúdos que já usam são atualizados). No × remove; para criar, escreva e toque em <b>Adicionar</b>.</p>' +
-      tagEditor('perfis', 'Perfis do Instagram', D.tags.perfis) + tagEditor('plataformas', 'Plataformas', D.tags.plataformas, PLAT_NOME) +
-      tagEditor('formatos', 'Formatos', D.tags.formatos) + tagEditor('linhas', 'Linhas editoriais', D.tags.linhas) +
-      tagEditor('objetivos', 'Objetivos', D.tags.objetivos) + tagEditor('hashtags', 'Hashtags favoritas', D.tags.hashtags) +
-      tagEditor('tipos_gancho', 'Tipos de gancho (Biblioteca)', D.tags.tipos_gancho) + tagEditor('gostei', 'O que gostei (Referências)', D.tags.gostei);
   }
   VIEWS.config = function (r) {
     if (r.q.s && UI.cfgOpen._q !== r.raw) { UI.cfgOpen[r.q.s] = true; UI.cfgOpen._q = r.raw; UI.scrollTo = 'cfg-' + r.q.s; }
@@ -288,9 +279,7 @@
     };
     var payload = {
       ui: D.ui, calendly: D.s.calendly, claude_url: D.s.claude_url, marca: D.s.marca, cor: D.s.cor, cor2: D.s.cor2, meta_semanal: D.s.meta_semanal, mix: D.s.mix,
-      listas: { perfis: D.tags.perfis, plataformas: D.tags.plataformas, formatos: D.tags.formatos, linhas: D.tags.linhas, objetivos: D.tags.objetivos, tipos_gancho: D.tags.tipos_gancho, gostei: D.tags.gostei, formas: opcoes('fi.forma').map(function (o) { return o.t; }) },
       custom: D.c,
-      hashtags: D.tags.hashtags,
       checklist: mk(D.ck.antes, 'Antes de postar').concat(mk(D.ck.depois, 'Depois de postar'))
     };
     el.disabled = true;
@@ -299,8 +288,8 @@
       S.settings = res[0]; S.dna = res[1];
       applyCustom();
       UI.dirty = false; UI.draftKey = null;
-      return moverEtapasExcluidas(etapasAntes).then(function () { return applyRenames(D.ren); }).then(function (n) {
-        toast('Configurações salvas!' + (n ? ' ' + n + ' item(ns) atualizados com os novos nomes.' : ''));
+      return moverEtapasExcluidas(etapasAntes).then(function () {
+        toast('Configurações salvas!');
         var back = UI.route && UI.route.q.back;
         if (back && back.indexOf('#/') === 0) { go(back); return; }
         render();
@@ -308,73 +297,3 @@
     }).catch(fail).then(function () { el.disabled = false; });
   };
 
-  /* ------------------------------------------------------------------ */
-  /* Editor de etiquetas (adicionar, renomear, remover)                   */
-  /* ------------------------------------------------------------------ */
-  function tagEditor(g, label, list, labelMap) {
-    return '<div class="tag-ed" id="tags-' + g + '"><div class="field-label">' + esc(label) + '</div><div class="chips" data-sort="tag:' + g + '" data-sort-axis="x">' + arr(list).map(function (t, i) {
-      return '<span class="tag-chip" data-sort-item>' + '<button type="button" class="tag-name" data-act="tag-open" data-g="' + g + '" data-i="' + i + '" title="Editar nome e cor">' + (COR_MAPS[g] ? '<i class="cor-dot" style="background:' + corVar(tagCor(g, t)) + '"></i>' : '') + esc(labelMap && labelMap[t] ? labelMap[t] : t) + '</button>' +
-        '<button type="button" data-act="tag-del" data-g="' + g + '" data-i="' + i + '" aria-label="Remover" title="Remover">×</button></span>';
-    }).join('') + '</div><div class="tag-add"><input type="text" id="tag-new-' + g + '" data-tag-new="' + g + '" placeholder="' + (g === 'perfis' ? '@novoperfil' : g === 'hashtags' ? '#novahashtag' : 'Nova opção') + '"><button type="button" class="btn btn-sm" data-act="tag-add" data-g="' + g + '">' + icon('plus') + 'Adicionar</button></div></div>';
-  }
-  function tagNorm(g, v) {
-    v = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (!v) return '';
-    if (g === 'perfis') { v = v.replace(/\s/g, ''); if (v.charAt(0) !== '@') v = '@' + v; }
-    if (g === 'hashtags') { v = v.replace(/\s/g, ''); if (v.charAt(0) !== '#') v = '#' + v; }
-    return v;
-  }
-  function tagRefresh(g) {
-    markDirty(); renderView();
-    var i = document.getElementById('tag-new-' + g); if (i && window.matchMedia('(pointer: fine)').matches) i.focus();
-  }
-  ACT['tag-add'] = function (el) {
-    var g = el.getAttribute('data-g'), inp = document.getElementById('tag-new-' + g);
-    var v = tagNorm(g, inp && inp.value);
-    if (!v) { toast('Escreva o nome primeiro.', true); return; }
-    var L = UI.draft.tags[g];
-    if (L.indexOf(v) >= 0) { toast('Já existe.', true); return; }
-    L.push(v); tagRefresh(g);
-  };
-  ACT['tag-del'] = function (el) {
-    var g = el.getAttribute('data-g'), i = +el.getAttribute('data-i'), L = UI.draft.tags[g];
-    if (!confirm('Remover “' + L[i] + '” da lista? O que já usa essa opção continua com ela.')) return;
-    L.splice(i, 1); tagRefresh(g);
-  };
-  ACT['tag-ren'] = function (el) {
-    var g = el.getAttribute('data-g'), i = +el.getAttribute('data-i'), L = UI.draft.tags[g];
-    var v = tagNorm(g, window.prompt('Novo nome para “' + L[i] + '”:', L[i]));
-    if (!v || v === L[i]) return;
-    if (L.indexOf(v) >= 0) { toast('Já existe uma opção com esse nome.', true); return; }
-    UI.draft.ren.push({ g: g, de: L[i], para: v });
-    var cm = UI.draft.c.cores[g];
-    if (cm) { cm[v] = tagCor(g, L[i]); delete cm[L[i]]; }
-    if (g === 'linhas' && UI.draft.s.mix[L[i]] != null) { UI.draft.s.mix[v] = UI.draft.s.mix[L[i]]; delete UI.draft.s.mix[L[i]]; }
-    L[i] = v; tagRefresh(g);
-  };
-  document.addEventListener('keydown', function (e) {
-    var g = e.target && e.target.getAttribute && e.target.getAttribute('data-tag-new');
-    if (g && e.key === 'Enter') { e.preventDefault(); ACT['tag-add'](e.target.nextElementSibling); }
-  });
-  /** Renomear uma etiqueta atualiza os conteúdos que já usavam o nome antigo. */
-  function applyRenames(ren) {
-    if (!arr(ren).length) return Promise.resolve(0);
-    var FIELD = { perfis: 'perfis', plataformas: 'plataformas', formatos: 'formatos', objetivos: 'objetivos', linhas: 'linha_editorial' };
-    var jobs = [];
-    S.conteudos.forEach(function (c) {
-      var ch = {};
-      ren.forEach(function (r) {
-        var f = FIELD[r.g]; if (!f) return;
-        var cur = ch[f] !== undefined ? ch[f] : c[f];
-        if (Array.isArray(cur)) { if (cur.indexOf(r.de) >= 0) ch[f] = cur.map(function (x) { return x === r.de ? r.para : x; }); }
-        else if (cur === r.de) ch[f] = r.para;
-      });
-      if (Object.keys(ch).length) jobs.push(function () { return api('PUT', 'conteudos/' + c.id, ch).then(function (s) { Object.assign(c, s); }); });
-    });
-    S.ganchos.forEach(function (h) {
-      var t = h.tipo;
-      ren.forEach(function (r) { if (r.g === 'tipos_gancho' && t === r.de) t = r.para; });
-      if (t !== h.tipo) jobs.push(function () { return api('PUT', 'ganchos/' + h.id, { tipo: t }).then(function (s) { Object.assign(h, s); }); });
-    });
-    return jobs.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return jobs.length; });
-  }
