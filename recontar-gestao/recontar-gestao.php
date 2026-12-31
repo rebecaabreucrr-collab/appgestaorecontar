@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Recontar Gestão
  * Description:       Aplicativo de gestão da empresa: Financeiro (painel, lançamentos, extratos e comprovantes), Marketing (fluxo de produção, calendário editorial, roteiros, copiar roteiro e legenda com um toque, banco de ganchos, biblioteca de referências, métricas e DNA de marca) e Comercial. Abre como app (PWA) no desktop e no iPhone.
- * Version:           1.36.2
+ * Version:           1.36.3
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Recontar
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'RCG_VERSION', '1.36.2' );
+define( 'RCG_VERSION', '1.36.3' );
 define( 'RCG_FILE', __FILE__ );
 define( 'RCG_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RCG_URL', plugin_dir_url( __FILE__ ) );

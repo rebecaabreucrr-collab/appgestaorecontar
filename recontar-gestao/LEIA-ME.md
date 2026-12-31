@@ -300,3 +300,7 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 - Marketing > Visão geral: Ideias, Em produção e Pronto no mesmo desenho dos cartões do CRM; tocar abre o quadro.
 - Conteúdos em quadro: cartões sem botões. Tocar edita, arrastar muda de etapa.
 - Corrigido: aparelhos que já tinham aberto o CRM continuavam com o arquivo antigo, e o Script mostrava o Dashboard. O endereço dos arquivos do CRM agora muda a cada versão do app.
+
+## 1.36.3
+
+- Quadro: a coluna de destino não se desalinha mais enquanto o cartão é arrastado.
