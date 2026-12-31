@@ -3,7 +3,10 @@
   /* setor e das tarefas do Escritório, só do mês e ano escolhidos.       */
   /* ================================================================== */
   var TF_HOJE = new Date();
-  UI.tar = { ano: String(TF_HOJE.getFullYear()), mes: pad(TF_HOJE.getMonth() + 1), setor: '', busca: '', ver: 'falta', max: 30 };
+  UI.tar = { ano: String(TF_HOJE.getFullYear()), mes: pad(TF_HOJE.getMonth() + 1), setor: '', busca: '', ver: 'falta', max: 30, por: porLer('tar', 'empresa') };
+  UI.ctlF.por = porLer('ctl', 'atividade');
+  function porLer(k, p) { try { return localStorage.getItem('rcg-por-' + k) || p; } catch (e) { return p; } }
+  function porGrava(k, v) { try { localStorage.setItem('rcg-por-' + k, v); } catch (e) { /* ok */ } }
 
   /**
    * Em que pé está uma atividade do controle:
@@ -17,6 +20,16 @@
     return 'feito';
   }
   function tfSetores() { return PI_SETORES.filter(function (s) { return podeVer('processos/' + s); }).map(function (k) { return { k: k, t: pgByChave(k).titulo }; }); }
+  /** Dia em que a atividade vence: o dia definido nela, no próprio mês ou no seguinte. */
+  function ctlPrazo(c, ano, mes) {
+    if (!+c.dia) return '';
+    var a = +ano, m = +mes + (c.prox ? 1 : 0); if (m > 12) { m = 1; a++; }
+    return a + '-' + pad(m) + '-' + pad(Math.min(+c.dia, new Date(a, m, 0).getDate()));
+  }
+  function ctlItem(l, c) {
+    var v = (l.valores || {})[c.k] || '', e = ctlEstado(c, v), pz = ctlPrazo(c, l.ano, l.mes);
+    return { tipo: 'ctl', id: l.id, col: c, setores: [l.setor], emp: l.empresa, t: c.t, v: v, e: e, prazo: pz, atraso: e === 'fazer' && (pz ? pz < todayISO() : l.ano + '-' + pad(l.mes) < ym(new Date())), mes: l.ano + '-' + pad(l.mes) };
+  }
   /** Só o que é do mês e ano escolhidos. item: {tipo, setores, emp, t, e (estado), atraso, mes, ...} */
   function tfItens(ano, mes) {
     var chave = ano + '-' + mes, agora = ym(new Date()), hoje = todayISO(), out = [];
@@ -24,14 +37,13 @@
       var cols = CTL_COLS[l.setor] && ctlCols(l.setor);
       if (!cols || l.ano + '-' + pad(l.mes) !== chave || !podeVer('processos/' + l.setor)) return;
       cols.forEach(function (c) {
-        var v = (l.valores || {})[c.k] || '', e = ctlEstado(c, v);
-        if (e !== 'na') out.push({ tipo: 'ctl', id: l.id, col: c, setores: [l.setor], emp: l.empresa, t: c.t, v: v, e: e, atraso: e === 'fazer' && chave < agora, mes: chave });
+        var i = ctlItem(l, c); if (i.e !== 'na') out.push(i);
       });
     });
     if (podeVer('compromissos')) S.compromissos.forEach(function (c) {
       if (cpQuando(c) !== chave) return;
       var e = cpStatus(c) === 'Concluído' ? 'feito' : 'fazer';
-      out.push({ tipo: 'cp', id: c.id, c: c, setores: ['escritorio'], emp: '', t: c.servico || 'Sem título', e: e, atraso: e === 'fazer' && (c.prazo ? c.prazo < hoje : chave < agora), mes: chave });
+      out.push({ tipo: 'cp', id: c.id, c: c, setores: ['escritorio'], emp: '', t: c.servico || 'Sem título', e: e, prazo: c.prazo || '', atraso: e === 'fazer' && (c.prazo ? c.prazo < hoje : chave < agora), mes: chave });
     });
     return out;
   }
@@ -41,10 +53,6 @@
     l.forEach(function (i) { n[i.atraso ? 'atraso' : i.e]++; });
     n.pct = n.total ? Math.round(100 * n.feito / n.total) : 0;
     return n;
-  }
-  function tfAnel(p) {
-    var a = 2 * Math.PI * Math.min(.9999, p / 100);
-    return '<svg class="tf-anel" viewBox="0 0 64 64" role="img" aria-label="' + p + '% concluído"><circle cx="32" cy="32" r="27" class="anel-f"/>' + (p > 0 ? '<path class="anel-v" d="' + arco(32, 32, 27, 0, a) + '"/>' : '') + '<text x="32" y="37" text-anchor="middle">' + p + '%</text></svg>';
   }
   function tfBarra(n) {
     var p = function (c, v) { return v ? '<span class="' + c + '" style="flex:' + v + '"></span>' : ''; };
@@ -61,9 +69,6 @@
 
   var SETOR_COR = { fiscal: 'blue', dp: 'purple', contabil: 'green', societario: 'orange', escritorio: 'yellow' };
   function setorChip(k) { return chip(pgByChave(k).titulo, SETOR_COR[k] || 'gray'); }
-  /** Bolinha de marcar: vazia, laranja (falta enviar) ou verde (feito). */
-  function ckBola(e, atr, nome) { return '<button type="button" class="ck-o e-' + e + '" ' + atr + ' role="checkbox" aria-checked="' + (e === 'feito' ? 'true' : e === 'pronto' ? 'mixed' : 'false') + '" aria-label="' + esc(nome) + '"><i>' + (e === 'feito' ? icon('check') : e === 'pronto' ? icon('next') : '') + '</i></button>'; }
-
   /* As opções de cada atividade são um menu suspenso como os outros: criar, cor, tirar e ordem no próprio menu. */
   function ctlOpc(setor, k) {
     var id = 'ctl.' + setor + '.' + k; if (OPC_ADAPT[id]) return id;
@@ -98,18 +103,36 @@
     if (ctlEstado(c, v) === 'feito') { ctlPoe(id, k, CK_ANTES[ch] || ''); return; }
     CK_ANTES[ch] = v; ctlPoe(id, k, ctlValor(c, 'feito'));
   };
-  ACT['cp-ok'] = function (el) {
-    var id = el.getAttribute('data-id'), c = byId(S.compromissos, id); if (!c) return;
-    if (cpStatus(c) !== 'Concluído') { CK_ANTES['cp' + id] = cpStatus(c); cpMover(id, 'Concluído'); }
-    else cpMover(id, CK_ANTES['cp' + id] || cpStatusList().filter(function (s) { return s !== 'Concluído'; })[0]);
-  };
-
-  function tfAtraso(i) { return i.atraso ? (i.tipo === 'cp' && i.c.prazo ? 'Venceu ' + fmtDateShort(i.c.prazo) : 'Atrasada') : ''; }
-  function tfLinha(i) {
-    var cp = i.tipo === 'cp', at = tfAtraso(i), sub = '<small>' + esc(cp ? (i.c.prazo && !at ? 'Prazo ' + fmtDateShort(i.c.prazo) : '') : pgByChave(i.setores[0]).titulo) + (at ? ' <em>' + at + '</em>' : '') + '</small>';
-    if (!cp) return '<div class="ck-l e-' + i.e + '">' + ckBola(i.e, 'data-act="ctl-ok" data-id="' + i.id + '" data-k="' + esc(i.col.k) + '"', i.t + ' de ' + i.emp) + '<span class="ck-t" data-act="ctl-ok" data-id="' + i.id + '" data-k="' + esc(i.col.k) + '">' + esc(i.t) + sub + '</span>' + ctlDd(byId(S.controles, i.id), i.col) + '</div>';
-    return '<div class="ck-l e-' + i.e + '">' + ckBola(i.e, 'data-act="cp-ok" data-id="' + i.id + '"', i.t) + '<span class="ck-t" data-act="cp-edit" data-id="' + i.id + '">' + esc(i.t) + sub + '</span>' + ddBtn('cp.status', cpStatus(i.c), false, 'data-ent="compromissos" data-id="' + i.id + '" data-k="status" data-cheio="1"') + '</div>';
+  /** "Vence 20/01", "Venceu 20/01" ou "Atrasada". */
+  function tfPrazo(i) {
+    if (i.e === 'feito' || i.e === 'na') return '';
+    if (i.atraso) return '<em>' + (i.prazo ? 'Venceu ' + fmtDateShort(i.prazo) : 'Atrasada') + '</em>';
+    return i.prazo ? (i.prazo === todayISO() ? '<strong>Vence hoje</strong>' : 'Vence ' + fmtDateShort(i.prazo)) : '';
   }
+  /** Uma linha: nome inteiro à esquerda (tocar marca ou desmarca) e a situação em cor cheia à direita (tocar escolhe). */
+  function tfLinha(i, nome, sub, semPrazo) {
+    var pe = [sub, semPrazo ? '' : tfPrazo(i)].filter(Boolean).join(' · '), n = esc(nome) + (pe ? '<small>' + pe + '</small>' : '');
+    if (i.tipo === 'cp') return '<div class="ln e-' + i.e + '"><button type="button" class="ln-t" data-act="cp-edit" data-id="' + i.id + '">' + n + '</button>' + ddBtn('cp.status', cpStatus(i.c), false, 'data-ent="compromissos" data-id="' + i.id + '" data-k="status" data-cheio="1"') + '</div>';
+    var l = byId(S.controles, i.id), c = i.col;
+    if (!c.o) return '<div class="ln txt"><span class="ln-t">' + n + '</span><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" placeholder="Escrever" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></div>';
+    return '<div class="ln e-' + i.e + '">' + (c.fixo ? '<span class="ln-t">' + n + '</span>' : '<button type="button" class="ln-t" data-act="ctl-ok" data-id="' + i.id + '" data-k="' + esc(c.k) + '" aria-pressed="' + (i.e === 'feito') + '">' + n + '</button>') + ctlDd(l, c) + '</div>';
+  }
+  /* Grupos que abrem e fecham: por atividade (as empresas dentro) ou por empresa (as atividades dentro). */
+  UI.grAb = {};
+  function tfGrupos(ctx, gr, todos) {
+    if (!UI.grAb[ctx]) { // na primeira vez já abre o primeiro que tem o que fazer
+      var p = gr.filter(function (g) { return g.itens.some(function (i) { return i.e === 'fazer' || i.e === 'pronto'; }); })[0] || gr[0]; UI.grAb[ctx] = {}; if (p) UI.grAb[ctx][p.k] = 1;
+    }
+    return gr.map(function (g) {
+      var n = tfConta(g.itens.filter(function (i) { return i.e !== 'na'; })), ab = todos || UI.grAb[ctx][g.k];
+      var ct = [[n.atraso, 'at', nbQtd(n.atraso, 'atrasada', 'atrasadas')], [n.fazer, 'fz', n.fazer + ' a fazer'], [n.pronto, 'pr', n.pronto + ' falta enviar'], [n.feito, 'ok', nbQtd(n.feito, 'feita', 'feitas')]].filter(function (x) { return x[0]; })
+        .map(function (x) { return '<span class="' + x[1] + '">' + x[2] + '</span>'; }).join('');
+      return '<section class="card gr' + (ab ? ' aberto' : '') + '"' + (g.sort ? ' data-sort-item' : '') + '><div class="gr-h"><button type="button" class="gr-b" data-act="gr-abre" data-ctx="' + esc(ctx) + '" data-k="' + esc(g.k) + '" aria-expanded="' + !!ab + '"><b>' + esc(g.t) + '</b>' + (g.sub ? '<small>' + g.sub + '</small>' : '') + '<span class="gr-n">' + ct + '</span></button>' +
+        (ab && g.ed ? '<button type="button" class="btn btn-ghost btn-icon" ' + g.ed + ' aria-label="Editar" title="Editar">' + icon('pen') + '</button>' : '') + '<span class="gr-c">' + icon('down') + '</span></div>' + (n.total ? tfBarra(n) : '') +
+        (ab ? '<div class="gr-l">' + g.linhas() + '</div>' : '') + '</section>';
+    }).join('');
+  }
+  ACT['gr-abre'] = function (el) { var c = UI.grAb[el.getAttribute('data-ctx')], k = el.getAttribute('data-k'); if (!c) return; c[k] = c[k] ? 0 : 1; renderView(); };
 
   /* Quadro: cartão com a atividade e, embaixo, a empresa e o setor. Arrastar muda a etapa; tocar abre as opções. */
   var TF_COL = [['fazer', 'A fazer', 'gray'], ['pronto', 'Falta enviar', 'orange'], ['feito', 'Feito', 'green']];
@@ -118,11 +141,11 @@
   function tfQuadro(itens) {
     var cols = TF_COL.filter(function (c) { return c[0] !== 'pronto' || itens.some(tfTemEnvio); });
     return '<div class="board tf-board">' + cols.map(function (c) {
-      var l = itens.filter(function (i) { return i.e === c[0]; }).sort(function (a, b) { return (b.atraso ? 1 : 0) - (a.atraso ? 1 : 0); }), max = UI.tfMais[c[0]] ? l.length : 60;
+      var l = itens.filter(function (i) { return i.e === c[0]; }).sort(function (a, b) { return (b.atraso ? 1 : 0) - (a.atraso ? 1 : 0) || (a.prazo || '9').localeCompare(b.prazo || '9'); }), max = UI.tfMais[c[0]] ? l.length : 60;
       return '<section class="col" data-etapa="' + c[0] + '" aria-label="' + c[1] + '"><div class="col-head">' + chip(c[1], c[2], true) + '<span class="count" style="margin-right:auto">' + l.length + '</span></div><div class="col-body">' + l.slice(0, max).map(function (i) {
-        var at = tfAtraso(i);
+        var at = tfPrazo(i);
         return '<article class="kcard" tabindex="0" data-id="' + i.tipo + ':' + i.id + (i.col ? ':' + esc(i.col.k) : '') + '"><div class="t">' + esc(i.t) + '</div><div class="m">' + (i.emp ? chip(i.emp, 'pink', true) : '') + setorChip(i.setores[0]) + '</div>' +
-          (at ? '<div class="foot"><span class="d tf-at">' + at + '</span></div>' : '') + (i.tipo === 'ctl' ? ctlDd(byId(S.controles, i.id), i.col, true) : '') + '</article>';
+          (at ? '<div class="foot"><span class="d tf-pz">' + at + '</span></div>' : '') + (i.tipo === 'ctl' ? ctlDd(byId(S.controles, i.id), i.col, true) : '') + '</article>';
       }).join('') + (l.length > max ? '<button class="btn btn-sm btn-ghost board-more" data-act="tf-todos" data-k="' + c[0] + '">Ver todos (' + l.length + ')</button>' : '') + (l.length ? '' : '<p class="tiny muted" style="text-align:center;padding:10px 0">Vazio</p>') + '</div></section>';
     }).join('') + '</div>';
   }
@@ -142,8 +165,7 @@
   function tfGeral(itens) {
     var F = UI.tar, sel = F.setor ? itens.filter(function (i) { return i.setores.indexOf(F.setor) >= 0; }) : itens, n = tfConta(sel);
     var num = function (v, rot, x, sub, cls) { return '<button type="button" class="card tf-num ' + cls + '" data-act="tf-ver" data-v="' + v + '" aria-pressed="' + (F.ver === v) + '"><span>' + rot + '</span><b>' + x + '</b><small>' + sub + '</small></button>'; };
-    var topo = '<div class="tf-topo"><div class="card tf-pct">' + tfAnel(n.pct) + '<div><b>' + n.feito + ' de ' + n.total + '</b><span>feitas em ' + CP_MESES[+F.mes - 1].toLowerCase() + '</span></div></div>' +
-      num('falta', 'A fazer', n.fazer, 'falta começar ou terminar', 'fz') + num('atraso', 'Atrasadas', n.atraso, n.atraso ? 'passaram do prazo' : 'nenhuma fora do prazo', 'at') + num('pronto', 'Prontas', n.pronto, 'falta enviar', 'pr') + num('feito', 'Enviadas', n.feito, 'enviadas ou concluídas', 'ok') + '</div>';
+    var topo = '<div class="tf-topo">' + num('falta', 'A fazer', n.fazer, 'falta começar ou terminar', 'fz') + num('atraso', 'Atrasadas', n.atraso, n.atraso ? 'passaram do prazo' : 'nenhuma fora do prazo', 'at') + num('pronto', 'Prontas', n.pronto, 'falta enviar', 'pr') + num('feito', 'Enviadas', n.feito, 'enviadas ou concluídas', 'ok') + '</div>';
     // por setor: tocar abre o controle dele
     var setores = tfSetores().map(function (s) { return { s: s, n: tfConta(itens.filter(function (i) { return i.setores.indexOf(s.k) >= 0; })) }; });
     var h = '<section class="card tf-setores"><div class="card-head"><h2>Por setor</h2></div><div class="tf-leg"><span><i class="ok"></i>Feito</span><span><i class="pr"></i>Falta enviar</span><span><i class="fz"></i>A fazer</span><span><i class="at"></i>Atrasado</span></div>' + setores.map(function (x) {
@@ -158,28 +180,32 @@
       return topo + '<div class="tf-corpo tf-cq">' + h + '<div class="tf-qd">' + tfQuadro(sel.filter(function (i) { return !qb || slugify(i.emp + ' ' + i.t).indexOf(qb) >= 0; })) + '</div></div>';
     }
     var q = slugify(F.busca), l = tfPega(sel, F.ver).filter(function (i) { return !q || slugify(i.emp + ' ' + i.t).indexOf(q) >= 0; }), gr = {}, ordem = [];
-    l.forEach(function (i) { var k = i.emp || ''; if (!gr[k]) { gr[k] = []; ordem.push(k); } gr[k].push(i); });
+    var porAtv = F.por === 'atividade';
+    l.forEach(function (i) { var k = !i.emp ? '' : porAtv ? i.setores[0] + '|' + i.t : i.emp; if (!gr[k]) { gr[k] = []; ordem.push(k); } gr[k].push(i); });
     ordem.sort(function (a, b) {
       if (!a || !b) return a ? 1 : -1; // tarefas do escritório primeiro
-      var x = tfConta(gr[a]).atraso, y = tfConta(gr[b]).atraso; return y - x || a.localeCompare(b, 'pt-BR');
+      var x = tfConta(gr[a]).atraso, y = tfConta(gr[b]).atraso; return y - x || (porAtv ? 0 : a.localeCompare(b, 'pt-BR'));
     });
-    var corpo = ordem.slice(0, F.max).map(function (k) {
-      var g = gr[k].sort(function (a, b) { return (b.atraso ? 1 : 0) - (a.atraso ? 1 : 0) || String((a.c || {}).prazo || '9').localeCompare(String((b.c || {}).prazo || '9')); });
-      return '<div class="tf-emp"><h3>' + esc(k || 'Escritório') + '<small>' + g.length + '</small></h3>' + g.map(tfLinha).join('') + '</div>';
-    }).join('');
-    var lista = '<section class="card tf-lista"><div class="card-head"><h2>' + TF_VER.filter(function (v) { return v[0] === F.ver; })[0][1] + ' <span class="count">' + l.length + '</span></h2></div>' +
-      (corpo || '<p class="muted" style="padding:18px 0;margin:0">' + (q ? 'Nada encontrado.' : { falta: 'Nada para fazer aqui.', atraso: 'Nenhuma tarefa atrasada.', pronto: 'Nada esperando envio.', feito: 'Nada enviado ainda neste mês.' }[F.ver]) + '</p>') +
-      (ordem.length > F.max ? '<div class="btn-row" style="justify-content:center"><button class="btn" data-act="tf-mais">Mostrar mais (' + (ordem.length - F.max) + ')</button></div>' : '') + '</section>';
-    return topo + '<div class="tf-corpo">' + h + lista + '</div>';
+    var corpo = tfGrupos(['tar', F.por, F.ver, F.ano, F.mes, F.setor].join('|'), ordem.slice(0, F.max).map(function (k) {
+      var g = gr[k].sort(function (a, b) { return (b.atraso ? 1 : 0) - (a.atraso ? 1 : 0) || (a.prazo || '9').localeCompare(b.prazo || '9'); }), at = porAtv && k;
+      return { k: k, t: !k ? 'Escritório' : at ? g[0].t : k, sub: at ? esc(pgByChave(g[0].setores[0]).titulo) : '', itens: g, linhas: function () {
+        return g.map(function (i) { return at ? tfLinha(i, i.emp) : tfLinha(i, i.t, i.emp ? esc(pgByChave(i.setores[0]).titulo) : ''); }).join('');
+      } };
+    }), !!q);
+    var lista = '<div class="tf-lista"><h2 class="tf-tit">' + TF_VER.filter(function (v) { return v[0] === F.ver; })[0][1] + ' <span class="count">' + l.length + '</span></h2>' +
+      (corpo || '<div class="card"><p class="muted" style="margin:0">' + (q ? 'Nada encontrado.' : { falta: 'Nada para fazer aqui.', atraso: 'Nenhuma tarefa atrasada.', pronto: 'Nada esperando envio.', feito: 'Nada enviado ainda neste mês.' }[F.ver]) + '</p></div>') +
+      (ordem.length > F.max ? '<div class="btn-row" style="justify-content:center"><button class="btn" data-act="tf-mais">Mostrar mais (' + (ordem.length - F.max) + ')</button></div>' : '') + '</div>';
+    return topo + '<div class="tf-corpo tf-cl">' + h + lista + '</div>';
   }
   VIEWS.tarefas = function (r) {
     var F = UI.tar;
     if (r.q.ver && F._q !== r.raw) { var h = new Date(); F.ver = r.q.ver; F._q = r.raw; F.setor = ''; F.ano = String(h.getFullYear()); F.mes = pad(h.getMonth() + 1); }
-    return { title: 'Central de tarefas', wide: true, mount: getVista('tar') === 'quadro' ? tfQuadroMount : null, body: '<div class="vista-bar">' + vistaSeg('tar') + '<div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'tar', 'ano') + ddFiltro('tf.mes', 'Período', 'tar', 'mes') + ddFiltro('tf.setor', 'Setor', 'tar', 'setor', 'Todos') + '</div>' +
+    return { title: 'Central de tarefas', wide: true, mount: getVista('tar') === 'quadro' ? tfQuadroMount : null, body: '<div class="vista-bar">' + vistaSeg('tar') + '<div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'tar', 'ano') + ddFiltro('tf.mes', 'Período', 'tar', 'mes') + ddFiltro('tf.setor', 'Setor', 'tar', 'setor', 'Todos') + (getVista('tar') === 'lista' ? ddFiltro('tf.por', 'Juntar por', 'tar', 'por') : '') + '</div>' +
       '<input class="search" type="search" placeholder="Buscar empresa ou tarefa…" data-filter="tar.busca" value="' + esc(F.busca) + '"></div>' + tfGeral(tfItens(F.ano, F.mes)) };
   };
   // Trocou o mês: se a lista aberta ficou vazia, mostra a primeira que tem alguma coisa.
   FILTRO_MUDOU.tar = function (k) {
+    if (k === 'por') { porGrava('tar', UI.tar.por); return; }
     var F = UI.tar, l = tfItens(F.ano, F.mes).filter(function (i) { return !F.setor || i.setores[0] === F.setor; }); F.max = 30;
     if (k === 'setor' || tfPega(l, F.ver).length) return;
     var v = ['falta', 'atraso', 'pronto', 'feito'].filter(function (x) { return tfPega(l, x).length; })[0]; if (v) F.ver = v;
@@ -193,20 +219,16 @@
   };
   ACT['tf-mais'] = function () { UI.tar.max += 100; renderView(); };
 
-  /* ------------------------------------------------------------------ */
-  /* Lista do setor: um cartão por empresa. Tocar na atividade marca ou   */
-  /* desmarca; segurar e arrastar muda a ordem; + cria outra.             */
-  /* ------------------------------------------------------------------ */
-  function ctlLista(linhas, cols, setor) {
+  /** Lista do setor: junta por atividade (as empresas dentro) ou por empresa (as atividades dentro). Segurar e arrastar muda a ordem das atividades. */
+  function ctlLista(linhas, cols, setor, buscando) {
     if (!linhas.length) return '<div class="empty card"><p>Nada encontrado.</p></div>';
-    return '<div class="ck-grade">' + linhas.map(function (l) {
-      var v = l.valores || {}, n = { fazer: 0, pronto: 0, feito: 0, atraso: 0 };
-      cols.forEach(function (c) { var e = ctlEstado(c, v[c.k]); if (e !== 'na') n[e]++; });
-      return '<section class="card ck-emp"><button type="button" class="ck-nome" data-act="ctl-emp" data-id="' + l.id + '"><b>' + esc(l.empresa) + '</b><small>' + n.feito + ' de ' + (n.fazer + n.pronto + n.feito) + '</small></button>' + tfBarra(n) +
-        '<div data-sort="ctl:' + setor + '" data-sort-axis="y">' + cols.map(function (c, i) {
-          var x = v[c.k] || '', e = ctlEstado(c, x), at = 'data-act="ctl-ok" data-id="' + l.id + '" data-k="' + esc(c.k) + '"', ed = 'data-act="ctl-col" data-setor="' + setor + '" data-i="' + i + '"';
-          if (!c.o) return '<div class="ck-l txt" data-sort-item><span class="ck-t" ' + ed + '>' + esc(c.t) + '</span><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(x) + '" placeholder="Escrever" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></div>';
-          return '<div class="ck-l e-' + e + '" data-sort-item>' + (c.fixo ? '<span class="ck-o"></span><span class="ck-t" ' + ed + '>' : ckBola(e === 'na' ? 'na' : e, at, c.t + ' de ' + l.empresa) + '<span class="ck-t" ' + at + '>') + esc(c.t) + '</span>' + ctlDd(l, c) + '</div>';
-        }).join('') + '</div><button type="button" class="ck-mais" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova atividade" title="Nova atividade">' + icon('plus') + '</button></section>';
-    }).join('') + '</div>';
+    var porAtv = UI.ctlF.por === 'atividade', gr = porAtv ? cols.map(function (c, n) {
+      var it = linhas.map(function (l) { return ctlItem(l, c); }), pz = ctlPrazo(c, linhas[0].ano, linhas[0].mes);
+      return { k: c.k, t: c.t, sub: pz ? (pz < todayISO() ? 'Venceu ' : 'Vence ') + fmtDateShort(pz) : '', itens: it, sort: !buscando, ed: 'data-act="ctl-col" data-setor="' + setor + '" data-i="' + n + '"', linhas: function () { return it.map(function (i) { return tfLinha(i, i.emp, '', !!pz); }).join(''); } };
+    }) : linhas.map(function (l) {
+      var it = cols.map(function (c) { return ctlItem(l, c); });
+      return { k: String(l.id), t: l.empresa, itens: it, ed: 'data-act="ctl-emp" data-id="' + l.id + '"', linhas: function () { return it.map(function (i) { return tfLinha(i, i.t); }).join(''); } };
+    });
+    return '<div class="gr-box"' + (porAtv && !buscando ? ' data-sort="ctl:' + setor + '" data-sort-axis="y"' : '') + '>' + tfGrupos(['ctl', setor, UI.ctlF.por, porAtv ? '' : linhas[0].ano + '-' + linhas[0].mes].join('|'), gr, buscando) + '</div>' +
+      (porAtv ? '<button type="button" class="gr-mais" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova atividade" title="Nova atividade">' + icon('plus') + '</button>' : '');
   }

@@ -52,6 +52,7 @@
     [UI.tar.ano, UI.cp.ano, UI.ctlF.ano].forEach(function (a) { if (a) o[a] = 1; });
     return Object.keys(o).sort().reverse().map(function (a) { return [a, a]; });
   });
+  listaFixa('tf.por', function () { return [['atividade', 'Atividade'], ['empresa', 'Empresa']]; });
   listaFixa('tf.setor', function () { return tfSetores().map(function (s) { return [s.k, s.t]; }); });
   listaFixa('cpf.setor', function () { return opcoes('cp.setores').map(function (o) { return [o.t, o.t]; }); });
   listaFixa('ff.tipo', [['receita', 'Receitas'], ['despesa', 'Despesas'], ['fixa', 'Despesas fixas'], ['variavel', 'Despesas variáveis']]);

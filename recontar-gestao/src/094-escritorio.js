@@ -46,7 +46,7 @@
   var CP_TAB = [{ k: 'servico', t: 'Serviço' }, { k: 'responsavel', t: 'Responsável' }, { k: 'setores', t: 'Setor' }, { k: 'prazo', t: 'Prazo' }, { k: 'status', t: 'Status' },
     { k: 'classificacao', t: 'Classificação' }, { k: 'mes', t: 'Mês' }, { k: 'tipo', t: 'Tipo de atividade' }];
   var CP_CEL = {
-    servico: function (c) { return '<td class="cp-serv">' + ckBola(cpStatus(c) === 'Concluído' ? 'feito' : 'fazer', 'data-act="cp-ok" data-id="' + c.id + '"', c.servico || 'Sem título') + esc(c.servico || 'Sem título') + '</td>'; },
+    servico: function (c) { return '<td class="cp-serv">' + esc(c.servico || 'Sem título') + '</td>'; },
     responsavel: function (c) { return '<td>' + cpDd(c, 'responsavel') + '</td>'; },
     setores: function (c) { return '<td>' + cpDd(c, 'setores', true) + '</td>'; },
     prazo: function (c) { return '<td style="white-space:nowrap">' + (c.prazo ? fmtDate(c.prazo) : '') + '</td>'; },
@@ -224,6 +224,8 @@
     var tipo = c.o ? 'op' : 'tx';
     openSheet(i >= 0 ? 'Atividade' : 'Nova atividade', '<div class="form-grid">' +
       '<label class="field full"><span class="field-label">Nome</span><input id="cc-t" type="text" value="' + esc(c.t) + '"></label>' +
+      '<label class="field"><span class="field-label">Vence no dia</span><input id="cc-dia" type="number" inputmode="numeric" min="1" max="31" value="' + (c.dia || '') + '"></label>' +
+      '<label class="field"><span class="field-label">De que mês</span><select id="cc-prox"><option value="">Do próprio mês</option><option value="1"' + (c.prox ? ' selected' : '') + '>Do mês seguinte</option></select></label>' +
       '<label class="field full"><span class="field-label">Tipo</span><select id="cc-tipo"><option value="op"' + (tipo === 'op' ? ' selected' : '') + '>Lista de opções (cores)</option><option value="tx"' + (tipo === 'tx' ? ' selected' : '') + '>Texto livre</option></select></label>' +
       '<label class="field full"><span class="field-label">Opções (uma por linha)</span><textarea id="cc-o" rows="6">' + esc((c.o || []).join('\n')) + '</textarea></label>' +
       '</div>',
@@ -241,6 +243,7 @@
     if (op && !o.length) { toast('Coloque pelo menos uma opção, ou escolha Texto livre.', true); return; }
     var c = i >= 0 ? cols[i] : { k: 'c' + Date.now().toString(36) };
     c.t = t; if (op) c.o = o; else delete c.o;
+    var dia = Math.min(31, Math.floor(+$('#cc-dia').value || 0)); if (dia > 0) c.dia = dia; else delete c.dia; if (dia > 0 && $('#cc-prox').value) c.prox = 1; else delete c.prox;
     if (i < 0) cols.push(c);
     ctlColsSalvar(setor, cols, 'Atividade salva.');
   };
@@ -272,7 +275,7 @@
     }).join('') + '</div>';
   }
   ACT.vista = function (el) { try { localStorage.setItem('rcg-vista-' + el.getAttribute('data-g'), el.getAttribute('data-v')); } catch (e) { /* privado */ } renderView(); };
-  FILTRO_MUDOU.ctlF = function (k) { if (k === 'busca') return; go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
+  FILTRO_MUDOU.ctlF = function (k) { if (k === 'busca') return; if (k === 'por') { porGrava('ctl', UI.ctlF.por); return; } go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
 
   function ctlView(r, setor) {
     var cols = ctlCols(setor);
@@ -292,13 +295,13 @@
         '<button class="btn" data-act="ctl-add"' + da + '>+ Empresa</button></div>';
     } else {
       var q = slugify(UI.ctlF.busca), vis = linhas.filter(function (l) { return !q || slugify(l.empresa).indexOf(q) >= 0; });
-      corpo = quadro ? tfQuadro(itens.filter(function (i) { return !q || slugify(i.emp + ' ' + i.t).indexOf(q) >= 0; })) : ctlLista(vis, cols, setor);
+      corpo = quadro ? tfQuadro(itens.filter(function (i) { return !q || slugify(i.emp + ' ' + i.t).indexOf(q) >= 0; })) : ctlLista(vis, cols, setor, !!q);
     }
     return {
       title: 'Controle de atividades', wide: true, back: '#/processos/' + setor,
       mount: quadro && linhas.length ? tfQuadroMount : null,
       actions: linhas.length ? '<button class="btn btn-primary btn-icon" data-act="ctl-add"' + da + ' aria-label="Nova empresa" title="Nova empresa">' + icon('plus') + '</button>' : '',
-      body: '<div class="vista-bar">' + vistaSeg('ctl') + '<div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + '</div>' +
+      body: '<div class="vista-bar">' + vistaSeg('ctl') + '<div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + (quadro || !linhas.length ? '' : ddFiltro('tf.por', 'Juntar por', 'ctlF', 'por')) + '</div>' +
         (linhas.length ? '<input class="search" type="search" placeholder="Buscar empresa…" data-filter="ctlF.busca" value="' + esc(UI.ctlF.busca) + '">' +
           '<div class="ctl-pct"><span class="small muted">' + n.feito + ' de ' + n.total + '</span>' + tfBarra(n) + '</div>' : '') + '</div>' + corpo
     };

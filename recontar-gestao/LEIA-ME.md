@@ -321,3 +321,9 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 - Saíram "Todas / Com pendência", a aba "Sobre o setor" do Escritório e os botões Pasta, Criar conteúdo e Arquivo da Biblioteca.
 - Notas: clipe de arquivo no começo da barra de formatação, sempre visível; segurar e arrastar a nota para uma pasta (ou para o nome da pasta de cima) muda de lugar.
 - Menos botões: títulos e avisos clicáveis, etapa do conteúdo em menu, quadro do CRM com arrastar, linha do lead abre a ficha.
+
+## 1.38.0
+
+- Setores e Central, Lista: grupos que abrem e fecham, por atividade (empresas dentro) ou por empresa (atividades dentro), com a situação em cor cheia no lugar das bolinhas. Tocar no nome marca; tocar na cor escolhe a situação.
+- Atividade pode ter dia de vencimento (do próprio mês ou do seguinte): aparece na lista e no quadro e passa a contar como atrasada só depois do dia.
+- Nome da empresa sempre inteiro. Saiu o cartão de porcentagem da Central.
