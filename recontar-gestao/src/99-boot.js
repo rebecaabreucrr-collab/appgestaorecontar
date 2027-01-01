@@ -5,7 +5,7 @@
   var lastSync = 0, syncing = false, dataSig = '';
   function applyData(data) {
     DATA_KEYS.forEach(function (k) { S[k] = arr(data[k]); });
-    S.dna = arr(data.dna);
+    S.dna = arr(data.dna); S.oficial = arr(data.oficial);
     S.settings = data.settings || {};
     S.google = data.google || { configured: false };
     if (data.agora) { var sv = new Date(data.agora.replace(' ', 'T')); S.fusoDif = Math.round((sv - Date.now()) / 60000); }

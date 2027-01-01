@@ -1058,7 +1058,7 @@
     var sd = parseISO(sel);
     var dayPanel = '<section class="card day-card"><div class="card-head"><h2>' + esc(dayTitle(sel)) + '</h2>' +
       '<a class="linkbtn-add" href="#/conteudo/novo">+ Conteúdo</a></div>' +
-      selF.map(function (f) { return '<div class="alert warn"><span class="ico"></span><div class="grow"><b>' + esc(f.titulo) + '</b>' + dataTags(f) + '<div class="small">' + esc(f.descricao) + (f.ideia ? '<br>' + esc(f.ideia) : '') + '</div></div><button class="btn btn-sm" data-act="from-data" data-id="' + f.id + '">Criar post</button></div>'; }).join('') +
+      selF.map(function (f) { return dataCard(f, true); }).join('') +
       (selEvs.length ? '<div class="list">' + selEvs.map(contentRow).join('') + '</div>' : (selF.length ? '' : '<p class="muted">Nenhum conteúdo neste dia.</p>')) +
       (selG.length ? '<div class="field-label" style="margin:14px 0 4px">Agenda de marketing</div><div class="list">' + selG.map(gEventRow).join('') + '</div>' : '') +
       (gEditable().length ? '<button class="linkbtn-add" style="margin-top:10px" data-act="ev-new" data-d="' + sel + '">+ Evento na agenda</button>' : '') + '</section>';
@@ -2403,7 +2403,7 @@
     }
     var selEv = byDay[UI.agSel] || [], selPz = prazos[UI.agSel] || [];
     var dayCard = '<section class="card day-card"><div class="card-head"><h2>' + esc(dayTitle(UI.agSel)) + '</h2></div>' +
-      selPz.map(function (p) { return '<div class="alert warn"><div class="grow"><b>' + esc(p.titulo) + '</b>' + dataTags(p) + '<div class="small">' + esc(p.descricao) + '</div></div></div>'; }).join('') +
+      selPz.map(function (p) { return dataCard(p); }).join('') +
       (selEv.length ? '<div class="list">' + selEv.map(gEventRow).join('') + '</div>' : (selPz.length ? '' : '<p class="muted small">Nenhum compromisso neste dia.</p>')) + '</section>';
     var mine = gCals().filter(function (c) { return c.minha !== false; }), others = gCals().filter(function (c) { return c.minha === false; });
     var tog = function (c) { return '<label class="cal-tog" ' + evStyle(c.cor) + '><input type="checkbox" data-gcal="' + esc(c.id) + '"' + (gHidden(c.id) ? '' : ' checked') + '><i></i><span>' + esc(c.nome) + '</span></label>'; };
@@ -2430,6 +2430,7 @@
   };
   ACT['ag-refresh'] = function () {
     gmAt = {}; gmForce = Date.now();
+    api('POST', 'oficial').then(function (l) { S.oficial = arr(l); if (!busy()) renderView(); }, function () { /* os avisos guardados continuam */ });
     if (!CFG.gerente) { S.gm = {}; renderView(); toast('Agenda atualizada.'); return; }
     api('POST', 'google/config', { refresh: 1 }).then(function (g) { S.google = g; S.gm = {}; renderView(); toast('Agenda atualizada.'); }, fail);
   };
@@ -2727,6 +2728,64 @@
     return '<div class="chips data-tags">' + (isFiscal(d) ? '<span class="chip c-red">Prazo fiscal</span>' : '') +
       (isConteudo(d) ? '<span class="chip c-yellow">Bom pra criar conteúdo</span>' : '') + '</div>';
   }
+
+  /* Avisos dos sites oficiais (o site consulta sozinho, duas vezes por dia) junto da data que eles podem mudar. */
+  var OFI_MUDA = /adia|prorrog|poste?rga|ficam? para|efeitos da decis|antecipa|nov[oa]s? (prazo|data)|prazos? (para|de|da|do)|altera/i;
+  var OFI_TEMA = [
+    [/reforma|cnpj t|\bcbs\b/i, /cnpj|inconstitucionalidade|reforma tribut/i],
+    [/\bmei\b|simei/i, /\bmei\b|simei|microempreendedor/i],
+    [/defis|simples/i, /simples nacional|defis/i],
+    [/fgts|inss/i, /fgts|dctfweb|esocial/i],
+    [/irpf|carn[êe]/i, /irpf|imposto de renda|carn[êe]/i],
+    [/13º/i, /13º|d[ée]cimo terceiro/i]
+  ];
+  function ofiDa(d) {
+    if (!isFiscal(d)) return [];
+    var temas = OFI_TEMA.filter(function (t) { return t[0].test(d.titulo); });
+    return arr(S.oficial).filter(function (n) {
+      return n.url !== d.fonte && OFI_MUDA.test(n.titulo) && temas.some(function (t) { return t[1].test(n.titulo); });
+    }).slice(0, 2);
+  }
+  function fonteNome(u) {
+    return /cgibs/.test(u) ? 'Comitê Gestor do IBS' : /receita/.test(u) ? 'Receita Federal' : /fazenda/.test(u) ? 'Ministério da Fazenda' : /senado/.test(u) ? 'Senado' : /planalto/.test(u) ? 'Planalto' : String(u).replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+  }
+  function dataCard(d, post) {
+    var ofi = ofiDa(d), ed = CFG.gerente;
+    return '<div class="alert warn data-card"' + (ed ? ' data-act="data-ed" data-id="' + d.id + '" role="button" tabindex="0"' : '') + '><div class="grow"><b>' + esc(d.titulo) + '</b>' + dataTags(d) +
+      '<div class="small">' + esc(d.descricao) + (post && d.ideia ? '<br>' + esc(d.ideia) : '') + '</div>' +
+      (d.fonte || ofi.length ? '<div class="data-ofi">' + (d.fonte ? '<a href="' + esc(d.fonte) + '" data-act="abre-fora">' + icon('link') + '<span>' + esc(fonteNome(d.fonte)) + '</span></a>' : '') +
+        ofi.map(function (n) { return '<a href="' + esc(n.url) + '" data-act="abre-fora" title="' + esc(n.titulo) + '">' + icon('link') + '<span><b>' + esc(n.fonte) + ', ' + fmtDate(n.data) + '</b> ' + esc(n.titulo) + '</span></a>'; }).join('') + '</div>' : '') +
+      '</div>' + (post ? '<button class="btn btn-sm" data-act="from-data" data-id="' + d.id + '">Criar post</button>' : '') + '</div>';
+  }
+  ACT['abre-fora'] = function (el) { var u = el.getAttribute('href') || ''; if (/^https?:/.test(u)) window.open(u, '_blank', 'noopener'); };
+  ACT['data-ed'] = function (el) {
+    var d = byId(S.datas, el.getAttribute('data-id'));
+    if (!d) return;
+    var prev = UI.draft, prevKey = UI.draftKey, w = nextOccurrence(d, new Date(new Date().toDateString())) || new Date(+d.ano || new Date().getFullYear(), Math.max(0, +d.mes - 1), +d.dia);
+    UI.draft = Object.assign(clone(d), { _data: iso(w), _rep: +d.ano ? 'uma' : (+d.mes ? 'ano' : 'mes') }); UI.draftKey = '~data';
+    openSheet('Data', '<div class="form-grid">' + inputField('Título', 'titulo', 'text', { full: true }) +
+      '<div class="field"><label for="dt-d">Dia</label><input id="dt-d" type="date" data-bind="_data" value="' + esc(UI.draft._data) + '"></div>' +
+      '<div class="field"><label for="dt-r">Repete</label><select id="dt-r" data-bind="_rep">' + [['uma', 'Não repete'], ['mes', 'Todo mês'], ['ano', 'Todo ano']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === UI.draft._rep ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field full"><label for="dt-t">Descrição</label><textarea id="dt-t" rows="4" data-bind="descricao">' + esc(d.descricao) + '</textarea></div>' +
+      inputField('Fonte oficial', 'fonte', 'url', { full: true, placeholder: 'https://' }) + '</div>',
+      '<button class="btn btn-danger" data-act="data-del" style="margin-right:auto">Excluir</button><button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="data-save">Salvar</button>',
+      function () { UI.draft = prev; UI.draftKey = prevKey; });
+  };
+  ACT['data-save'] = function (el) {
+    var d = UI.draft, p = String(d._data || '').split('-');
+    if (!String(d.titulo || '').trim() || p.length !== 3) { toast('Preencha o título e o dia.', true); return; }
+    el.disabled = true;
+    var dia = d._data, x = Object.assign({}, d, { dia: +p[2], mes: d._rep === 'mes' ? 0 : +p[1], ano: d._rep === 'uma' ? +p[0] : null });
+    saveItem('datas', x).then(function () {
+      closeSheet(); UI.agSel = UI.calSel = dia; var m = parseISO(dia); UI.agMonth = UI.calMonth = new Date(m.getFullYear(), m.getMonth(), 1);
+      toast('Data salva.'); renderView();
+    }, function (e) { el.disabled = false; fail(e); });
+  };
+  ACT['data-del'] = function () {
+    var d = UI.draft;
+    if (!confirm('Excluir “' + d.titulo + '”?')) return;
+    deleteItem('datas', d.id).then(function () { closeSheet(); toast('Data excluída.'); renderView(); }, fail);
+  };
 
   ACT.df = function (el) { UI.df = el.getAttribute('data-f'); renderView(); };
   /* ================================================================== */
@@ -7811,7 +7870,7 @@
   var lastSync = 0, syncing = false, dataSig = '';
   function applyData(data) {
     DATA_KEYS.forEach(function (k) { S[k] = arr(data[k]); });
-    S.dna = arr(data.dna);
+    S.dna = arr(data.dna); S.oficial = arr(data.oficial);
     S.settings = data.settings || {};
     S.google = data.google || { configured: false };
     if (data.agora) { var sv = new Date(data.agora.replace(' ', 'T')); S.fusoDif = Math.round((sv - Date.now()) / 60000); }

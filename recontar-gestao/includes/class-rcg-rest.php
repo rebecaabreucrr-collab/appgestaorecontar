@@ -279,6 +279,7 @@ class RCG_REST {
 		$data['version']  = RCG_VERSION;
 		$data['agora']    = current_time( 'Y-m-d H:i' ); // para conferir o fuso horário do WordPress
 		$data['google']   = RCG_Google::status();
+		$data['oficial']  = RCG_Equipe::pode( 'agenda' ) ? RCG_Oficial::lista() : array();
 		$data['clientes'] = RCG_Clientes::lista();
 		$response         = rest_ensure_response( $data );
 		$response->header( 'Cache-Control', 'no-store' );

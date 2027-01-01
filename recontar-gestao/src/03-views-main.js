@@ -334,7 +334,7 @@
     var sd = parseISO(sel);
     var dayPanel = '<section class="card day-card"><div class="card-head"><h2>' + esc(dayTitle(sel)) + '</h2>' +
       '<a class="linkbtn-add" href="#/conteudo/novo">+ Conteúdo</a></div>' +
-      selF.map(function (f) { return '<div class="alert warn"><span class="ico"></span><div class="grow"><b>' + esc(f.titulo) + '</b>' + dataTags(f) + '<div class="small">' + esc(f.descricao) + (f.ideia ? '<br>' + esc(f.ideia) : '') + '</div></div><button class="btn btn-sm" data-act="from-data" data-id="' + f.id + '">Criar post</button></div>'; }).join('') +
+      selF.map(function (f) { return dataCard(f, true); }).join('') +
       (selEvs.length ? '<div class="list">' + selEvs.map(contentRow).join('') + '</div>' : (selF.length ? '' : '<p class="muted">Nenhum conteúdo neste dia.</p>')) +
       (selG.length ? '<div class="field-label" style="margin:14px 0 4px">Agenda de marketing</div><div class="list">' + selG.map(gEventRow).join('') + '</div>' : '') +
       (gEditable().length ? '<button class="linkbtn-add" style="margin-top:10px" data-act="ev-new" data-d="' + sel + '">+ Evento na agenda</button>' : '') + '</section>';

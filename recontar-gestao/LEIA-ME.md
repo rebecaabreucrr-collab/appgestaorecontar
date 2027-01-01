@@ -11,6 +11,7 @@ Aplicativo de gestão da empresa — módulos **Financeiro**, **Marketing** e **
   - **Biblioteca** — referências (links de vídeos, fotos e arquivos, em pastas) e ganchos.
 - **Agenda** — todas as agendas do Google, com as cores e os prazos fiscais.
 - **Datas estratégicas** — prazos fiscais e datas boas para conteúdo, num lugar só.
+- **Avisos oficiais na Agenda** — duas vezes por dia o site consulta Receita Federal, Ministério da Fazenda, Comitê Gestor do IBS e Senado e mostra, junto de cada prazo, as notícias que falam de adiamento ou mudança. Clicar no prazo edita o dia, a descrição e a fonte.
 - **Comercial** — CRM (Base cadastral, Dashboard, **Captação**: Prospecção e Quadro, Operações), Reuniões (Calendly) e **Script** (Prospecção ativa, Central de primeiras abordagens, Modelos e Objeções).
 - **Financeiro**
   - **Painel financeiro** — filtros de ano e período; saldo em caixa, aportes, retiradas e investimentos do período; receitas, despesas, resultado líquido com a margem e pendências; comparativo mês a mês; composição do período; recebimentos por cliente, pagamentos por fornecedor e os dois por categoria; saldo em caixa, DRE e indicadores.

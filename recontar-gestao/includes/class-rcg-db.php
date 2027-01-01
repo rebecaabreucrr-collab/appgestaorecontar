@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.36.0';
+	const DB_VERSION = '1.39.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -87,6 +87,7 @@ class RCG_DB {
 				'descricao' => 'longtext',
 				'ideia'     => 'longtext',
 				'tipo'      => 'text',
+				'fonte'     => 'url',
 			),
 			'fontes'      => array(
 				'titulo'    => 'text',
@@ -288,6 +289,9 @@ class RCG_DB {
 				global $wpdb;
 				$wpdb->query( 'UPDATE ' . self::table( 'lancamentos' ) . " SET pago_em = data WHERE status <> 'pendente' AND data IS NOT NULL" ); // phpcs:ignore
 			}
+			if ( version_compare( $installed, '1.39.0', '<' ) ) {
+				self::migrate_1390();
+			}
 			if ( version_compare( $installed, '1.19.0', '<' ) ) {
 				// Compromissos do mês e Processos internos copiados do Notion (só se ainda estiverem vazios).
 				foreach ( array( 'compromissos', 'controles', 'paginas' ) as $e ) {
@@ -404,6 +408,39 @@ class RCG_DB {
 		$wpdb->query( "UPDATE {$d} SET tipo = 'conteudo' WHERE tipo = ''" ); // phpcs:ignore
 	}
 
+	/**
+	 * 1.39.0: prazos que mudaram na lei (CNPJ técnico/CBS foi para março de 2027; opção pelo Simples foi para setembro).
+	 * Só corrige o que ainda está com a data antiga; o que a gerente já tiver mudado fica como está.
+	 */
+	private static function migrate_1390() {
+		$velhas = array(
+			'Reforma Tributária: CNPJ técnico e CBS' => array( 1, 1, 2027 ),
+			'Opção pelo Simples Nacional'            => array( 31, 1, 0 ),
+		);
+		$novas = array();
+		foreach ( self::default_datas() as $n ) {
+			$novas[ $n['titulo'] ] = $n;
+		}
+		foreach ( self::all( 'datas' ) as $d ) {
+			$v = isset( $velhas[ $d['titulo'] ] ) ? $velhas[ $d['titulo'] ] : null;
+			if ( $v && array( (int) $d['dia'], (int) $d['mes'], (int) $d['ano'] ) === $v ) {
+				$n = $novas[ $d['titulo'] ];
+				self::update( 'datas', $d['id'], array( 'dia' => $n['dia'], 'mes' => $n['mes'], 'descricao' => $n['descricao'], 'fonte' => $n['fonte'] ) );
+			}
+		}
+		// A mesma informação no estudo que veio com o app.
+		$txt = array(
+			'recolher IBS/CBS, a partir de 1º/01/2027 (não é abrir empresa)' => 'recolher IBS/CBS, a partir de 1º/03/2027, adiado pelo Ato Conjunto RFB/CGIBS nº 30 (não é abrir empresa)',
+			'• Opção pelo Simples: em janeiro, até o último dia útil.'       => '• Opção pelo Simples: em setembro, para valer em janeiro do ano seguinte.',
+		);
+		foreach ( self::all( 'pautas' ) as $p ) {
+			$t = strtr( (string) $p['notas'], $txt );
+			if ( $t !== (string) $p['notas'] ) {
+				self::update( 'pautas', $p['id'], array( 'notas' => $t ) );
+			}
+		}
+	}
+
 	/** Datas estratégicas: prazos fiscais (lembretes) e datas para conteúdo. mes 0 = todo mês. */
 	public static function default_datas() {
 		$f = 'fiscal';
@@ -413,7 +450,7 @@ class RCG_DB {
 			array( 20, 0, null, $f, 'FGTS e INSS da folha', 'FGTS Digital e contribuições previdenciárias (DCTFWeb) vencem dia 20 — para quem tem funcionário ou pró-labore.', 'Conteúdo para quem tem equipe: o custo real de um funcionário.' ),
 			array( 5, 0, null, $f, 'Salários até o 5º dia útil', 'Pagamento dos salários do mês anterior até o 5º dia útil.', '' ),
 			array( 30, 0, null, $f, 'Carnê-Leão', 'Vence no último dia útil do mês seguinte ao recebimento (autônomos que recebem de pessoa física).', 'Explicar Carnê-Leão para profissionais da saúde.' ),
-			array( 31, 1, null, $f, 'Opção pelo Simples Nacional', 'Prazo para empresas optarem pelo Simples: até o último dia útil de janeiro.', 'Reels “Sua empresa está no regime certo?” + CTA de planejamento tributário.' ),
+			array( 30, 9, null, $f, 'Opção pelo Simples Nacional', 'Empresa já aberta escolhe o Simples em setembro, para valer em janeiro do ano seguinte. Confira a data oficial do ano.', 'Reels “Sua empresa está no regime certo?” + CTA de planejamento tributário.', 'https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/setembro/simples-nacional-2027-entenda-os-novos-prazos-e-faca-sua-escolha-com-consciencia-e-tranquilidade' ),
 			array( 15, 1, null, $f, 'Retorno ao MEI / regularização', 'Janeiro é o mês para o MEI excluído regularizar pendências e pedir o retorno.', 'Passo a passo para descobrir se foi desenquadrado.' ),
 			array( 15, 3, null, $f, 'Início típico do IRPF', 'A entrega do IRPF costuma começar em meados de março. Confira a data oficial do ano.', '“Vamos descobrir juntos se você precisa declarar?” + abrir agenda.' ),
 			array( 31, 3, null, $f, 'Prazo da DEFIS', 'Declaração anual das empresas do Simples Nacional.', 'Bastidores: o que a contabilidade entrega por você no início do ano.' ),
@@ -421,7 +458,7 @@ class RCG_DB {
 			array( 31, 5, null, $f, 'Prazo da DASN-SIMEI', 'Declaração anual do MEI.', '“Declaração anual do MEI x IRPF: não é a mesma coisa.”' ),
 			array( 30, 11, null, $f, '1ª parcela do 13º salário', 'Prazo para empresas com funcionários.', 'Educativo para quem tem equipe.' ),
 			array( 20, 12, null, $f, '2ª parcela do 13º salário', 'Prazo para empresas com funcionários.', 'Checklist de fim de ano para a sua empresa.' ),
-			array( 1, 1, 2027, $f, 'Reforma Tributária: CNPJ técnico e CBS', 'Início da emissão de CNPJ e documentos fiscais por pessoas físicas contribuintes da CBS (Receita Federal).', 'Série “Reforma Tributária em 1 minuto”.' ),
+			array( 1, 3, 2027, $f, 'Reforma Tributária: CNPJ técnico e CBS', 'Começam a cobrança da CBS e do IBS e a exigência de CNPJ para pessoas físicas contribuintes. Era 1º de janeiro e foi adiado pelo Ato Conjunto RFB/CGIBS nº 30, de 30/12/2026.', 'Série “Reforma Tributária em 1 minuto”.', 'https://www.cgibs.gov.br/upload/arquivos/202612/31111003-ato-conjunto-rfb-cgibs-30-30-12-261231-110537.pdf' ),
 			array( 20, 1, null, $c, 'Dia do Farmacêutico', 'Data de um público do seu nicho.', 'Conteúdo específico: farmacêutico com CNPJ.' ),
 			array( 8, 3, null, $c, 'Dia Internacional da Mulher', 'Identificação com empresárias.', '“O que toda empresária deveria saber” (versão impostos).' ),
 			array( 15, 3, null, $c, 'Dia do Consumidor', 'Data comercial.', 'Nota fiscal e direitos do cliente do prestador de serviço.' ),
@@ -439,7 +476,7 @@ class RCG_DB {
 		);
 		return array_map(
 			function ( $r ) {
-				return array( 'dia' => $r[0], 'mes' => $r[1], 'ano' => $r[2], 'tipo' => $r[3], 'titulo' => $r[4], 'descricao' => $r[5], 'ideia' => $r[6] );
+				return array( 'dia' => $r[0], 'mes' => $r[1], 'ano' => $r[2], 'tipo' => $r[3], 'titulo' => $r[4], 'descricao' => $r[5], 'ideia' => $r[6], 'fonte' => isset( $r[7] ) ? $r[7] : '' );
 			},
 			$rows
 		);
