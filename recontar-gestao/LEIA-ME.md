@@ -343,3 +343,9 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 - Tocar no nome da obrigação edita; o + no fim das colunas cria. Arrastar muda a ordem. Tocar no nome da empresa mostra tudo dela.
 - Situações em etiquetas: × tira, a bolinha muda a cor, escrever cria.
 - O lápis saiu do aplicativo: para editar, é só clicar no que quer mudar.
+
+## 1.42.0 — Planilha também no celular
+
+- O controle dos setores é a mesma planilha no celular e no computador, com a situação escrita.
+- Cursor em cima da planilha para levar para o lado (aparece quando as colunas não cabem). O nome da empresa e o das obrigações ficam parados.
+- Segurar uma célula perto do fim da tela não escolhe mais uma situação ao soltar o dedo.

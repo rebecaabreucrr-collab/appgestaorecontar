@@ -5609,45 +5609,64 @@
 
   /* ------------------------------------------------------------------ */
   /* Controle do setor: empresas na vertical, obrigações na horizontal.   */
-  /* Computador: planilha com a situação escrita. Celular: caixinhas.     */
+  /* Planilha com a situação escrita; o cursor em cima leva para o lado.  */
   /* Tocar marca e desmarca; segurar (ou botão direito) abre as situações.*/
   /* Tocar no nome da obrigação ou da empresa edita.                      */
   /* ------------------------------------------------------------------ */
-  var GD_IC = { feito: '<path d="M4 13l5 5L20 7"/>', pronto: '<path d="M12 19V5M6 11l6-6 6 6"/>', na: '<path d="M7 12h10"/>' };
-  function gdCaixa(e) { return '<i class="gd-k ' + e + '">' + (GD_IC[e] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + GD_IC[e] + '</svg>' : '') + '</i>'; }
   function gdFixo(c, v) { return c.fixo && v && !/^_+$|^SUSPENS/i.test(v); }
-  function gdCel(l, c, cel) {
+  function gdCel(l, c) {
     var i = ctlItem(l, c), nome = i.v ? ctlNome(i.v) : c.fixo ? '' : i.atraso ? 'Atrasada' : 'A fazer', e = gdFixo(c, i.v) ? 'feito' : i.atraso ? 'atraso' : i.e;
     if (!c.o) return '<td class="gd-tx"><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></td>';
-    var cor = i.v && !/^_+$/.test(i.v) ? opcCor(ctlOpc(l.setor, c.k), i.v) : '', est = cel || !cor ? '' : isHex(cor) ? ' style="background:color-mix(in srgb,' + cor + ' 18%,var(--surface));color:' + corVar(cor) + '"' : ' style="background:var(--c-' + cor + '-bg);color:var(--c-' + cor + '-fg)"';
-    return '<td class="gd-t ' + e + '"' + est + '><button type="button" class="gd-c" data-act="' + (i.e === 'na' ? 'gd-menu' : 'ctl-ok') + '" data-id="' + l.id + '" data-k="' + esc(c.k) + '"' + (i.e === 'na' ? '' : ' aria-pressed="' + (i.e === 'feito') + '"') + ' aria-label="' + esc(c.t + ' de ' + l.empresa + ': ' + (nome || 'em branco')) + '">' + (cel ? gdCaixa(e) : esc(nome)) + '</button>' +
-      (cel ? '' : '<button type="button" class="gd-m" data-act="gd-menu" tabindex="-1" aria-label="Situações">' + icon('down') + '</button>') + ctlDd(l, c, true) + '</td>';
+    var cor = i.v && !/^_+$/.test(i.v) ? opcCor(ctlOpc(l.setor, c.k), i.v) : '', est = !cor ? '' : isHex(cor) ? ' style="background:color-mix(in srgb,' + cor + ' 18%,var(--surface));color:' + corVar(cor) + '"' : ' style="background:var(--c-' + cor + '-bg);color:var(--c-' + cor + '-fg)"';
+    return '<td class="gd-t ' + e + '"' + est + '><button type="button" class="gd-c" data-act="' + (i.e === 'na' ? 'gd-menu' : 'ctl-ok') + '" data-id="' + l.id + '" data-k="' + esc(c.k) + '"' + (i.e === 'na' ? '' : ' aria-pressed="' + (i.e === 'feito') + '"') + ' aria-label="' + esc(c.t + ' de ' + l.empresa + ': ' + (nome || 'em branco')) + '">' + esc(nome) + '</button><button type="button" class="gd-m" data-act="gd-menu" tabindex="-1" aria-label="Situações">' + icon('down') + '</button>' + ctlDd(l, c, true) + '</td>';
   }
   function ctlGrade(linhas, cols, setor, da) {
     if (!linhas.length) return '<div class="empty card"><p>Nada encontrado.</p></div>';
-    var cel = ehCel(), vis = cols.map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return !cel || x.c.o; });
-    var h = '<div class="gd' + (cel ? ' gd-cel' : '') + (cel && vis.length === 8 ? ' oito' : vis.length > 7 ? ' larga' : '') + '" data-pos="' + setor + '" style="--gd-q:' + vis.length + '"><table><thead><tr data-sort="ctl:' + setor + '" data-sort-axis="x"><th class="gd-n">Empresa</th>' + vis.map(function (x) {
-      var pz = ctlPrazo(x.c, linhas[0].ano, linhas[0].mes);
-      return '<th data-sort-item data-i="' + x.i + '"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="' + x.i + '" title="' + esc(x.c.t) + '"><span>' + esc(x.c.t.replace(/\s*\(.*\)\s*$/, '') || x.c.t) + '</span>' + (pz && !cel ? '<small>Vence ' + fmtDateShort(pz) + '</small>' : '') + '</button></th>';
-    }).join('') + '<th class="gd-add"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova obrigação" title="Nova obrigação">' + icon('plus') + '</button></th></tr></thead><tbody>' +
-      linhas.map(function (l) {
-        return '<tr><th class="gd-n" scope="row"><button type="button" data-act="ctl-emp" data-id="' + l.id + '">' + esc(l.empresa) + '</button></th>' + vis.map(function (x) { return gdCel(l, x.c, cel); }).join('') + '<td></td></tr>';
-      }).join('') + '</tbody>' + (cel ? '' : '<tfoot><tr><th class="gd-n">Prontas</th>' + vis.map(function (x) {
-        var n = tfConta(linhas.map(function (l) { return ctlItem(l, x.c); }).filter(function (i) { return i.e !== 'na'; }));
-        return '<td>' + (n.total ? n.feito + ' de ' + n.total : '') + '</td>';
-      }).join('') + '<td></td></tr></tfoot>') + '</table></div>' +
+    var cel = ehCel(), larg = '<colgroup><col class="gd-c1">' + cols.map(function (c) { return '<col' + (c.o ? '' : ' class="gd-ct"') + '>'; }).join('') + '<col class="gd-c2"></colgroup>';
+    var tab = '<table style="--gd-w:' + cols.reduce(function (s, c) { return s + (c.o ? 1 : 1.4); }, 0) + '">' + larg;
+    var cab = '<thead><tr data-sort="ctl:' + setor + '" data-sort-axis="x"><th class="gd-n">Empresa</th>' + cols.map(function (c, i) {
+      var pz = ctlPrazo(c, linhas[0].ano, linhas[0].mes);
+      return '<th data-sort-item data-i="' + i + '"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="' + i + '" title="' + esc(c.t) + '"><span>' + esc(c.t.replace(/\s*\(.*\)\s*$/, '') || c.t) + '</span>' + (pz ? '<small>Vence ' + fmtDateShort(pz) + '</small>' : '') + '</button></th>';
+    }).join('') + '<th class="gd-add"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova obrigação" title="Nova obrigação">' + icon('plus') + '</button></th></tr></thead>';
+    var corpo = '<tbody>' + linhas.map(function (l) {
+      return '<tr><th class="gd-n" scope="row"><button type="button" data-act="ctl-emp" data-id="' + l.id + '">' + esc(l.empresa) + '</button></th>' + cols.map(function (c) { return gdCel(l, c); }).join('') + '<td></td></tr>';
+    }).join('') + '</tbody><tfoot><tr><th class="gd-n">Prontas</th>' + cols.map(function (c) {
+      var n = tfConta(linhas.map(function (l) { return ctlItem(l, c); }).filter(function (i) { return i.e !== 'na'; }));
+      return '<td>' + (n.total ? n.feito + ' de ' + n.total : '') + '</td>';
+    }).join('') + '<td></td></tr></tfoot>';
+    var cursor = '<div class="gd-cur" hidden><span aria-hidden="true">' + icon('back') + '<i></i>' + icon('next') + '</span></div>';
+    // No celular a página rola: o cabeçalho é uma tabela à parte, presa no alto, que anda junto para o lado.
+    return '<div class="gd-box' + (cel ? ' gd-cel' : '') + '" data-pos="' + setor + '">' + (cel ? '<div class="gd-topo">' + cursor + '<div class="gd-cab">' + tab + cab + '</table></div></div>' : cursor) +
+      '<div class="gd">' + tab + (cel ? '' : cab) + corpo + '</table></div></div>' +
       '<button type="button" class="gr-mais" data-act="ctl-add"' + da + ' aria-label="Nova empresa" title="Nova empresa">' + icon('plus') + 'Empresa</button>';
-    return h + (cel ? '<div class="gd-leg">' + [['feito', 'Feito'], ['pronto', 'Falta enviar'], ['fazer', 'A fazer'], ['atraso', 'Atrasada'], ['na', 'Não se aplica']].map(function (x) { return '<span>' + gdCaixa(x[0]) + x[1] + '</span>'; }).join('') + '</div>' : '');
   }
   /** A empresa aberta: todas as obrigações dela, com a situação escrita. */
   function gdEmpresa(l) { return ctlCols(l.setor).map(function (c) { return tfLinha(ctlItem(l, c), c.t); }).join(''); }
   function gdAtualiza() { var b = $('.gd-emp'), l = b && byId(S.controles, b.getAttribute('data-id')); if (l) b.innerHTML = gdEmpresa(l); }
-  /** Marcar redesenha a tela: a planilha volta para onde estava. */
+  /** O cursor e o cabeçalho andam com a planilha; marcar redesenha a tela e ela volta para onde estava. */
   function gdMount(root) {
-    var g = $('.gd', root), b = $('.topbar'); if (!g) return;
-    if (b) g.style.setProperty('--gd-topo', b.offsetHeight + 'px');
-    var k = g.getAttribute('data-pos'), p = UI.gdPos; if (p && p.k === k) { g.scrollLeft = p.x; g.scrollTop = p.y; }
-    g.addEventListener('scroll', function () { UI.gdPos = { k: k, x: g.scrollLeft, y: g.scrollTop }; }, { passive: true });
+    var x = $('.gd-box', root); if (!x) return;
+    var g = $('.gd', x), cab = $('.gd-cab', x), cur = $('.gd-cur', x), dedo = cur.firstChild, b = $('.topbar'), k = x.getAttribute('data-pos'), p = UI.gdPos, pega = null;
+    if (b) x.style.setProperty('--gd-topo', b.offsetHeight + 'px');
+    var sobra = function () { return g.scrollWidth - g.clientWidth; }, curso = function () { return cur.clientWidth - dedo.offsetWidth; };
+    var anda = function () {
+      var s = sobra(); if (cab && Math.abs(cab.scrollLeft - g.scrollLeft) > 1) cab.scrollLeft = g.scrollLeft;
+      if (s > 1) dedo.style.transform = 'translateX(' + curso() * Math.max(0, Math.min(1, g.scrollLeft / s)) + 'px)';
+      x.classList.toggle('gd-ini', g.scrollLeft < 2); x.classList.toggle('gd-fim', g.scrollLeft > s - 2);
+    };
+    var mede = function () { cur.hidden = sobra() < 2; if (!cur.hidden) dedo.style.width = Math.max(96, cur.clientWidth * g.clientWidth / g.scrollWidth) + 'px'; anda(); };
+    mede(); if (p && p.k === k) { g.scrollLeft = p.x; g.scrollTop = p.y; anda(); }
+    g.addEventListener('scroll', function () { UI.gdPos = { k: k, x: g.scrollLeft, y: g.scrollTop }; anda(); }, { passive: true });
+    if (cab) cab.addEventListener('scroll', function () { if (Math.abs(cab.scrollLeft - g.scrollLeft) > 1) g.scrollLeft = cab.scrollLeft; }, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(mede).observe(g);
+    var leva = function (e) { var c = curso(); if (c > 0) g.scrollLeft = sobra() * Math.max(0, Math.min(1, (e.clientX - cur.getBoundingClientRect().left - pega) / c)); };
+    cur.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return; e.preventDefault();
+      var r = dedo.getBoundingClientRect(); pega = e.clientX >= r.left && e.clientX <= r.right ? e.clientX - r.left : r.width / 2; // tocar fora do cursor leva ele até ali
+      cur.setPointerCapture(e.pointerId); cur.classList.add('pego'); leva(e);
+    });
+    cur.addEventListener('pointermove', function (e) { if (pega !== null) leva(e); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { cur.addEventListener(n, function () { pega = null; cur.classList.remove('pego'); }); });
   }
   function gdAbre(td) { var b = td && $('.dd', td); if (b) ACT.dd(b); }
   ACT['gd-menu'] = function (el) { gdAbre(el.closest('td')); };
@@ -5658,11 +5677,11 @@
       segurou = false; toque = e.pointerType !== 'mouse'; solta();
       var b = toque && e.target.closest && e.target.closest('.gd-c'); if (!b) return;
       x = e.clientX; y = e.clientY;
-      t = setTimeout(function () { t = 0; if (!document.contains(b)) return; segurou = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { /* sem vibração */ } gdAbre(b.closest('td')); }, 420);
+      t = setTimeout(function () { t = 0; if (!document.contains(b)) b = $('.gd-c[data-id="' + b.getAttribute('data-id') + '"][data-k="' + b.getAttribute('data-k') + '"]'); if (!b) return; segurou = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { /* sem vibração */ } gdAbre(b.closest('td')); }, 420);
     });
     document.addEventListener('pointermove', function (e) { if (t && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) > 10) solta(); });
     document.addEventListener('pointerup', solta); document.addEventListener('pointercancel', solta);
-    document.addEventListener('click', function (e) { if (segurou) { segurou = false; if (e.target.closest && e.target.closest('.gd-c')) { e.preventDefault(); e.stopPropagation(); } } }, true);
+    document.addEventListener('click', function (e) { if (segurou) { segurou = false; e.preventDefault(); e.stopPropagation(); } }, true); // soltar o dedo não escolhe nada, nem no menu que abriu embaixo dele
     document.addEventListener('contextmenu', function (e) { var td = e.target.closest && e.target.closest('.gd-t'); if (!td) return; e.preventDefault(); if (!toque) gdAbre(td); });
   })();
   /* ================================================================== */
