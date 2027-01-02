@@ -662,7 +662,7 @@
   function renderView(navigated) {
     var r = UI.route;
     var y = window.scrollY;
-    var out = currentView(r) || {};
+    var nbA = nbOnde(), out = currentView(r) || {};
     var ttl = (NOMES_CUSTOM[r.name] && !r.id) ? NOMES_CUSTOM[r.name] : out.title;
     $('.topbar h1').textContent = ttl || '';
     document.title = (ttl ? ttl + ' · ' : '') + (CFG.marca || 'Recontar');
@@ -678,7 +678,7 @@
     crmHost(out.crm || false);
     $all('.title-input', c).forEach(autoGrow);
     $all('.setor-abas [aria-pressed=true]', c).forEach(function (b) { var n = b.closest('.setor-abas'), x = b.getBoundingClientRect(), y = n.getBoundingClientRect(); n.scrollLeft += x.left - y.left - (y.width - x.width) / 2; });
-    window.scrollTo(0, navigated ? 0 : y);
+    window.scrollTo(0, nbVolta(nbA) || !navigated ? y : 0);
     if (UI.docAbrir) { UI.docAbrir = false; docJanela(); } else docPinta();
   }
 
@@ -2531,7 +2531,7 @@
   function gosteiList() { return arr(S.settings.listas && S.settings.listas.gostei).length ? S.settings.listas.gostei : GOSTEI; }
   function hostOf(u) { return String(u || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]; }
 
-  /** Abas da Biblioteca: Referências e as que a equipe criar são blocos de notas; Ganchos e CTAs são bancos de textos. */
+  /** Abas da Biblioteca: Referências e as que a equipe criar são quadros de notas; Ganchos e CTAs são bancos de textos. */
   function bibBarra(ativa) {
     var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs']]);
     return '<div class="chips setor-abas">' + abas.map(function (t) { return '<a class="toggle" href="#/biblioteca?f=' + esc(t[0]) + '" aria-pressed="' + (ativa === t[0]) + '">' + esc(t[1]) + '</a>'; }).join('') +
@@ -2558,29 +2558,36 @@
     return { ent: 'referencias', it: x, menu: 'data-act="ref-del" data-id="' + x.id + '"', icone: 'trash',
       props: camposTela('referencias.nota', CP_NOTA, x, function (k) { return 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"'; }) };
   }
+  function refPastas(id) { return arqFilhos(id).filter(function (a) { return a.tipo === 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); }); }
+  function refCor(a) { return nbCorDe(a, refPastas(a.pasta).indexOf(a)); }
   function viewRefs(r) {
-    var x = r.q.n ? byId(S.referencias, r.q.n) : null, cur = x ? +x.pasta || 0 : +r.q.p || 0, P = arqPasta(cur); if (!P) cur = 0;
-    UI.arq.pasta = cur;
-    var notas = refNotas(cur), auto = false;
-    if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
-    var pai = P && +P.pasta ? arqPasta(P.pasta) : null, n = arqFilhos(cur).filter(function (a) { return a.tipo !== 'pasta'; }).length;
-    return { actions: '', mount: nbMount, back: x && !auto ? refHref(cur) : P ? refHref(pai ? pai.id : 0) : null, body: nbTela({
-      titulo: P ? P.titulo : 'Referências', voltar: P ? { t: pai ? pai.titulo : 'Referências', href: refHref(pai ? pai.id : 0), v: pai ? pai.id : 0 } : null, fechar: refHref(cur), sozinha: auto,
-      menu: P ? 'data-act="arq-menu" data-id="' + P.id + '"' : '', aberta: x ? refAberta(x) : null, nArq: n,
-      pastas: arqFilhos(cur).filter(function (a) { return a.tipo === 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); }).map(function (a) { return { t: a.titulo, n: refNotas(a.id, true).length + refArquivos(a.id), href: refHref(a.id), v: a.id }; }),
-      notas: notas, todas: refNotas(cur, true), extra: arqLista(cur),
-      nova: 'data-act="ref-nova"', novaPasta: 'data-act="arq-pasta"'
+    var x = r.q.n ? byId(S.referencias, r.q.n) : null, cur = +r.q.p || 0, dono = x ? +x.pasta || 0 : 0, ab = null;
+    if (x) {
+      cur = +nbQuadro(arqCaminho(dono).map(function (p) { return 'r' + p.id; }).reverse().concat('r0')).slice(1); ab = refAberta(x);
+      if (dono !== cur && arqPasta(dono)) ab.dentro = { t: arqPasta(dono).titulo, cor: refCor(arqPasta(dono)) };
+    }
+    var P = arqPasta(cur); if (!P) cur = 0;
+    UI.arq.pasta = cur; UI.nb.em = 'r' + cur;
+    var pai = P && +P.pasta ? arqPasta(P.pasta) : null, nova = function (id) { return 'data-act="ref-nova" data-em="' + id + '"'; }, menu = function (id) { return 'data-act="arq-menu" data-id="' + id + '"'; };
+    var subs = function (id) { return refPastas(id).map(function (a) { return { t: a.titulo, n: refNotas(a.id, true).length + refArquivos(a.id), href: refHref(a.id), v: a.id, f: a }; }); };
+    return { actions: '', mount: nbMount, back: x ? refHref(cur) : P ? refHref(pai ? pai.id : 0) : null, body: nbTela({
+      id: 'r' + cur, titulo: P ? P.titulo : '', voltar: P ? { t: pai ? pai.titulo : 'Referências', href: refHref(pai ? pai.id : 0), v: pai ? pai.id : 0 } : null, fechar: refHref(cur),
+      menu: P ? menu(P.id) : '', aberta: ab,
+      colunas: subs(cur).map(function (c) { return Object.assign(c, { cor: refCor(c.f), menu: menu(c.v), notas: refNotas(c.v), subs: subs(c.v), extra: arqLista(c.v), nova: nova(c.v) }); }),
+      soltas: { notas: refNotas(cur), v: cur, extra: arqLista(cur), nova: nova(cur) }, todas: refNotas(cur, true),
+      tag: function (n) { var a = +n.it.pasta !== cur && arqPasta(n.it.pasta); return a ? { t: a.titulo, cor: refCor(a) } : null; },
+      novaPasta: 'data-act="arq-pasta"'
     }) };
   }
   ACT['ref-nova'] = function (el) {
     el.disabled = true; nbGuarda();
-    saveItem('referencias', { titulo: '', criador: '', link: '', tags: [], por_que: '', ideia_adaptada: '', status: 'Analisado', plataformas: [], metricas: {}, data_analise: todayISO(), pasta: UI.arq.pasta }).then(function (s) {
+    saveItem('referencias', { titulo: '', criador: '', link: '', tags: [], por_que: '', ideia_adaptada: '', status: 'Analisado', plataformas: [], metricas: {}, data_analise: todayISO(), pasta: el.hasAttribute('data-em') ? +el.getAttribute('data-em') : UI.arq.pasta }).then(function (s) {
       UI.nb.busca = ''; NB.foco = true; go(refHref(+s.pasta, s.id)); setTimeout(function () { NB.nova = { ent: 'referencias', id: s.id }; }, 0);
     }, function (e) { el.disabled = false; fail(e); });
   };
   ACT['ref-del'] = function (el) {
     var x = byId(S.referencias, el.getAttribute('data-id')); if (!x || !confirm('Excluir "' + nbNome('referencias', x) + '"?')) return;
-    deleteItem('referencias', x.id).then(function () { closeSheet(); toast('Excluído.'); var h = refHref(+x.pasta); if (location.hash === h) renderView(); else go(h); }, fail);
+    deleteItem('referencias', x.id).then(function () { closeSheet(); toast('Excluído.'); nbSai(refHref(UI.arq.pasta)); }, fail);
   };
 
   function viewFontes() {
@@ -4651,7 +4658,7 @@
     deleteItem('controles', d.id).then(function () { closeSheet(); renderView(); }, fail);
   };
   /* ================================================================== */
-  /* Bloco de notas: abas dos setores e da Biblioteca.                    */
+  /* Notas em quadro: abas dos setores e da Biblioteca.                   */
   /* Lista com busca, pastas e notas; a nota já abre escrevendo           */
   /* e salva sozinha.                                                     */
   /* ================================================================== */
@@ -5072,7 +5079,7 @@
   /** Mantém a linha do cursor à vista, sem ficar atrás da barra. */
   function edVer() {
     var el = document.activeElement === edRoot() && edAtual(), b = edBarra(), rol = $('.nb-aberta .nb-rola'); if (!el || !b) return;
-    var q = el.getBoundingClientRect(), y = b.getBoundingClientRect().top - 10, dif = q.bottom - y; if (q.height > 200) return;
+    var q = el.getBoundingClientRect(), y = rol && !ehCel() ? rol.getBoundingClientRect().bottom - 30 : b.getBoundingClientRect().top - 10, dif = q.bottom - y; if (q.height > 200) return;
     var alvo = rol && getComputedStyle(rol).overflowY === 'auto' ? rol : window, topo = alvo === rol ? rol.getBoundingClientRect().top : 70;
     if (dif > 0) alvo.scrollBy(0, dif); else if (q.top < topo) alvo.scrollBy(0, q.top - topo - 10);
   }
@@ -5089,9 +5096,9 @@
     it[k] = v;
     NB.pend = NB.pend || { ent: o.ent, id: o.id, d: {} }; NB.pend.d[k] = v;
     nbStatus('Salvando…'); clearTimeout(NB.timer); NB.timer = setTimeout(nbGuarda, 800);
-    var lin = $('.nb-lista [data-nota="' + o.id + '"]'); if (lin) { $('.title', lin).textContent = nbNome(o.ent, it); $('time', lin).textContent = fmtDate(todayISO()); }
+    var lin = $('.nb-lista [data-nota="' + o.id + '"]'); if (lin) { if (!$('.nb-nota div.nb-tit')) $('.title', lin).textContent = nbNome(o.ent, it); $('time', lin).textContent = fmtDate(todayISO()); $('.nb-tr', lin).textContent = nbResumo(o.ent, it); $('.nb-ck', lin).textContent = nbFeitas(o.ent, it); }
   }
-  function edMudou(digitando) { var r = edRoot(), x; if (!r) return; x = edTexto(r); edPasso(x, digitando === true); edGrava(x); if (digitando === true) edVer(); }
+  function edMudou(digitando) { var r = edRoot(), x; if (!r) return; x = edTexto(r); edPasso(x, digitando === true); edGrava(x); edVer(); }
   function nbGuarda() {
     clearTimeout(NB.timer);
     var p = NB.pend; if (!p) return Promise.resolve(); NB.pend = null;
@@ -5113,7 +5120,7 @@
     var n = NB.nova; NB.nova = 0; nbGuarda();
     if (!n) return;
     var it = byId(S[n.ent], n.id); if (!it || location.hash.indexOf(nbMarca(n.ent, it)) >= 0) { NB.nova = n; return; }
-    if (!String(it.titulo || '').trim() && !String(it.conteudo || it.por_que || '').trim() && !it.link) (n.ent === 'modelos' ? mdApaga(it) : deleteItem(n.ent, n.id)).then(function () { if ($('.nb')) renderView(); }, function () {});
+    if (!String(it.titulo || '').trim() && !String(it.conteudo || it.por_que || '').trim() && !it.link && !it.criador && !it.ideia_adaptada && !arr(it.tags).length) (n.ent === 'modelos' ? mdApaga(it) : deleteItem(n.ent, n.id)).then(function () { if ($('.nb')) renderView(); }, function () {});
   });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') nbGuarda(); });
   window.addEventListener('pagehide', function () {
@@ -5131,39 +5138,85 @@
   function nbQtd(n, um, mais) { return n + ' ' + (n === 1 ? um : mais); }
   function nbBt(a, ic, t, cls) { return '<button type="button" class="' + (cls || '') + '" ' + a + ' aria-label="' + t + '" title="' + t + '">' + icon(ic) + '</button>'; }
   function edBotoes() { return ED_BARRA.map(function (b) { return b ? nbBt('data-act="ed-fmt" data-k="' + b[0] + '"', 'ed-' + b[0], b[1]) : '<i></i>'; }).join(''); }
+  var NB_CORES = ['blue', 'pink', 'purple', 'green', 'orange', 'yellow', 'red', 'brown'];
+  /** Cor da pasta: a que a pessoa escolheu ou, sem escolha, uma diferente para cada vizinha. */
+  function nbCorDe(p, i) { return p.cor && corOk(p.cor) ? p.cor : NB_CORES[Math.max(0, i) % NB_CORES.length]; }
+  function nbTinta(c) { return isHex(c) ? '--b:' + c + '22;--c:' + c : '--b:var(--c-' + c + '-bg);--c:var(--c-' + c + '-fg)'; }
+  function nbTag(x) { return '<span class="nb-tag" style="' + nbTinta(x.cor) + '">' + esc(x.t) + '</span>'; }
+  function nbCores(cor) {
+    NB.cor = cor;
+    return '<div class="field full"><span class="field-label">Cor</span><div class="nb-cores">' + CORES.map(function (c) { return '<button type="button" data-act="nb-cor" data-c="' + c + '" style="background:var(--c-' + c + '-fg)" aria-label="' + COR_NOME[c] + '" title="' + COR_NOME[c] + '" aria-pressed="' + (c === cor) + '"></button>'; }).join('') + '</div></div>';
+  }
+  ACT['nb-cor'] = function (el) { NB.cor = el.getAttribute('data-c'); $all('button', el.parentNode).forEach(function (b) { b.setAttribute('aria-pressed', b === el); }); };
+  /** Em qual quadro uma nota aparece aberta: o que já estava na tela ou a pasta de cima. caminho: da pasta da nota até a aba. */
+  function nbQuadro(caminho) { return caminho.indexOf(UI.nb.em) >= 0 ? UI.nb.em : caminho[1] == null ? caminho[0] : caminho[1]; }
+  function nbDia(it) { return String(it.updated_at || it.created_at || '').slice(0, 10); }
+  function nbResumo(ent, it) { var l = nbLinhas(ent, it); if (!String(it.titulo || '').trim()) l = l.slice(1); return trunc(l.slice(0, 6).join(' '), 150) || (it.link ? hostOf(it.link) : ''); }
+  function nbFeitas(ent, it) { var l = String(it[nbCampo(ent)] || '').match(/^\s*- \[[ x]\]/gim); return l ? l.filter(function (x) { return /x\]/i.test(x); }).length + ' de ' + l.length : ''; }
+  function nbCartao(n, o, tag) {
+    var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent, d = nbDia(n.it);
+    return '<a class="nb-it" draggable="false" href="' + esc(n.href) + '" data-ent="' + n.ent + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(nbNome(n.ent, n.nome ? Object.assign({}, n.it, { titulo: n.nome }) : n.it)) + '</span>' +
+      '<span class="nb-tr">' + esc(nbResumo(n.ent, n.it)) + '</span><span class="nb-sub">' + (tag ? nbTag(tag) : '') + '<span class="nb-ck">' + nbFeitas(n.ent, n.it) + '</span><time>' + (d ? fmtDate(d) : '') + '</time></span></a>';
+  }
   /**
-   * o: titulo, voltar {t, href}, menu (atributos do botão ...), pastas [{t, n, href}], notas [{ent, it, href, nome, em}],
-   * aberta (nota aberta), extra (html depois das notas), nova e novaPasta (atributos dos botões), mais (botões).
+   * Quadro de pastas e notas. Cada pasta é uma coluna; a nota aberta fica num painel por cima.
+   * o: id (qual quadro), titulo e voltar {t, href, v} (dentro de uma pasta), menu (atributos do botão ...), fechar,
+   * colunas [{t, n, href, v, cor, menu, notas, subs [{t, n, href, v}], extra, nova}], soltas {notas, v, extra, nova} (fora das pastas),
+   * todas (para a busca) e tag(nota) → {t, cor}, aberta (nota), novaPasta (atributos do botão).
    */
   function nbTela(o) {
-    var q = o.filtros ? '' : slugify(UI.nb.busca), notas = (q ? o.todas || o.notas : o.notas).filter(function (n) { return !q || slugify(nbNome(n.ent, n.it) + ' ' + (n.nome || '') + ' ' + (n.it.conteudo || n.it.por_que || '') + ' ' + (n.it.link || '') + ' ' + (n.it.criador || '')).indexOf(q) >= 0; });
-    var d = function (n) { return String(n.it.updated_at || n.it.created_at || '').slice(0, 10); };
-    notas.sort(function (a, b) { return d(a) < d(b) ? 1 : d(a) > d(b) ? -1 : (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; });
-    var lista = '<aside class="nb-lista"><div class="nb-cab">' + (o.voltar ? '<a class="nb-volta" href="' + esc(o.voltar.href) + '"' + (o.voltar.v == null ? '' : ' data-pasta="' + esc(o.voltar.v) + '"') + '>' + icon('back') + esc(o.voltar.t) + '</a>' : '') +
-      '<div class="nb-tl"><div class="grow"><h2>' + esc(o.titulo) + '</h2><span class="tiny muted">' + nbQtd(o.notas.length, 'nota', 'notas') + (o.pastas.length ? ' · ' + nbQtd(o.pastas.length, 'pasta', 'pastas') : '') + (o.nArq ? ' · ' + nbQtd(o.nArq, 'arquivo', 'arquivos') : '') + '</span></div>' +
-      (o.novaPasta ? '<button class="btn btn-ghost btn-icon" ' + o.novaPasta + ' aria-label="Nova pasta" title="Nova pasta">' + icon('pastamais') + '</button>' : '') +
-      '<button class="btn btn-primary btn-icon" ' + o.nova + ' aria-label="Nova nota" title="Nova nota">' + icon('plus') + '</button>' +
-      (o.menu ? '<button class="btn btn-ghost btn-icon" ' + o.menu + ' aria-label="Opções">' + icon('dots') + '</button>' : '') + '</div></div>' +
-      (o.filtros || '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>') +
-      (o.pastas.length && !q ? '<h3 class="nb-h">Pastas</h3><div class="nb-grupo">' + o.pastas.map(function (p) { return '<a class="nb-pasta" draggable="false" href="' + esc(p.href) + '" data-pasta="' + esc(p.v) + '">' + icon('folder') + '<span class="grow">' + esc(p.t) + '</span><small>' + (p.n || '') + '</small>' + icon('next') + '</a>'; }).join('') + '</div>' : '') +
-      (notas.length ? (o.pastas.length && !q ? '<h3 class="nb-h">Notas</h3>' : '') + '<div class="nb-grupo nb-notas">' + notas.map(function (n) {
-        var ab = o.aberta && o.aberta.it.id === n.it.id && o.aberta.ent === n.ent;
-        return '<a class="nb-it" draggable="false" href="' + esc(n.href) + '" data-ent="' + n.ent + '" data-nota="' + n.it.id + '"' + (ab ? ' aria-current="true"' : '') + '><span class="title">' + esc(n.nome || nbNome(n.ent, n.it)) + '</span><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time></a>';
-      }).join('') + '</div>' : '') +
-      (!notas.length && (q || !o.pastas.length) && !o.nArq ? '<p class="muted small nb-vazio">' + (q || o.filtrado ? 'Nada encontrado.' : 'Nada escrito aqui ainda. Toque em + para começar.') + '</p>' : '') + (q ? '' : o.extra || '') +
-      '</aside>';
-    var n = o.aberta, nota = '<section class="nb-nota nb-sem"><p class="muted">Escolha uma nota ao lado ou crie uma nova.</p></section>';
+    var q = o.filtros ? '' : slugify(UI.nb.busca), cols = o.colunas || [], S0 = o.soltas;
+    var ordem = function (l) { return l.slice().sort(function (a, b) { var x = nbDia(a.it), y = nbDia(b.it); return x < y ? 1 : x > y ? -1 : (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; }); };
+    var mais = function (at) { return '<button type="button" class="nb-mais" ' + at + ' aria-label="Nova nota" title="Nova nota">' + icon('plus') + '</button>'; };
+    var cartoes = function (l, tag) { return ordem(l).map(function (n) { return nbCartao(n, o, tag && o.tag(n)); }).join(''); };
+    var coluna = function (c) {
+      return '<section class="nb-col" data-pasta="' + esc(c.v) + '" style="' + nbTinta(c.cor) + '"><header>' + (c.href ? '<a class="nb-pasta nb-tag" draggable="false" href="' + esc(c.href) + '">' + esc(c.t) + '</a>' : '<span class="nb-tag">' + esc(c.t) + '</span>') + '<small>' + (c.n || '') + '</small>' +
+        (c.menu ? '<button type="button" class="nb-pts" ' + c.menu + ' aria-label="Opções de ' + esc(c.t) + '" title="Opções">' + icon('dots') + '</button>' : '') + '</header>' +
+        (c.subs || []).map(function (s) { return '<a class="nb-subp" draggable="false" href="' + esc(s.href) + '" data-pasta="' + esc(s.v) + '">' + icon('folder') + '<span>' + esc(s.t) + '</span><small>' + (s.n || '') + '</small></a>'; }).join('') +
+        cartoes(c.notas) + (c.extra || '') + mais(c.nova) + '</section>';
+    };
+    var corpo;
+    if (q) {
+      var acha = o.todas.filter(function (n) { return slugify(nbNome(n.ent, n.it) + ' ' + (n.nome || '') + ' ' + (n.it.conteudo || n.it.por_que || '') + ' ' + (n.it.link || '') + ' ' + (n.it.criador || '')).indexOf(q) >= 0; });
+      corpo = acha.length ? '<div class="nb-mural">' + cartoes(acha, true) + '</div>' : '<p class="muted nb-vazio">Nada encontrado.</p>';
+    } else if (cols.length) {
+      // As notas fora das pastas vêm primeiro; sem nenhuma, a coluna fica no fim, para criar ou soltar ali.
+      var solta = S0 ? Object.assign({ t: 'Sem pasta', cor: 'gray', n: S0.notas.length }, S0) : null, tem = solta && (S0.notas.length || S0.extra);
+      corpo = '<div class="nb-quadro">' + (tem ? [solta].concat(cols) : cols.concat(solta || [])).map(coluna).join('') + '</div>';
+    } else corpo = (o.filtrado && !S0.notas.length ? '<p class="muted nb-vazio">Nada encontrado.</p>' : '') + '<div class="nb-mural">' + cartoes(S0.notas) + mais(S0.nova) + '</div>' + (S0.extra || '');
+    var lista = '<div class="nb-lista">' + (o.filtros ? '' : '<div class="nb-cab">' + (o.voltar ? '<div class="nb-tl"><a class="nb-volta" href="' + esc(o.voltar.href) + '" data-pasta="' + esc(o.voltar.v) + '">' + icon('back') + esc(o.voltar.t) + '</a><h2>' + esc(o.titulo) + '</h2></div>' : '') +
+      '<label class="nb-busca">' + icon('busca') + '<input type="search" placeholder="Buscar" aria-label="Buscar nas notas" data-filter="nb.busca" value="' + esc(UI.nb.busca) + '"></label>' +
+      (o.novaPasta ? '<button type="button" class="btn nb-np" ' + o.novaPasta + ' aria-label="Nova pasta" title="Nova pasta">' + icon('pastamais') + '<span>Pasta</span></button>' : '') +
+      (o.menu ? '<button type="button" class="btn btn-icon" ' + o.menu + ' aria-label="Opções" title="Opções">' + icon('dots') + '</button>' : '') + '</div>') + corpo + '</div>';
+    var n = o.aberta, nota = '';
     if (n) {
-      var bt = nbBt;
-      nota = '<section class="nb-nota" data-ent="' + n.ent + '" data-id="' + n.it.id + '"><div class="nb-topo"><a class="nb-red nb-fecha" href="' + esc(o.fechar) + '" aria-label="Voltar para ' + esc(o.titulo) + '">' + icon('back') + '</a><span class="nb-meio"></span>' +
-        '<span class="nb-dv">' + bt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer', 'nb-red') + '</span><span class="nb-cap">' + bt('data-act="nb-envia"', 'envia', 'Compartilhar') + bt(n.menu, n.icone || 'dots', n.icone ? 'Excluir' : 'Opções da nota') + '</span>' + bt('data-act="nb-ok-nota"', 'check', 'Concluir', 'nb-red nb-pronto') + '</div>' +
-        '<div class="nb-rola"><div class="nb-quando tiny"><time>' + (d(n) ? fmtDate(d(n)) : '') + '</time><span class="nb-status" role="status"></span></div>' +
-        (n.nome ? '<div class="nb-tit">' + esc(n.nome) + '</div>' : '<input class="nb-tit" data-nb="titulo" placeholder="' + (n.rotulo || 'Título') + '" aria-label="' + (n.rotulo || 'Título') + '" value="' + esc(n.it.titulo || '') + '">') + (n.props || '') +
-        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.it[nbCampo(n.ent)]) + '</div>' + (n.pe || '') + '</div>' +
-        '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + edBotoes() + '</div></div></section>';
+      var d = nbDia(n.it);
+      nota = '<a class="nb-fundo" href="' + esc(o.fechar) + '" tabindex="-1" aria-hidden="true"></a>' +
+        '<section class="nb-nota" role="dialog" aria-label="Nota" data-ent="' + n.ent + '" data-id="' + n.it.id + '"><div class="nb-topo"><a class="nb-red nb-fecha" href="' + esc(o.fechar) + '" aria-label="Fechar" title="Fechar">' + icon('x') + icon('back') + '</a>' + (n.dentro ? nbTag(n.dentro) : '') + '<span class="nb-meio"></span>' +
+        '<span class="nb-quando"><time>' + (d ? fmtDate(d) : '') + '</time><span class="nb-status" role="status"></span></span>' +
+        '<span class="nb-dv">' + nbBt('data-act="ed-desf"', 'desfaz', 'Desfazer e refazer', 'nb-red') + '</span>' + nbBt('data-act="nb-envia"', 'envia', 'Compartilhar', 'nb-red') + nbBt(n.menu, n.icone || 'dots', n.icone ? 'Excluir' : 'Opções da nota', 'nb-red') + nbBt('data-act="nb-ok-nota"', 'check', 'Concluir', 'nb-red nb-pronto') + '</div>' +
+        '<div class="nb-barra" role="toolbar" aria-label="Formato"><div class="nb-bts">' + edBotoes() + '</div></div>' +
+        '<div class="nb-rola">' + (n.nome ? '<div class="nb-tit">' + esc(n.nome) + '</div>' : '<input class="nb-tit" data-nb="titulo" placeholder="' + (n.rotulo || 'Título') + '" aria-label="' + (n.rotulo || 'Título') + '" value="' + esc(n.it.titulo || '') + '">') + (n.props || '') +
+        '<div class="nb-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da nota">' + edHTML(n.it[nbCampo(n.ent)]) + '</div></div></section>';
     }
-    return '<div class="nb' + (n && !o.sozinha ? ' nb-aberta' : '') + '">' + lista + nota + '</div>';
+    return '<div class="nb' + (n ? ' nb-aberta' : '') + '" data-tela="' + esc(o.id) + '">' + lista + nota + '</div>';
   }
+  /** Redesenhar a tela (ou abrir e fechar uma nota) não pode tirar o quadro do lugar. */
+  function nbOnde() {
+    var n = $('.nb[data-tela]'), b = n && $('.nb-quadro', n), r = n && $('.nb-nota', n);
+    return n && { id: n.getAttribute('data-tela'), x: b ? b.scrollLeft : 0, nota: r && r.getAttribute('data-ent') + r.getAttribute('data-id'), y: r ? $('.nb-rola', r).scrollTop : 0 };
+  }
+  function nbVolta(a) { // a: o que nbOnde() guardou; diz se continua no mesmo quadro
+    var d = nbOnde(), b = $('.nb-quadro'), v = UI.nb.ver, c; UI.nb.ver = null;
+    var mesmo = !!(a && d && a.id === d.id);
+    if (mesmo && b) b.scrollLeft = a.x;
+    if (mesmo && a.nota && a.nota === d.nota) $('.nb-rola').scrollTop = a.y;
+    if (b && v != null && (c = $all('.nb-col', b).filter(function (x) { return x.getAttribute('data-pasta') === String(v); })[0])) b.scrollLeft += c.getBoundingClientRect().right - b.getBoundingClientRect().right + 20;
+    return mesmo;
+  }
+  // Esc fecha a nota, menos quando há uma janela ou um menu aberto por cima.
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') UI.nb.esc = !$('.overlay, .dd-pop, .cbx-pop, .nb-lk, .campo-abre, .nb-desf'); }, true);
+  document.addEventListener('keydown', function (e) { var f = e.key === 'Escape' && UI.nb.esc && !e.defaultPrevented && $('.nb-aberta .nb-fecha'); if (f) go(f.getAttribute('href')); });
   function nbMount(root) {
     var ed = $('.nb-ed', root); if (!ed) return;
     edFoto(ed);
@@ -5205,26 +5258,34 @@
       return '<a class="toggle" href="' + a.href + '" aria-pressed="' + (a.k === ativa) + '">' + esc(a.t) + '</a>';
     }).join('') + '<button class="toggle" data-act="pg-pasta" data-pai="' + esc(raiz.chave) + '" aria-label="Nova aba" title="Nova aba">' + icon('plus') + '</button></div>';
   }
-  /** Bloco de notas de uma página: pasta (lista) ou nota (aberta). */
+  function pgCaminho(k) { var out = [], p = pgByChave(k); while (p && p.pai && out.length < 20) { out.push(p.chave); p = pgByChave(p.pai); } return out; }
+  function pgCor(p) { return nbCorDe(p, pgFilhas(p.pai).filter(pgEhPasta).indexOf(p)); }
+  /** Quadro de uma página: p é a pasta (as de dentro viram colunas) ou a nota aberta. */
   function pgCaderno(p, eu) {
-    var past = pgEhPasta(p), F = past ? p : pgByChave(p.pai), notas = pgNotas(F.chave), ab = null, auto = false;
+    var past = pgEhPasta(p), dono = past ? p : pgByChave(p.pai), ab = null, F = p;
     if (!past) ab = { ent: 'paginas', it: p };
-    else if (eu && (F._de || F).id) ab = { ent: 'paginas', it: F._de || F, nome: F._de ? F.titulo : '' };
-    else if (!ehCel() && notas.length) { ab = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || (a.it.ordem || 0) - (b.it.ordem || 0) || b.it.id - a.it.id; })[0]; auto = true; }
-    if (ab) ab.menu = 'data-act="pg-menu" data-k="' + esc(ab.nome ? F.chave : ab.it.chave) + '" data-nota="1"';
-    var raiz = pgRaiz(p), aba = F.pai === raiz.chave || !F.pai, pai = pgByChave(F.pai);
-    var fecha = pgHref(F.chave);
+    else if (eu && (p._de || p).id) ab = { ent: 'paginas', it: p._de || p, nome: p._de ? p.titulo : '' };
+    if (ab) {
+      F = pgByChave(nbQuadro(pgCaminho(dono.chave))) || dono;
+      ab.menu = 'data-act="pg-menu" data-k="' + esc(ab.nome ? p.chave : ab.it.chave) + '" data-nota="1"';
+      if (dono !== F && dono.chave !== F.chave) ab.dentro = { t: dono.titulo, cor: pgCor(dono) };
+    }
+    UI.nb.em = F.chave;
+    var aba = !F.pai || F.pai === pgRaiz(F).chave, pai = pgByChave(F.pai), menu = function (x) { return x._de || !x.id ? '' : 'data-act="pg-menu" data-k="' + esc(x.chave) + '"'; }, nova = function (k) { return 'data-act="pg-nota" data-pai="' + esc(k) + '"'; };
+    var subs = function (k) { return pgFilhas(k).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave), v: f.chave, f: f }; }); };
     return {
-      back: !past || eu ? fecha : aba ? null : pgHref(F.pai), mount: nbMount,
+      back: ab ? pgHref(F.chave) : aba ? null : pgHref(F.pai), mount: nbMount,
       body: nbTela({
-        titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai), v: F.pai }, fechar: fecha, sozinha: auto, aberta: ab,
-        menu: F._de || !F.id ? '' : 'data-act="pg-menu" data-k="' + esc(F.chave) + '"',
-        pastas: pgFilhas(F.chave).filter(pgEhPasta).map(function (f) { return { t: f.titulo, n: pgNotas(f.chave, true).length, href: pgHref(f.chave), v: f.chave }; }),
-        notas: notas, todas: pgNotas(F.chave, true),
-        nova: 'data-act="pg-nota" data-pai="' + esc(F.chave) + '"', novaPasta: 'data-act="pg-pasta" data-pai="' + esc(F.chave) + '"'
+        id: F.chave, titulo: F.titulo, voltar: aba ? null : { t: pai.titulo, href: pgHref(F.pai), v: F.pai }, fechar: pgHref(F.chave), aberta: ab, menu: menu(F),
+        colunas: subs(F.chave).map(function (c) { return Object.assign(c, { cor: pgCor(c.f), menu: menu(c.f), notas: pgNotas(c.v), subs: subs(c.v), nova: nova(c.v) }); }),
+        soltas: { notas: pgNotas(F.chave), v: F.chave, nova: nova(F.chave) }, todas: pgNotas(F.chave, true),
+        tag: function (n) { var k = pgEhPasta(n.it) ? n.it : pgByChave(n.it.pai); return k && k.pai && k.chave !== F.chave ? { t: k.titulo, cor: pgCor(k) } : null; },
+        novaPasta: 'data-act="pg-pasta" data-pai="' + esc(F.chave) + '"'
       })
     };
   }
+  /** Volta para o quadro que estava na tela (ou para a pasta dada, se ele não existir mais). */
+  function nbSai(h) { if (location.hash === h) renderView(); else go(h); }
   VIEWS.processos = function (r) {
     if (!r.id) {
       return { title: 'Setores', body: '<div class="pastas">' + PI_SETORES.filter(function (k) { return podeVer('processos/' + k); }).map(pgByChave).filter(Boolean).map(function (p) {
@@ -5261,7 +5322,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'nb-nome') { e.preventDefault(); ACT['nb-ok']($('[data-act="nb-ok"]')); } });
   ACT['pg-pasta'] = function (el) {
     var pai = el.getAttribute('data-pai'), aba = !pgByChave(pai).pai; nbGuarda();
-    nbPedeNome(aba ? 'Nova aba' : 'Nova pasta', '', function (n) { return pgCriar({ pai: pai, tipo: 'pasta', titulo: n }).then(function (s) { go(pgHref(s.chave)); }); });
+    nbPedeNome(aba ? 'Nova aba' : 'Nova pasta', '', function (n) { return pgCriar({ pai: pai, tipo: 'pasta', titulo: n, cor: aba ? '' : NB_CORES[pgFilhas(pai).filter(pgEhPasta).length % NB_CORES.length] }).then(function (s) { if (aba) go(pgHref(s.chave)); else { UI.nb.ver = s.chave; UI.nb.busca = ''; renderView(); } }); });
   };
   function pgDentro(k) { return pgFilhas(k).reduce(function (a, f) { return a.concat(pgDentro(f.chave), [f]); }, []); }
   function pgPastas(raiz, fora) { // pastas para onde dá para mover
@@ -5282,21 +5343,22 @@
     }
     var raiz = pgRaiz(p), aba = p.pai === raiz.chave, ehNota = !pgEhPasta(p), eu = nota && !ehNota;
     var mover = aba || eu ? '' : '<label class="field full"><span class="field-label">Pasta</span><select id="nb-dest">' + pgPastas(raiz.chave, p.chave).map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === p.pai ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>';
+    if (!aba && !ehNota && !eu) mover += nbCores(pgCor(p)); else NB.cor = '';
     nbPedeNome(eu || ehNota ? 'Nota' : aba ? 'Aba' : 'Pasta', ehNota ? nbNome('paginas', p) : p.titulo, function (n) {
-      var d = { titulo: n }, s = $('#nb-dest'); if (s && s.value) d.pai = s.value; if (ehNota && n === nbNome('paginas', p)) delete d.titulo;
+      var d = { titulo: n }, s = $('#nb-dest'); if (s && s.value) d.pai = s.value; if (NB.cor) d.cor = NB.cor; if (ehNota && n === nbNome('paginas', p)) delete d.titulo;
       return api('PUT', 'paginas/' + p.id, d).then(function (sv) { Object.assign(p, sv); renderView(); });
     }, mover, '<button class="btn btn-danger" data-act="' + (eu ? 'pg-limpa' : 'pg-del') + '" data-k="' + esc(p.chave) + '" style="margin-right:auto">Excluir</button>');
   };
   ACT['pg-limpa'] = function (el) {
     var p = pgByChave(el.getAttribute('data-k')); if (!p || !confirm('Apagar esta nota? A aba continua.')) return;
-    api('PUT', 'paginas/' + p.id, { conteudo: '' }).then(function (sv) { Object.assign(p, sv); closeSheet(); if (UI.route.q.eu) go(pgHref(!p.pai ? 'sobre-' + p.chave : p.chave)); else renderView(); }, fail);
+    api('PUT', 'paginas/' + p.id, { conteudo: '' }).then(function (sv) { Object.assign(p, sv); closeSheet(); nbSai(pgHref(UI.nb.em)); }, fail);
   };
   ACT['pg-del'] = function (el) {
     var p = pgByChave(el.getAttribute('data-k')); if (!p) return;
     var dentro = pgDentro(p.chave), raiz = pgRaiz(p).chave, pai = p.pai;
     if (!confirm('Excluir "' + nbNome('paginas', p) + '"' + (dentro.length ? ' e tudo o que tem dentro (' + nbQtd(dentro.length, 'item', 'itens') + ')' : '') + '?')) return;
     dentro.concat([p]).reduce(function (a, x) { return a.then(function () { return deleteItem('paginas', x.id); }); }, Promise.resolve()).then(function () {
-      closeSheet(); toast('Excluído.'); go(pai === raiz ? (raiz === 'biblioteca' ? '#/biblioteca?f=referencias' : '#/processos/' + raiz) : pgHref(pai));
+      closeSheet(); toast('Excluído.'); nbSai(pgByChave(UI.nb.em) ? pgHref(UI.nb.em) : pai === raiz ? (raiz === 'biblioteca' ? '#/biblioteca?f=referencias' : '#/processos/' + raiz) : pgHref(pai));
     }, fail);
   };
   /* ================================================================== */
@@ -5736,7 +5798,7 @@
   } };
 
   /* ================================================================== */
-  /* Script: Modelos em bloco de notas (e as notas antigas)         */
+  /* Script: Modelos em quadro (e as notas antigas)                  */
   /* ================================================================== */
   S.modelos = [];
   UI.mdf = { busca: '', seg: '', tipo: '', canal: '' };
@@ -5754,10 +5816,12 @@
   function mdApaga(it) { return crmApi('DELETE', 'script/' + it.key).then(function () { S.modelos = S.modelos.filter(function (x) { return x !== it; }); }); }
   /** Grava um pedaço de um item, more ele no app ou no CRM. */
   function entPut(ent, id, d) {
-    if (ent !== 'modelos') return api('PUT', ent + '/' + id, d);
+    // A resposta pode ser mais velha do que o que está sendo digitado: título e texto só valem se foram enviados agora.
+    var sem = function (s) { if (ent === 'paginas' || ent === 'referencias' || ent === 'modelos') ['titulo', nbCampo(ent)].forEach(function (k) { if (!(k in d)) delete s[k]; }); return s; };
+    if (ent !== 'modelos') return api('PUT', ent + '/' + id, d).then(sem);
     var it = byId(S.modelos, id), o = {}; if (!it) return Promise.resolve({});
     Object.keys(d).forEach(function (k) { o[MD_CAMPOS[k] || k] = d[k]; }); if (o.segment) o.vertical = o.segment;
-    return crmApi('POST', 'script/' + it.key, o).then(mdDe);
+    return crmApi('POST', 'script/' + it.key, o).then(mdDe).then(sem);
   }
   var MD_FILTRO = { segment: ['seg', 'Segmento', 'Segmento'], category: ['tipo', 'Tipo de mensagem', 'Tipo'], channel: ['canal', 'Canal principal', 'Canal de interação'] };
   function mdTela(q) {
@@ -5766,19 +5830,25 @@
     var f = UI.mdf, b = slugify(f.busca), href = function (it) { return '#/script?s=modelos&n=' + it.key; };
     var notas = S.modelos.filter(function (m) { return (!f.seg || m.segment === f.seg) && (!f.tipo || m.category === f.tipo) && (!f.canal || m.channel === f.canal) && (!b || slugify([m.titulo, m.conteudo, m.segment].join(' ')).indexOf(b) >= 0); })
       .map(function (m) { return { ent: 'modelos', it: m, href: href(m) }; });
-    var x = q.n ? S.modelos.filter(function (m) { return m.key === q.n; })[0] : null, auto = false;
-    if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
+    var x = q.n ? S.modelos.filter(function (m) { return m.key === q.n; })[0] : null, nova = 'data-act="md-nova"';
+    // Uma coluna para cada tipo de mensagem, na ordem do menu (sem o campo Tipo, os cartões ficam juntos).
+    var tipos = [], ord = opcoes('crm.tipo').map(function (c) { return c.t; }), lugar = function (t) { var i = ord.indexOf(t); return i < 0 ? 999 : i; };
+    if (cols.some(function (c) { return c.k === 'category'; })) notas.forEach(function (n) { var t = n.it.category || ''; if (tipos.indexOf(t) < 0) tipos.push(t); });
+    tipos.sort(function (a, b) { return lugar(a) - lugar(b) || a.localeCompare(b, 'pt-BR'); });
+    var cor = function (t) { return opcCor('crm.tipo', t) || 'gray'; };
     // Os filtros acompanham os campos: mudou o nome, muda aqui; tirou o campo, sai o filtro.
     var filtro = function (c) { var d = MD_FILTRO[c.k]; return d ? ddFiltro(c.l, c.t === d[1] ? d[2] : c.t, 'mdf', d[0], 'Todos') : ''; };
     return { mount: nbMount, body: '<div class="vista-bar md-bar"><input class="search" type="search" placeholder="Buscar" aria-label="Buscar" data-filter="mdf.busca" value="' + esc(f.busca) + '">' +
       cols.map(filtro).join('') + '</div>' +
-      nbTela({ titulo: 'Modelos', voltar: null, fechar: '#/script?s=modelos', sozinha: auto, pastas: [], notas: notas, filtros: ' ', filtrado: !!(b || f.seg || f.tipo || f.canal), nova: 'data-act="md-nova"',
-        aberta: x ? { ent: 'modelos', it: x, rotulo: 'Nome da mensagem', menu: 'data-act="md-del" data-id="' + x.id + '"', icone: 'trash',
+      nbTela({ id: 'modelos', fechar: '#/script?s=modelos', filtros: true, filtrado: !!(b || f.seg || f.tipo || f.canal),
+        colunas: tipos.map(function (t) { var l = notas.filter(function (n) { return (n.it.category || '') === t; }); return { t: t || 'Sem tipo', v: t, cor: cor(t), n: l.length, notas: l, nova: nova + ' data-em="' + esc(t) + '"' }; }),
+        soltas: tipos.length ? null : { notas: notas, nova: nova },
+        aberta: x ? { ent: 'modelos', it: x, dentro: tipos.length && x.category ? { t: x.category, cor: cor(x.category) } : null, rotulo: 'Nome da mensagem', menu: 'data-act="md-del" data-id="' + x.id + '"', icone: 'trash',
           props: camposTela('modelos.nota', CP_MODELO, x, function (k) { return 'data-ent="modelos" data-id="' + x.id + '" data-k="' + k + '"'; }) } : null }) };
   }
   ACT['md-nova'] = function (el) {
-    el.disabled = true; nbGuarda(); var f = UI.mdf;
-    crmApi('POST', 'scripts', { title: '', content: '', segment: f.seg || 'Geral', vertical: f.seg || 'Geral', category: f.tipo || 'Primeiro contato', channel: f.canal || 'WhatsApp' }).then(function (s) {
+    el.disabled = true; nbGuarda(); var f = UI.mdf, em = el.getAttribute('data-em');
+    crmApi('POST', 'scripts', { title: '', content: '', segment: f.seg || 'Geral', vertical: f.seg || 'Geral', category: em || f.tipo || 'Primeiro contato', channel: f.canal || 'WhatsApp' }).then(function (s) {
       var it = mdItem(s); S.modelos.unshift(it); f.busca = ''; NB.foco = true; go('#/script?s=modelos&n=' + it.key); setTimeout(function () { NB.nova = { ent: 'modelos', id: it.id }; }, 0);
     }, function (e) { el.disabled = false; fail(e); });
   };
@@ -5792,7 +5862,7 @@
     if (!UI.crmNb || $('#crm-host').hidden) { h.innerHTML = ''; return; }
     var q = UI.route.q.s === UI.crmNb ? UI.route.q : {}, p = q.c && pgByChave(q.c);
     var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave('script-ativa'), q.eu);
-    h.innerHTML = out.body; if (out.mount) out.mount(h);
+    var nbA = nbOnde(); h.innerHTML = out.body; if (out.mount) out.mount(h); nbVolta(nbA);
   }
   // O CRM avisa qual parte está aberta ('' = uma parte do próprio CRM); o endereço acompanha.
   window.RCG_SCRIPT = { temNotas: function () { return pgFilhas('script-ativa').length > 0; }, onde: function (s) {
@@ -6384,7 +6454,7 @@
   /** Fotos e documentos da pasta, embaixo das notas. */
   function arqLista(cur) {
     var itens = arqFilhos(cur).filter(function (a) { return a.tipo !== 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); });
-    return itens.length ? '<h3 class="nb-h">Arquivos</h3><div class="arq-grid">' + itens.map(function (a) {
+    return itens.length ? '<div class="arq-grid">' + itens.map(function (a) {
       var f = arr(a.anexos)[0], tam = f && f.tam ? (f.tam > 1048576 ? (f.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(f.tam / 1024) + ' KB') : '';
       var thumb = arqEhImagem(a) ? '<img src="' + esc(anexoUrl(f)) + '" alt="" loading="lazy">' : '<span class="arq-ico">' + icon('file') + '<b>' + esc(((f && f.id) || '').split('.').pop().toUpperCase().slice(0, 4)) + '</b></span>';
       return '<div class="arq-item" data-ent="arquivos" data-nota="' + a.id + '"><a class="arq-open" draggable="false" ' + (f ? 'href="' + esc(anexoUrl(f)) + '" target="_blank" rel="noopener"' : '') + '><span class="arq-thumb">' + thumb + '</span><span class="arq-nome">' + esc(a.titulo) + '</span><span class="tiny muted">' + tam + '</span></a>' +
@@ -6393,7 +6463,7 @@
   }
   ACT['arq-pasta'] = function () {
     nbGuarda();
-    nbPedeNome('Nova pasta', '', function (n) { return saveItem('arquivos', { titulo: n, tipo: 'pasta', pasta: UI.arq.pasta, anexos: [] }).then(function (s) { go(refHref(s.id)); }); });
+    nbPedeNome('Nova pasta', '', function (n) { return saveItem('arquivos', { titulo: n, tipo: 'pasta', pasta: UI.arq.pasta, anexos: [], cor: NB_CORES[refPastas(UI.arq.pasta).length % NB_CORES.length] }).then(function (s) { UI.nb.ver = s.id; UI.nb.busca = ''; renderView(); }); });
   };
   /** Pastas para onde dá para mover (não pode ser ela mesma nem uma pasta de dentro dela). */
   function arqDestinos(item) {
@@ -6408,7 +6478,7 @@
     var body = '<div class="form-grid"><div class="field full"><label for="arq-nome">Nome</label><input id="arq-nome" type="text" value="' + esc(a.titulo) + '"></div>' +
       '<div class="field full"><label for="arq-dest">Pasta</label><select id="arq-dest"><option value="0">Referências (início)</option>' + arqDestinos(a).map(function (p) {
         return '<option value="' + p.id + '"' + (+a.pasta === p.id ? ' selected' : '') + '>' + esc(nomeCaminho(p)) + '</option>';
-      }).join('') + '</select></div></div>' +
+      }).join('') + '</select></div>' + (a.tipo === 'pasta' ? nbCores(refCor(a)) : '') + '</div>' +
       (a.tipo !== 'pasta' && arr(a.anexos)[0] ? '<div class="btn-row" style="margin-top:12px"><a class="btn btn-sm" href="' + esc(anexoUrl(a.anexos[0])) + '" target="_blank" rel="noopener">' + icon('ext') + 'Abrir</a><a class="btn btn-sm" href="' + esc(anexoUrl(a.anexos[0], true)) + '" download>' + icon('download') + 'Baixar</a></div>' : '');
     openSheet(a.tipo === 'pasta' ? 'Pasta' : 'Arquivo', body, '<button class="btn btn-danger" data-act="arq-del" data-id="' + a.id + '" style="margin-right:auto">Excluir</button><button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="arq-salvar" data-id="' + a.id + '">Salvar</button>');
   };
@@ -6416,7 +6486,7 @@
     var a = byId(S.arquivos, el.getAttribute('data-id'));
     var nome = String(($('#arq-nome') || {}).value || '').trim();
     if (!a || !nome) { toast('Dê um nome.', true); return; }
-    saveItem('arquivos', Object.assign({}, a, { titulo: nome.slice(0, 120), pasta: +($('#arq-dest') || {}).value || 0 })).then(function () { closeSheet(); renderView(); }, fail);
+    saveItem('arquivos', Object.assign({}, a, { titulo: nome.slice(0, 120), pasta: +($('#arq-dest') || {}).value || 0 }, a.tipo === 'pasta' && NB.cor ? { cor: NB.cor } : {})).then(function () { closeSheet(); renderView(); }, fail);
   };
   ACT['arq-del'] = function (el) {
     var a = byId(S.arquivos, el.getAttribute('data-id'));
@@ -6432,7 +6502,7 @@
   };
 
 
-  /* Segurar uma nota (ou arquivo) e soltar em cima de uma pasta, ou do nome da pasta de cima, muda de lugar. */
+  /* Segurar uma nota (ou arquivo) e soltar em cima de uma pasta, na coluna dela ou no nome da pasta de cima, muda de lugar. */
   (function () {
     var st = null, solta = false;
     function alvo(x, y) { var e = document.elementFromPoint(x, y); return e && e.closest('.nb-lista [data-pasta]'); }
@@ -6443,6 +6513,7 @@
     function anda(x, y) {
       st.g.style.transform = 'translate(' + (x - 40) + 'px,' + (y - 24) + 'px)';
       var a = alvo(x, y); if (a !== st.a) { if (st.a) st.a.classList.remove('nb-cai'); st.a = a; if (a) a.classList.add('nb-cai'); }
+      var b = $('.nb-quadro'); if (b) { var bx = b.getBoundingClientRect(); if (x < bx.left + 40) b.scrollLeft -= 14; else if (x > Math.min(bx.right, window.innerWidth) - 40) b.scrollLeft += 14; }
       if (y < 90) window.scrollBy(0, -8); else if (y > window.innerHeight - 90) window.scrollBy(0, 8);
     }
     function fim(vale) {
@@ -6450,12 +6521,12 @@
       s.g.remove(); s.el.classList.remove('nb-pego'); var l = $('.nb-lista'); if (l) l.classList.remove('nb-solta'); if (s.a) s.a.classList.remove('nb-cai');
       solta = true; setTimeout(function () { solta = false; }, 350);
       if (!vale || !s.a) return;
-      var ent = s.el.getAttribute('data-ent'), it = byId(S[ent], s.el.getAttribute('data-nota')), v = s.a.getAttribute('data-pasta'), k = ent === 'paginas' ? 'pai' : 'pasta', d = {}; if (!it) return;
-      nbGuarda(); d[k] = ent === 'paginas' ? v : +v; if (String(it[k] || 0) === String(d[k])) return;
-      api('PUT', ent + '/' + it.id, d).then(function (n) { Object.assign(it, n); toast('Movido.'); renderView(); }, fail);
+      var ent = s.el.getAttribute('data-ent'), it = byId(S[ent], s.el.getAttribute('data-nota')), v = s.a.getAttribute('data-pasta'), k = { paginas: 'pai', modelos: 'category' }[ent] || 'pasta', d = {}; if (!it) return;
+      nbGuarda(); d[k] = k === 'pasta' ? +v : v; if (String(it[k] || (k === 'pasta' ? 0 : '')) === String(d[k])) return;
+      entPut(ent, it.id, d).then(function (n) { Object.assign(it, n); toast('Movido.'); renderView(); }, fail);
     }
     document.addEventListener('pointerdown', function (e) {
-      var el = e.target.closest && e.target.closest('.nb-lista .nb-it[data-ent], .nb-lista .arq-item'); if (!el || e.button > 0 || el.getAttribute('data-ent') === 'modelos' || e.target.closest('button') || !$('.nb-lista [data-pasta]')) return;
+      var el = e.target.closest && e.target.closest('.nb-lista .nb-it[data-ent], .nb-lista .arq-item'); if (!el || e.button > 0 || e.target.closest('button') || !$('.nb-lista [data-pasta]')) return;
       st = { el: el, x: e.clientX, y: e.clientY, toque: e.pointerType !== 'mouse' }; if (st.toque) st.t = setTimeout(pega, 380);
     });
     document.addEventListener('pointermove', function (e) {

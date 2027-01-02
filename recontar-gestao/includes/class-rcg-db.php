@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RCG_DB {
 
-	const DB_VERSION = '1.39.0';
+	const DB_VERSION = '1.40.0';
 
 	/**
 	 * Definição das entidades: tabela => campos (nome => tipo).
@@ -99,6 +99,7 @@ class RCG_DB {
 				'titulo' => 'text',
 				'tipo'   => 'text',
 				'pasta'  => 'int',
+				'cor'    => 'text', // só nas pastas
 				'anexos' => 'json',
 			),
 			// Financeiro. tipo: receita | despesa | investimento | aporte | retirada.
@@ -164,6 +165,7 @@ class RCG_DB {
 				'tipo'     => 'text', // 'pasta' ou 'nota'; vazio nas páginas antigas (o app decide pelo conteúdo)
 				'titulo'   => 'text',
 				'conteudo' => 'md',
+				'cor'      => 'text', // só nas pastas
 				'ordem'    => 'int',
 			),
 		);

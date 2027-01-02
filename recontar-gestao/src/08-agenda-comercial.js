@@ -359,7 +359,7 @@
   function gosteiList() { return arr(S.settings.listas && S.settings.listas.gostei).length ? S.settings.listas.gostei : GOSTEI; }
   function hostOf(u) { return String(u || '').replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]; }
 
-  /** Abas da Biblioteca: Referências e as que a equipe criar são blocos de notas; Ganchos e CTAs são bancos de textos. */
+  /** Abas da Biblioteca: Referências e as que a equipe criar são quadros de notas; Ganchos e CTAs são bancos de textos. */
   function bibBarra(ativa) {
     var abas = [['referencias', 'Referências']].concat(pgFilhas('biblioteca').map(function (p) { return [p.chave, p.titulo]; }), [['ganchos', 'Ganchos'], ['ctas', 'CTAs']]);
     return '<div class="chips setor-abas">' + abas.map(function (t) { return '<a class="toggle" href="#/biblioteca?f=' + esc(t[0]) + '" aria-pressed="' + (ativa === t[0]) + '">' + esc(t[1]) + '</a>'; }).join('') +
@@ -386,29 +386,36 @@
     return { ent: 'referencias', it: x, menu: 'data-act="ref-del" data-id="' + x.id + '"', icone: 'trash',
       props: camposTela('referencias.nota', CP_NOTA, x, function (k) { return 'data-ent="referencias" data-id="' + x.id + '" data-k="' + k + '"'; }) };
   }
+  function refPastas(id) { return arqFilhos(id).filter(function (a) { return a.tipo === 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); }); }
+  function refCor(a) { return nbCorDe(a, refPastas(a.pasta).indexOf(a)); }
   function viewRefs(r) {
-    var x = r.q.n ? byId(S.referencias, r.q.n) : null, cur = x ? +x.pasta || 0 : +r.q.p || 0, P = arqPasta(cur); if (!P) cur = 0;
-    UI.arq.pasta = cur;
-    var notas = refNotas(cur), auto = false;
-    if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
-    var pai = P && +P.pasta ? arqPasta(P.pasta) : null, n = arqFilhos(cur).filter(function (a) { return a.tipo !== 'pasta'; }).length;
-    return { actions: '', mount: nbMount, back: x && !auto ? refHref(cur) : P ? refHref(pai ? pai.id : 0) : null, body: nbTela({
-      titulo: P ? P.titulo : 'Referências', voltar: P ? { t: pai ? pai.titulo : 'Referências', href: refHref(pai ? pai.id : 0), v: pai ? pai.id : 0 } : null, fechar: refHref(cur), sozinha: auto,
-      menu: P ? 'data-act="arq-menu" data-id="' + P.id + '"' : '', aberta: x ? refAberta(x) : null, nArq: n,
-      pastas: arqFilhos(cur).filter(function (a) { return a.tipo === 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); }).map(function (a) { return { t: a.titulo, n: refNotas(a.id, true).length + refArquivos(a.id), href: refHref(a.id), v: a.id }; }),
-      notas: notas, todas: refNotas(cur, true), extra: arqLista(cur),
-      nova: 'data-act="ref-nova"', novaPasta: 'data-act="arq-pasta"'
+    var x = r.q.n ? byId(S.referencias, r.q.n) : null, cur = +r.q.p || 0, dono = x ? +x.pasta || 0 : 0, ab = null;
+    if (x) {
+      cur = +nbQuadro(arqCaminho(dono).map(function (p) { return 'r' + p.id; }).reverse().concat('r0')).slice(1); ab = refAberta(x);
+      if (dono !== cur && arqPasta(dono)) ab.dentro = { t: arqPasta(dono).titulo, cor: refCor(arqPasta(dono)) };
+    }
+    var P = arqPasta(cur); if (!P) cur = 0;
+    UI.arq.pasta = cur; UI.nb.em = 'r' + cur;
+    var pai = P && +P.pasta ? arqPasta(P.pasta) : null, nova = function (id) { return 'data-act="ref-nova" data-em="' + id + '"'; }, menu = function (id) { return 'data-act="arq-menu" data-id="' + id + '"'; };
+    var subs = function (id) { return refPastas(id).map(function (a) { return { t: a.titulo, n: refNotas(a.id, true).length + refArquivos(a.id), href: refHref(a.id), v: a.id, f: a }; }); };
+    return { actions: '', mount: nbMount, back: x ? refHref(cur) : P ? refHref(pai ? pai.id : 0) : null, body: nbTela({
+      id: 'r' + cur, titulo: P ? P.titulo : '', voltar: P ? { t: pai ? pai.titulo : 'Referências', href: refHref(pai ? pai.id : 0), v: pai ? pai.id : 0 } : null, fechar: refHref(cur),
+      menu: P ? menu(P.id) : '', aberta: ab,
+      colunas: subs(cur).map(function (c) { return Object.assign(c, { cor: refCor(c.f), menu: menu(c.v), notas: refNotas(c.v), subs: subs(c.v), extra: arqLista(c.v), nova: nova(c.v) }); }),
+      soltas: { notas: refNotas(cur), v: cur, extra: arqLista(cur), nova: nova(cur) }, todas: refNotas(cur, true),
+      tag: function (n) { var a = +n.it.pasta !== cur && arqPasta(n.it.pasta); return a ? { t: a.titulo, cor: refCor(a) } : null; },
+      novaPasta: 'data-act="arq-pasta"'
     }) };
   }
   ACT['ref-nova'] = function (el) {
     el.disabled = true; nbGuarda();
-    saveItem('referencias', { titulo: '', criador: '', link: '', tags: [], por_que: '', ideia_adaptada: '', status: 'Analisado', plataformas: [], metricas: {}, data_analise: todayISO(), pasta: UI.arq.pasta }).then(function (s) {
+    saveItem('referencias', { titulo: '', criador: '', link: '', tags: [], por_que: '', ideia_adaptada: '', status: 'Analisado', plataformas: [], metricas: {}, data_analise: todayISO(), pasta: el.hasAttribute('data-em') ? +el.getAttribute('data-em') : UI.arq.pasta }).then(function (s) {
       UI.nb.busca = ''; NB.foco = true; go(refHref(+s.pasta, s.id)); setTimeout(function () { NB.nova = { ent: 'referencias', id: s.id }; }, 0);
     }, function (e) { el.disabled = false; fail(e); });
   };
   ACT['ref-del'] = function (el) {
     var x = byId(S.referencias, el.getAttribute('data-id')); if (!x || !confirm('Excluir "' + nbNome('referencias', x) + '"?')) return;
-    deleteItem('referencias', x.id).then(function () { closeSheet(); toast('Excluído.'); var h = refHref(+x.pasta); if (location.hash === h) renderView(); else go(h); }, fail);
+    deleteItem('referencias', x.id).then(function () { closeSheet(); toast('Excluído.'); nbSai(refHref(UI.arq.pasta)); }, fail);
   };
 
   function viewFontes() {

@@ -40,7 +40,7 @@
   /** Fotos e documentos da pasta, embaixo das notas. */
   function arqLista(cur) {
     var itens = arqFilhos(cur).filter(function (a) { return a.tipo !== 'pasta'; }).sort(function (a, b) { return String(a.titulo).localeCompare(String(b.titulo), 'pt-BR'); });
-    return itens.length ? '<h3 class="nb-h">Arquivos</h3><div class="arq-grid">' + itens.map(function (a) {
+    return itens.length ? '<div class="arq-grid">' + itens.map(function (a) {
       var f = arr(a.anexos)[0], tam = f && f.tam ? (f.tam > 1048576 ? (f.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(f.tam / 1024) + ' KB') : '';
       var thumb = arqEhImagem(a) ? '<img src="' + esc(anexoUrl(f)) + '" alt="" loading="lazy">' : '<span class="arq-ico">' + icon('file') + '<b>' + esc(((f && f.id) || '').split('.').pop().toUpperCase().slice(0, 4)) + '</b></span>';
       return '<div class="arq-item" data-ent="arquivos" data-nota="' + a.id + '"><a class="arq-open" draggable="false" ' + (f ? 'href="' + esc(anexoUrl(f)) + '" target="_blank" rel="noopener"' : '') + '><span class="arq-thumb">' + thumb + '</span><span class="arq-nome">' + esc(a.titulo) + '</span><span class="tiny muted">' + tam + '</span></a>' +
@@ -49,7 +49,7 @@
   }
   ACT['arq-pasta'] = function () {
     nbGuarda();
-    nbPedeNome('Nova pasta', '', function (n) { return saveItem('arquivos', { titulo: n, tipo: 'pasta', pasta: UI.arq.pasta, anexos: [] }).then(function (s) { go(refHref(s.id)); }); });
+    nbPedeNome('Nova pasta', '', function (n) { return saveItem('arquivos', { titulo: n, tipo: 'pasta', pasta: UI.arq.pasta, anexos: [], cor: NB_CORES[refPastas(UI.arq.pasta).length % NB_CORES.length] }).then(function (s) { UI.nb.ver = s.id; UI.nb.busca = ''; renderView(); }); });
   };
   /** Pastas para onde dá para mover (não pode ser ela mesma nem uma pasta de dentro dela). */
   function arqDestinos(item) {
@@ -64,7 +64,7 @@
     var body = '<div class="form-grid"><div class="field full"><label for="arq-nome">Nome</label><input id="arq-nome" type="text" value="' + esc(a.titulo) + '"></div>' +
       '<div class="field full"><label for="arq-dest">Pasta</label><select id="arq-dest"><option value="0">Referências (início)</option>' + arqDestinos(a).map(function (p) {
         return '<option value="' + p.id + '"' + (+a.pasta === p.id ? ' selected' : '') + '>' + esc(nomeCaminho(p)) + '</option>';
-      }).join('') + '</select></div></div>' +
+      }).join('') + '</select></div>' + (a.tipo === 'pasta' ? nbCores(refCor(a)) : '') + '</div>' +
       (a.tipo !== 'pasta' && arr(a.anexos)[0] ? '<div class="btn-row" style="margin-top:12px"><a class="btn btn-sm" href="' + esc(anexoUrl(a.anexos[0])) + '" target="_blank" rel="noopener">' + icon('ext') + 'Abrir</a><a class="btn btn-sm" href="' + esc(anexoUrl(a.anexos[0], true)) + '" download>' + icon('download') + 'Baixar</a></div>' : '');
     openSheet(a.tipo === 'pasta' ? 'Pasta' : 'Arquivo', body, '<button class="btn btn-danger" data-act="arq-del" data-id="' + a.id + '" style="margin-right:auto">Excluir</button><button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="arq-salvar" data-id="' + a.id + '">Salvar</button>');
   };
@@ -72,7 +72,7 @@
     var a = byId(S.arquivos, el.getAttribute('data-id'));
     var nome = String(($('#arq-nome') || {}).value || '').trim();
     if (!a || !nome) { toast('Dê um nome.', true); return; }
-    saveItem('arquivos', Object.assign({}, a, { titulo: nome.slice(0, 120), pasta: +($('#arq-dest') || {}).value || 0 })).then(function () { closeSheet(); renderView(); }, fail);
+    saveItem('arquivos', Object.assign({}, a, { titulo: nome.slice(0, 120), pasta: +($('#arq-dest') || {}).value || 0 }, a.tipo === 'pasta' && NB.cor ? { cor: NB.cor } : {})).then(function () { closeSheet(); renderView(); }, fail);
   };
   ACT['arq-del'] = function (el) {
     var a = byId(S.arquivos, el.getAttribute('data-id'));
@@ -88,7 +88,7 @@
   };
 
 
-  /* Segurar uma nota (ou arquivo) e soltar em cima de uma pasta, ou do nome da pasta de cima, muda de lugar. */
+  /* Segurar uma nota (ou arquivo) e soltar em cima de uma pasta, na coluna dela ou no nome da pasta de cima, muda de lugar. */
   (function () {
     var st = null, solta = false;
     function alvo(x, y) { var e = document.elementFromPoint(x, y); return e && e.closest('.nb-lista [data-pasta]'); }
@@ -99,6 +99,7 @@
     function anda(x, y) {
       st.g.style.transform = 'translate(' + (x - 40) + 'px,' + (y - 24) + 'px)';
       var a = alvo(x, y); if (a !== st.a) { if (st.a) st.a.classList.remove('nb-cai'); st.a = a; if (a) a.classList.add('nb-cai'); }
+      var b = $('.nb-quadro'); if (b) { var bx = b.getBoundingClientRect(); if (x < bx.left + 40) b.scrollLeft -= 14; else if (x > Math.min(bx.right, window.innerWidth) - 40) b.scrollLeft += 14; }
       if (y < 90) window.scrollBy(0, -8); else if (y > window.innerHeight - 90) window.scrollBy(0, 8);
     }
     function fim(vale) {
@@ -106,12 +107,12 @@
       s.g.remove(); s.el.classList.remove('nb-pego'); var l = $('.nb-lista'); if (l) l.classList.remove('nb-solta'); if (s.a) s.a.classList.remove('nb-cai');
       solta = true; setTimeout(function () { solta = false; }, 350);
       if (!vale || !s.a) return;
-      var ent = s.el.getAttribute('data-ent'), it = byId(S[ent], s.el.getAttribute('data-nota')), v = s.a.getAttribute('data-pasta'), k = ent === 'paginas' ? 'pai' : 'pasta', d = {}; if (!it) return;
-      nbGuarda(); d[k] = ent === 'paginas' ? v : +v; if (String(it[k] || 0) === String(d[k])) return;
-      api('PUT', ent + '/' + it.id, d).then(function (n) { Object.assign(it, n); toast('Movido.'); renderView(); }, fail);
+      var ent = s.el.getAttribute('data-ent'), it = byId(S[ent], s.el.getAttribute('data-nota')), v = s.a.getAttribute('data-pasta'), k = { paginas: 'pai', modelos: 'category' }[ent] || 'pasta', d = {}; if (!it) return;
+      nbGuarda(); d[k] = k === 'pasta' ? +v : v; if (String(it[k] || (k === 'pasta' ? 0 : '')) === String(d[k])) return;
+      entPut(ent, it.id, d).then(function (n) { Object.assign(it, n); toast('Movido.'); renderView(); }, fail);
     }
     document.addEventListener('pointerdown', function (e) {
-      var el = e.target.closest && e.target.closest('.nb-lista .nb-it[data-ent], .nb-lista .arq-item'); if (!el || e.button > 0 || el.getAttribute('data-ent') === 'modelos' || e.target.closest('button') || !$('.nb-lista [data-pasta]')) return;
+      var el = e.target.closest && e.target.closest('.nb-lista .nb-it[data-ent], .nb-lista .arq-item'); if (!el || e.button > 0 || e.target.closest('button') || !$('.nb-lista [data-pasta]')) return;
       st = { el: el, x: e.clientX, y: e.clientY, toque: e.pointerType !== 'mouse' }; if (st.toque) st.t = setTimeout(pega, 380);
     });
     document.addEventListener('pointermove', function (e) {

@@ -201,7 +201,7 @@
   } };
 
   /* ================================================================== */
-  /* Script: Modelos em bloco de notas (e as notas antigas)         */
+  /* Script: Modelos em quadro (e as notas antigas)                  */
   /* ================================================================== */
   S.modelos = [];
   UI.mdf = { busca: '', seg: '', tipo: '', canal: '' };
@@ -219,10 +219,12 @@
   function mdApaga(it) { return crmApi('DELETE', 'script/' + it.key).then(function () { S.modelos = S.modelos.filter(function (x) { return x !== it; }); }); }
   /** Grava um pedaço de um item, more ele no app ou no CRM. */
   function entPut(ent, id, d) {
-    if (ent !== 'modelos') return api('PUT', ent + '/' + id, d);
+    // A resposta pode ser mais velha do que o que está sendo digitado: título e texto só valem se foram enviados agora.
+    var sem = function (s) { if (ent === 'paginas' || ent === 'referencias' || ent === 'modelos') ['titulo', nbCampo(ent)].forEach(function (k) { if (!(k in d)) delete s[k]; }); return s; };
+    if (ent !== 'modelos') return api('PUT', ent + '/' + id, d).then(sem);
     var it = byId(S.modelos, id), o = {}; if (!it) return Promise.resolve({});
     Object.keys(d).forEach(function (k) { o[MD_CAMPOS[k] || k] = d[k]; }); if (o.segment) o.vertical = o.segment;
-    return crmApi('POST', 'script/' + it.key, o).then(mdDe);
+    return crmApi('POST', 'script/' + it.key, o).then(mdDe).then(sem);
   }
   var MD_FILTRO = { segment: ['seg', 'Segmento', 'Segmento'], category: ['tipo', 'Tipo de mensagem', 'Tipo'], channel: ['canal', 'Canal principal', 'Canal de interação'] };
   function mdTela(q) {
@@ -231,19 +233,25 @@
     var f = UI.mdf, b = slugify(f.busca), href = function (it) { return '#/script?s=modelos&n=' + it.key; };
     var notas = S.modelos.filter(function (m) { return (!f.seg || m.segment === f.seg) && (!f.tipo || m.category === f.tipo) && (!f.canal || m.channel === f.canal) && (!b || slugify([m.titulo, m.conteudo, m.segment].join(' ')).indexOf(b) >= 0); })
       .map(function (m) { return { ent: 'modelos', it: m, href: href(m) }; });
-    var x = q.n ? S.modelos.filter(function (m) { return m.key === q.n; })[0] : null, auto = false;
-    if (!x && !ehCel() && notas.length) { x = notas.slice().sort(function (a, b) { return String(b.it.updated_at).localeCompare(String(a.it.updated_at)) || b.it.id - a.it.id; })[0].it; auto = true; }
+    var x = q.n ? S.modelos.filter(function (m) { return m.key === q.n; })[0] : null, nova = 'data-act="md-nova"';
+    // Uma coluna para cada tipo de mensagem, na ordem do menu (sem o campo Tipo, os cartões ficam juntos).
+    var tipos = [], ord = opcoes('crm.tipo').map(function (c) { return c.t; }), lugar = function (t) { var i = ord.indexOf(t); return i < 0 ? 999 : i; };
+    if (cols.some(function (c) { return c.k === 'category'; })) notas.forEach(function (n) { var t = n.it.category || ''; if (tipos.indexOf(t) < 0) tipos.push(t); });
+    tipos.sort(function (a, b) { return lugar(a) - lugar(b) || a.localeCompare(b, 'pt-BR'); });
+    var cor = function (t) { return opcCor('crm.tipo', t) || 'gray'; };
     // Os filtros acompanham os campos: mudou o nome, muda aqui; tirou o campo, sai o filtro.
     var filtro = function (c) { var d = MD_FILTRO[c.k]; return d ? ddFiltro(c.l, c.t === d[1] ? d[2] : c.t, 'mdf', d[0], 'Todos') : ''; };
     return { mount: nbMount, body: '<div class="vista-bar md-bar"><input class="search" type="search" placeholder="Buscar" aria-label="Buscar" data-filter="mdf.busca" value="' + esc(f.busca) + '">' +
       cols.map(filtro).join('') + '</div>' +
-      nbTela({ titulo: 'Modelos', voltar: null, fechar: '#/script?s=modelos', sozinha: auto, pastas: [], notas: notas, filtros: ' ', filtrado: !!(b || f.seg || f.tipo || f.canal), nova: 'data-act="md-nova"',
-        aberta: x ? { ent: 'modelos', it: x, rotulo: 'Nome da mensagem', menu: 'data-act="md-del" data-id="' + x.id + '"', icone: 'trash',
+      nbTela({ id: 'modelos', fechar: '#/script?s=modelos', filtros: true, filtrado: !!(b || f.seg || f.tipo || f.canal),
+        colunas: tipos.map(function (t) { var l = notas.filter(function (n) { return (n.it.category || '') === t; }); return { t: t || 'Sem tipo', v: t, cor: cor(t), n: l.length, notas: l, nova: nova + ' data-em="' + esc(t) + '"' }; }),
+        soltas: tipos.length ? null : { notas: notas, nova: nova },
+        aberta: x ? { ent: 'modelos', it: x, dentro: tipos.length && x.category ? { t: x.category, cor: cor(x.category) } : null, rotulo: 'Nome da mensagem', menu: 'data-act="md-del" data-id="' + x.id + '"', icone: 'trash',
           props: camposTela('modelos.nota', CP_MODELO, x, function (k) { return 'data-ent="modelos" data-id="' + x.id + '" data-k="' + k + '"'; }) } : null }) };
   }
   ACT['md-nova'] = function (el) {
-    el.disabled = true; nbGuarda(); var f = UI.mdf;
-    crmApi('POST', 'scripts', { title: '', content: '', segment: f.seg || 'Geral', vertical: f.seg || 'Geral', category: f.tipo || 'Primeiro contato', channel: f.canal || 'WhatsApp' }).then(function (s) {
+    el.disabled = true; nbGuarda(); var f = UI.mdf, em = el.getAttribute('data-em');
+    crmApi('POST', 'scripts', { title: '', content: '', segment: f.seg || 'Geral', vertical: f.seg || 'Geral', category: em || f.tipo || 'Primeiro contato', channel: f.canal || 'WhatsApp' }).then(function (s) {
       var it = mdItem(s); S.modelos.unshift(it); f.busca = ''; NB.foco = true; go('#/script?s=modelos&n=' + it.key); setTimeout(function () { NB.nova = { ent: 'modelos', id: it.id }; }, 0);
     }, function (e) { el.disabled = false; fail(e); });
   };
@@ -257,7 +265,7 @@
     if (!UI.crmNb || $('#crm-host').hidden) { h.innerHTML = ''; return; }
     var q = UI.route.q.s === UI.crmNb ? UI.route.q : {}, p = q.c && pgByChave(q.c);
     var out = UI.crmNb === 'modelos' ? mdTela(q) : pgCaderno(p && pgRaiz(p).chave === 'script' ? p : pgByChave('script-ativa'), q.eu);
-    h.innerHTML = out.body; if (out.mount) out.mount(h);
+    var nbA = nbOnde(); h.innerHTML = out.body; if (out.mount) out.mount(h); nbVolta(nbA);
   }
   // O CRM avisa qual parte está aberta ('' = uma parte do próprio CRM); o endereço acompanha.
   window.RCG_SCRIPT = { temNotas: function () { return pgFilhas('script-ativa').length > 0; }, onde: function (s) {

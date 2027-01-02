@@ -353,7 +353,7 @@
   function renderView(navigated) {
     var r = UI.route;
     var y = window.scrollY;
-    var out = currentView(r) || {};
+    var nbA = nbOnde(), out = currentView(r) || {};
     var ttl = (NOMES_CUSTOM[r.name] && !r.id) ? NOMES_CUSTOM[r.name] : out.title;
     $('.topbar h1').textContent = ttl || '';
     document.title = (ttl ? ttl + ' · ' : '') + (CFG.marca || 'Recontar');
@@ -369,7 +369,7 @@
     crmHost(out.crm || false);
     $all('.title-input', c).forEach(autoGrow);
     $all('.setor-abas [aria-pressed=true]', c).forEach(function (b) { var n = b.closest('.setor-abas'), x = b.getBoundingClientRect(), y = n.getBoundingClientRect(); n.scrollLeft += x.left - y.left - (y.width - x.width) / 2; });
-    window.scrollTo(0, navigated ? 0 : y);
+    window.scrollTo(0, nbVolta(nbA) || !navigated ? y : 0);
     if (UI.docAbrir) { UI.docAbrir = false; docJanela(); } else docPinta();
   }
 

@@ -224,7 +224,7 @@ Empresas novas do DF, nos CNAEs configurados no CRM, entram sozinhas na Captaç�
 São duas páginas no menu. O CRM é desenhado dentro da própria página do app (sem janela embutida): trocar de página e voltar não recarrega. Reuniões tem o link do Calendly e as próximas reuniões. O Dashboard do CRM é uma página só: números, funil, o que fazer agora, metas do mês e origem dos leads.
 
 ## Setores
-Cada setor abre com abas no topo. Os setores abrem no Controle de atividades; o Escritório, nas Tarefas. As outras abas são **blocos de notas**: pastas, notas separadas por ano, busca e texto que salva sozinho (negrito, itálico, sublinhado, riscado, marca-texto, link, recuo, mover linha, citação, listas, tarefa, título e tabela). "Nova aba" cria outra aba. A Biblioteca do Marketing funciona do mesmo jeito.
+Cada setor abre com abas no topo. Os setores abrem no Controle de atividades; o Escritório, nas Tarefas. As outras abas são **quadros**: cada pasta é uma coluna com a cor dela, cada nota é um cartão e abre num painel por cima; arrastar o cartão muda de pasta. Busca e texto que salva sozinho (negrito, itálico, sublinhado, riscado, marca-texto, link, recuo, mover linha, citação, listas, tarefa, título e tabela). "Nova aba" cria outra aba. A Biblioteca do Marketing funciona do mesmo jeito.
 
 ## CRM: Base cadastral (Leads)
 A primeira aba do CRM é a Base cadastral. Em Leads ficam todos os contatos, com a origem (Site, Indicação, Prospecção ativa, Bio do Instagram, Google, Outro) e filtro por origem. Na tabela dá para abrir, editar e excluir cada lead, e criar um novo.
@@ -328,3 +328,10 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 - Setores e Central, Lista: grupos que abrem e fecham, por atividade (empresas dentro) ou por empresa (atividades dentro), com a situação em cor cheia no lugar das bolinhas. Tocar no nome marca; tocar na cor escolhe a situação.
 - Atividade pode ter dia de vencimento (do próprio mês ou do seguinte): aparece na lista e no quadro e passa a contar como atrasada só depois do dia.
 - Nome da empresa sempre inteiro. Saiu o cartão de porcentagem da Central.
+
+## 1.40.0 — Notas em quadro
+
+- Setores, Biblioteca e Script: no lugar do visual de bloco de notas, cada pasta é uma coluna e cada nota é um cartão. A nota abre num painel por cima (no celular, na tela toda).
+- Cor em cada pasta, nos três pontinhos da coluna. O + da coluna cria a nota naquela pasta.
+- Modelos do Script: uma coluna para cada tipo de mensagem.
+- Correção: escolher um campo logo depois de escrever o título de uma nota nova não apaga mais o título.
