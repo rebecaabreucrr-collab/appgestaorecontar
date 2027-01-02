@@ -243,7 +243,7 @@
       var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
       grupo = o.g;
       return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
-        '<button type="button" class="dd-cor' + (uso ? ' dd-lapis' : '') + '" data-i="' + i + '" title="' + (uso ? 'Editar' : ddTemNome(lista, o.t) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (uso ? 'Editar ' : ddTemNome(lista, o.t) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '"' + (uso ? '>' + icon('pen') : ' style="background:' + corVar(o.c) + '">') + '</button>' +
+        '<button type="button" class="dd-cor" data-i="' + i + '" title="' + (uso ? 'Editar' : ddTemNome(lista, o.t) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (uso ? 'Editar ' : ddTemNome(lista, o.t) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
         '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(opcNome(lista, o.t)) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
           '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista, o.t) ? '<input type="text" class="dd-nome" maxlength="' + (OPC_MAX[lista] || 60) + '" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
@@ -258,8 +258,7 @@
     var fixa = LEITURA || (OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa);
     el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : (OPC_ADAPT[btn.getAttribute('data-lista')] || {}).uso ? ' dd-uso' : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
-      (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>') +
-      (btn.hasAttribute('data-ed') && !LEITURA ? '<button type="button" class="dd-ed">' + icon('pen') + 'Editar atividade</button>' : '');
+      (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
     document.body.appendChild(el);
     ddPop = { el: el, btn: btn, lista: btn.getAttribute('data-lista'), multi: btn.hasAttribute('data-multi'), corDe: -1 };
     ddDesenhar();
@@ -277,7 +276,6 @@
         var v = ops[i].t;
         if (ddPop.multi) { var a = arr(ddValor(btn)).slice(), j = a.indexOf(v); if (j >= 0) a.splice(j, 1); else a.push(v); ddAplicar(btn, a); ddDesenhar(); }
         else { ddAplicar(btn, v); ddFechar(ddRe(btn)); }
-      } else if (t.classList.contains('dd-ed')) { var pe = btn.getAttribute('data-ed').split('|'); t.setAttribute('data-setor', pe[0]); t.setAttribute('data-i', pe[1]); ddFechar(); ACT['ctl-col'](t);
       } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(ddRe(btn)); }
       else if (t.classList.contains('dd-criar')) {
         var nome = busca.value.trim().slice(0, OPC_MAX[lista] || 60), usadas = ops.map(function (o) { return o.c; });

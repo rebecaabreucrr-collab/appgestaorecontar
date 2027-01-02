@@ -335,3 +335,11 @@ Em Lançamentos, **Importar extrato** aceita PDF (inclusive com senha ou escanea
 - Cor em cada pasta, nos três pontinhos da coluna. O + da coluna cria a nota naquela pasta.
 - Modelos do Script: uma coluna para cada tipo de mensagem.
 - Correção: escolher um campo logo depois de escrever o título de uma nota nova não apaga mais o título.
+
+## 1.41.0 — Controle em planilha e caixinhas
+
+- Controle de atividades dos setores: empresas na vertical e obrigações na horizontal. No computador é uma planilha com a situação escrita; no celular, caixinhas de marcar. Entra no lugar do Quadro e da Lista.
+- Tocar marca como feito e desmarca. Segurar (ou o botão direito, ou a setinha no computador) abre as outras situações.
+- Tocar no nome da obrigação edita; o + no fim das colunas cria. Arrastar muda a ordem. Tocar no nome da empresa mostra tudo dela.
+- Situações em etiquetas: × tira, a bolinha muda a cor, escrever cria.
+- O lápis saiu do aplicativo: para editar, é só clicar no que quer mudar.

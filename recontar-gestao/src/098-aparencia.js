@@ -77,7 +77,9 @@
   };
   SORT['ctl:*'] = function (de, para, box) {
     var setor = box.getAttribute('data-sort').slice(4);
-    ctlColsSalvar(setor, moverPara(clone(ctlCols(setor)), de, para), 'Ordem salva.');
+    var cols = ctlCols(setor), ord = [].filter.call(box.children, function (c) { return c.hasAttribute('data-sort-item'); }).map(function (c) { return +c.getAttribute('data-i'); }), novo = clone(cols);
+    ord.slice().sort(function (a, b) { return a - b; }).forEach(function (s, j) { novo[s] = cols[ord[j]]; });
+    ctlColsSalvar(setor, novo, 'Ordem salva.');
   };
 
   /* ================================================================== */

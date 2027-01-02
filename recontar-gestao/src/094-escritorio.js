@@ -219,42 +219,68 @@
     var c = S.settings.custom && S.settings.custom.ctl_cols && S.settings.custom.ctl_cols[setor];
     return Array.isArray(c) && c.length ? c : CTL_COLS[setor];
   }
+  /* Obrigação: nome, vencimento e as situações em etiquetas (× tira, bolinha muda a cor, arrastar muda a ordem, escrever cria). */
   ACT['ctl-col'] = function (el) {
-    var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), c = i >= 0 ? ctlCols(setor)[i] : { t: '', o: [] };
-    var tipo = c.o ? 'op' : 'tx';
-    openSheet(i >= 0 ? 'Atividade' : 'Nova atividade', '<div class="form-grid">' +
+    var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), c = i >= 0 ? ctlCols(setor)[i] : { t: '', o: ['ENVIADO', 'FALTA ENVIAR', 'NÃO FEITO', '________'] };
+    if (!c) return;
+    UI.cc = { cor: -1, o: arr(c.o).map(function (t) { return { t: t, c: (c.cor && c.cor[t]) || CTL_COR[t] || 'gray' }; }) };
+    openSheet(i >= 0 ? 'Obrigação' : 'Nova obrigação', '<div class="form-grid">' +
       '<label class="field full"><span class="field-label">Nome</span><input id="cc-t" type="text" value="' + esc(c.t) + '"></label>' +
       '<label class="field"><span class="field-label">Vence no dia</span><input id="cc-dia" type="number" inputmode="numeric" min="1" max="31" value="' + (c.dia || '') + '"></label>' +
       '<label class="field"><span class="field-label">De que mês</span><select id="cc-prox"><option value="">Do próprio mês</option><option value="1"' + (c.prox ? ' selected' : '') + '>Do mês seguinte</option></select></label>' +
-      '<label class="field full"><span class="field-label">Tipo</span><select id="cc-tipo"><option value="op"' + (tipo === 'op' ? ' selected' : '') + '>Lista de opções (cores)</option><option value="tx"' + (tipo === 'tx' ? ' selected' : '') + '>Texto livre</option></select></label>' +
-      '<label class="field full"><span class="field-label">Opções (uma por linha)</span><textarea id="cc-o" rows="6">' + esc((c.o || []).join('\n')) + '</textarea></label>' +
-      '</div>',
+      '<label class="field full"><span class="field-label">Tipo</span><select id="cc-tipo"><option value="op">Marcar</option><option value="tx"' + (c.o ? '' : ' selected') + '>Escrever</option></select></label>' +
+      '<div class="field full" id="cc-sit"' + (c.o ? '' : ' hidden') + '><span class="field-label">Situações</span><div id="cc-o">' + ccDentro() + '</div></div></div>',
       (i >= 0 ? '<button class="btn btn-danger" data-act="ctl-col-del" data-setor="' + setor + '" data-i="' + i + '" style="margin-right:auto">Excluir</button>' : '') +
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="ctl-col-save" data-setor="' + setor + '" data-i="' + i + '">Salvar</button>');
+    $('#cc-tipo').addEventListener('change', function () { $('#cc-sit').hidden = this.value !== 'op'; });
   };
+  function ccDentro() {
+    var C = UI.cc;
+    return '<div class="cc-l" data-sort="cc" data-sort-axis="grade">' + C.o.map(function (o, i) {
+      return '<span class="cc-e" data-sort-item style="background:var(--c-' + (isHex(o.c) ? 'gray' : o.c) + '-bg);color:' + corVar(o.c) + '"><button type="button" class="cc-b" data-act="cc-cor" data-i="' + i + '" aria-label="Cor de ' + esc(ctlNome(o.t)) + '"><i></i></button>' + esc(ctlNome(o.t)) + '<button type="button" class="cc-x" data-act="cc-tira" data-i="' + i + '" aria-label="Tirar ' + esc(ctlNome(o.t)) + '">×</button></span>';
+    }).join('') + '<input id="cc-n" type="text" maxlength="60" placeholder="Nova situação" aria-label="Nova situação" enterkeyhint="done"></div>' +
+      (C.o[C.cor] ? '<div class="nb-cores">' + CORES.map(function (c) { return '<button type="button" data-act="cc-pinta" data-c="' + c + '" style="background:var(--c-' + c + '-fg)" aria-label="' + COR_NOME[c] + '" title="' + COR_NOME[c] + '" aria-pressed="' + (c === C.o[C.cor].c) + '"></button>'; }).join('') + '</div>' : '');
+  }
+  function ccPoe() { var b = $('#cc-o'); if (b) b.innerHTML = ccDentro(); }
+  /** Junta a situação que está sendo escrita. Devolve falso se não havia nada. */
+  function ccNova() {
+    var n = $('#cc-n'), t = n ? n.value.replace(/\s+/g, ' ').trim() : ''; if (!t) return false;
+    if (/^n[ãa]o se aplica$/i.test(t)) t = '________';
+    n.value = '';
+    if (UI.cc.o.some(function (o) { return ctlNome(o.t).toLowerCase() === ctlNome(t).toLowerCase(); })) return true;
+    var usadas = UI.cc.o.map(function (o) { return o.c; });
+    UI.cc.o.push({ t: t, c: CTL_COR[t.toUpperCase()] || CORES.filter(function (c) { return usadas.indexOf(c) < 0; })[0] || 'gray' });
+    return true;
+  }
+  ACT['cc-cor'] = function (el) { var i = +el.getAttribute('data-i'); UI.cc.cor = UI.cc.cor === i ? -1 : i; ccPoe(); };
+  ACT['cc-pinta'] = function (el) { UI.cc.o[UI.cc.cor].c = el.getAttribute('data-c'); UI.cc.cor = -1; ccPoe(); };
+  ACT['cc-tira'] = function (el) { UI.cc.o.splice(+el.getAttribute('data-i'), 1); UI.cc.cor = -1; ccPoe(); };
+  SORT.cc = function (de, para) { moverPara(UI.cc.o, de, para); UI.cc.cor = -1; ccPoe(); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'cc-n') { e.preventDefault(); if (ccNova()) { ccPoe(); $('#cc-n').focus(); } } });
   function ctlColsSalvar(setor, cols, msg) {
     return salvarCustom('ctl_cols', setor, cols, ctlCols(setor)).then(function () { closeSheet(); toast(msg); renderView(); }, fail);
   }
   ACT['ctl-col-save'] = function (el) {
     var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), cols = clone(ctlCols(setor));
     var t = $('#cc-t').value.trim(), op = $('#cc-tipo').value === 'op';
-    var o = $('#cc-o').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
-    if (!t) { toast('Dê um nome à atividade.', true); return; }
-    if (op && !o.length) { toast('Coloque pelo menos uma opção, ou escolha Texto livre.', true); return; }
+    if (op) ccNova();
+    var o = UI.cc.o.map(function (x) { return x.t; });
+    if (!t) { toast('Dê um nome à obrigação.', true); return; }
+    if (op && !o.length) { toast('Coloque pelo menos uma situação.', true); return; }
     var c = i >= 0 ? cols[i] : { k: 'c' + Date.now().toString(36) };
-    c.t = t; if (op) c.o = o; else delete c.o;
+    c.t = t; if (op) { c.o = o; c.cor = {}; UI.cc.o.forEach(function (x) { c.cor[x.t] = x.c; }); } else { delete c.o; delete c.cor; }
     var dia = Math.min(31, Math.floor(+$('#cc-dia').value || 0)); if (dia > 0) c.dia = dia; else delete c.dia; if (dia > 0 && $('#cc-prox').value) c.prox = 1; else delete c.prox;
     if (i < 0) cols.push(c);
-    ctlColsSalvar(setor, cols, 'Atividade salva.');
+    ctlColsSalvar(setor, cols, 'Obrigação salva.');
   };
   ACT['ctl-col-del'] = function (el) {
     var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), cols = clone(ctlCols(setor));
-    if (cols.length < 2) { toast('Precisa ficar pelo menos uma atividade.', true); return; }
-    if (!confirm('Excluir a atividade "' + cols[i].t + '"? O que já foi marcado nela fica guardado, só não aparece.')) return;
+    if (cols.length < 2) { toast('Precisa ficar pelo menos uma obrigação.', true); return; }
+    if (!confirm('Excluir a obrigação "' + cols[i].t + '"? O que já foi marcado nela fica guardado, só não aparece.')) return;
     cols.splice(i, 1);
-    ctlColsSalvar(setor, cols, 'Atividade excluída.');
+    ctlColsSalvar(setor, cols, 'Obrigação excluída.');
   };
-  var CTL_COR = { 'ENVIADO': 'green', 'RECEBIDO': 'green', 'SIM': 'green', 'EMITIDO': 'blue', 'FEITO': 'blue', 'SEM MOVIMENTO': 'yellow', 'SÓ ANO QUE VEM': 'yellow', 'NÃO FEITO': 'red', 'NÃO RECEBI': 'red', 'NÃO ENVIO': 'red', 'AINDA NÃO FIZ': 'red', '________': 'purple', 'SUSPENSO': 'orange', 'SÓ DE NUTRIÇÃO': 'brown' };
+  var CTL_COR = { 'ENVIADO': 'green', 'RECEBIDO': 'green', 'SIM': 'green', 'EMITIDO': 'blue', 'FEITO': 'blue', 'FALTA ENVIAR': 'orange', 'SEM MOVIMENTO': 'yellow', 'SÓ ANO QUE VEM': 'yellow', 'NÃO FEITO': 'red', 'NÃO RECEBI': 'red', 'NÃO ENVIO': 'red', 'AINDA NÃO FIZ': 'red', '________': 'purple', 'SUSPENSO': 'orange', 'SÓ DE NUTRIÇÃO': 'brown' };
   // Ao copiar o mês anterior, só passa o que não muda de um mês para o outro.
   var CTL_COPIA = ['________', 'SUSPENSO', 'SÓ ANO QUE VEM', 'SÓ DE NUTRIÇÃO'];
 
@@ -275,7 +301,7 @@
     }).join('') + '</div>';
   }
   ACT.vista = function (el) { try { localStorage.setItem('rcg-vista-' + el.getAttribute('data-g'), el.getAttribute('data-v')); } catch (e) { /* privado */ } renderView(); };
-  FILTRO_MUDOU.ctlF = function (k) { if (k === 'busca') return; if (k === 'por') { porGrava('ctl', UI.ctlF.por); return; } go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
+  FILTRO_MUDOU.ctlF = function (k) { if (k === 'busca') return; go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
 
   function ctlView(r, setor) {
     var cols = ctlCols(setor);
@@ -284,7 +310,6 @@
     UI.ctlF.ano = String(ano); UI.ctlF.mes = pad(mes);
     var linhas = ctlLinhas(setor, ano, mes), da = ' data-setor="' + setor + '" data-a="' + ano + '" data-m="' + mes + '"';
     var itens = tfItens(String(ano), pad(mes)).filter(function (i) { return i.tipo === 'ctl' && i.setores[0] === setor; }), n = tfConta(itens);
-    var quadro = getVista('ctl') === 'quadro';
     var corpo;
     if (!linhas.length) {
       var ant = mes === 1 ? ctlLinhas(setor, ano - 1, 12) : ctlLinhas(setor, ano, mes - 1), nunca = !ctlEmpresas(setor).length;
@@ -295,13 +320,12 @@
         '<button class="btn" data-act="ctl-add"' + da + '>+ Empresa</button></div>';
     } else {
       var q = slugify(UI.ctlF.busca), vis = linhas.filter(function (l) { return !q || slugify(l.empresa).indexOf(q) >= 0; });
-      corpo = quadro ? tfQuadro(itens.filter(function (i) { return !q || slugify(i.emp + ' ' + i.t).indexOf(q) >= 0; })) : ctlLista(vis, cols, setor, !!q);
+      corpo = ctlGrade(vis, cols, setor, da);
     }
     return {
       title: 'Controle de atividades', wide: true, back: '#/processos/' + setor,
-      mount: quadro && linhas.length ? tfQuadroMount : null,
-      actions: linhas.length ? '<button class="btn btn-primary btn-icon" data-act="ctl-add"' + da + ' aria-label="Nova empresa" title="Nova empresa">' + icon('plus') + '</button>' : '',
-      body: '<div class="vista-bar">' + vistaSeg('ctl') + '<div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + (quadro || !linhas.length ? '' : ddFiltro('tf.por', 'Juntar por', 'ctlF', 'por')) + '</div>' +
+      mount: linhas.length ? gdMount : null,
+      body: '<div class="vista-bar"><div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + '</div>' +
         (linhas.length ? '<input class="search" type="search" placeholder="Buscar empresa…" data-filter="ctlF.busca" value="' + esc(UI.ctlF.busca) + '">' +
           '<div class="ctl-pct"><span class="small muted">' + n.feito + ' de ' + n.total + '</span>' + tfBarra(n) + '</div>' : '') + '</div>' + corpo
     };
@@ -360,7 +384,7 @@
     var l = byId(S.controles, el.getAttribute('data-id'));
     if (!l) return;
     UI.draft = clone(l); UI.draftKey = '~ctl';
-    openSheet('Empresa no mês', '<div class="form-grid">' + inputField('Nome da empresa', 'empresa', 'text', { full: true }) + '</div><p class="tiny muted" style="margin-top:10px">Excluir tira a empresa só deste mês.</p>',
+    openSheet('Empresa', '<div class="form-grid">' + inputField('Nome', 'empresa', 'text', { full: true }) + '</div><div class="gd-emp" data-id="' + l.id + '">' + gdEmpresa(l) + '</div>',
       '<button class="btn btn-danger" data-act="ctl-emp-del" style="margin-right:auto">Excluir do mês</button><button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="ctl-emp-ok">Salvar</button>', function () { UI.draft = null; UI.draftKey = null; });
   };
   ACT['ctl-emp-ok'] = function (el) {

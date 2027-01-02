@@ -141,7 +141,6 @@
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/>',
     bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
-    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     chart: '<path d="M12 20V10M18 20V4M6 20v-4"/>',
     heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
     book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
@@ -1706,17 +1705,21 @@
         '<div class="savebar"><button class="btn" data-act="dna-add" style="margin-right:auto">' + icon('plus') + 'Nova seção</button><button class="btn" data-act="dna-cancel">Cancelar</button><button class="btn btn-primary" data-act="dna-save">Salvar</button></div>';
       return { title: 'Editar DNA de marca', body: body };
     }
-    var body2 = '<div class="grid grid-3">' + S.dna.map(function (s) {
+    var body2 = '<div class="grid grid-3">' + S.dna.map(function (s, i) {
       var items = linesOf(s.texto);
-      return '<section class="card dna-section"><h2 style="margin-bottom:8px">' + esc(s.titulo) + '</h2><ul>' + items.map(function (l) {
+      return '<section class="card dna-section" role="button" tabindex="0" data-act="dna-edit" data-i="' + i + '"><h2 style="margin-bottom:8px">' + esc(s.titulo) + '</h2><ul>' + items.map(function (l) {
         var p = l.indexOf(':');
         return '<li>' + (p > 0 && p < 30 ? '<b>' + esc(l.slice(0, p)) + ':</b>' + esc(l.slice(p + 1)) : esc(l)) + '</li>';
       }).join('') + '</ul></section>';
     }).join('') + '</div>';
     if (!S.dna.length) body2 = '<div class="empty"><p>DNA de marca vazio.</p></div>';
-    return { title: 'DNA de marca', actions: '<button class="btn" data-act="dna-edit">' + icon('pen') + 'Editar</button>', body: body2 };
+    return { title: 'DNA de marca', actions: '<button class="btn btn-primary btn-icon" data-act="dna-nova" aria-label="Nova seção" title="Nova seção">' + icon('plus') + '</button>', body: body2 };
   };
-  ACT['dna-edit'] = function () { UI.dnaEdit = true; renderView(); };
+  ACT['dna-edit'] = function (el) {
+    var i = el.getAttribute('data-i'); UI.dnaEdit = true; renderView();
+    var c = $('[data-bind="sections.' + i + '.texto"]'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
+  };
+  ACT['dna-nova'] = function () { UI.dnaEdit = true; renderView(); ACT['dna-add'](); window.scrollTo(0, document.documentElement.scrollHeight); };
   ACT['dna-cancel'] = function () { if (UI.dirty && !confirm('Descartar alterações?')) return; UI.dnaEdit = false; UI.dirty = false; UI.draftKey = null; renderView(); };
   ACT['dna-add'] = function () { UI.draft.sections.push({ id: 's' + Date.now(), titulo: 'Nova seção', texto: '' }); markDirty(); renderView(); };
   ACT['dna-del'] = function (el) { if (!confirm('Remover esta seção?')) return; UI.draft.sections.splice(+el.getAttribute('data-i'), 1); markDirty(); renderView(); };
@@ -4036,7 +4039,7 @@
       var i = todas.indexOf(o), on = sel.indexOf(o.t) >= 0, tit = o.g && o.g !== grupo ? '<div class="dd-grupo">' + esc(o.g) + '</div>' : '';
       grupo = o.g;
       return tit + '<div class="dd-op' + (on ? ' on' : '') + '" data-sort-item><button type="button" class="dd-esc" data-i="' + i + '">' + (on ? icon('check') : '<i></i>') + chip(opcNome(lista, o.t), o.c, true) + '</button>' +
-        '<button type="button" class="dd-cor' + (uso ? ' dd-lapis' : '') + '" data-i="' + i + '" title="' + (uso ? 'Editar' : ddTemNome(lista, o.t) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (uso ? 'Editar ' : ddTemNome(lista, o.t) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '"' + (uso ? '>' + icon('pen') : ' style="background:' + corVar(o.c) + '">') + '</button>' +
+        '<button type="button" class="dd-cor" data-i="' + i + '" title="' + (uso ? 'Editar' : ddTemNome(lista, o.t) ? 'Mudar nome e cor' : 'Mudar cor') + '" aria-label="' + (uso ? 'Editar ' : ddTemNome(lista, o.t) ? 'Nome e cor de ' : 'Cor de ') + esc(opcNome(lista, o.t)) + '" style="background:' + corVar(o.c) + '"></button>' +
         '<button type="button" class="dd-tira" data-i="' + i + '" aria-label="Tirar ' + esc(opcNome(lista, o.t)) + '">' + icon('x') + '</button></div>' +
         (p.corDe === i ? '<div class="dd-cores">' + CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" data-i="' + i + '" style="background:var(--c-' + c + '-fg)" aria-label="' + (COR_NOME[c] || c) + '"></button>'; }).join('') +
           '<input type="text" maxlength="7" placeholder="#hex" data-cor-hex="' + i + '" value="' + (isHex(o.c) ? o.c : '') + '" aria-label="Outra cor (código)">' + (ddTemNome(lista, o.t) ? '<input type="text" class="dd-nome" maxlength="' + (OPC_MAX[lista] || 60) + '" data-nome="' + i + '" value="' + esc(o.t) + '" aria-label="Novo nome" title="Mudar o nome">' : '') + '</div>' : '');
@@ -4051,8 +4054,7 @@
     var fixa = LEITURA || (OPC_ADAPT[btn.getAttribute('data-lista')] && OPC_ADAPT[btn.getAttribute('data-lista')].fixa);
     el.className = 'dd-pop' + (fixa ? ' dd-fixa' + (opcoes(btn.getAttribute('data-lista')).length <= 8 ? ' dd-curta' : '') : (OPC_ADAPT[btn.getAttribute('data-lista')] || {}).uso ? ' dd-uso' : '') + (fixa && btn.hasAttribute('data-multi') ? ' dd-marca' : '');
     el.innerHTML = '<input class="dd-busca" type="text" placeholder="' + (fixa ? 'Procurar' : 'Procurar ou criar opção') + '" aria-label="Procurar"><div class="dd-lista"' + (fixa ? '' : ' data-sort="opc"') + '></div>' +
-      (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>') +
-      (btn.hasAttribute('data-ed') && !LEITURA ? '<button type="button" class="dd-ed">' + icon('pen') + 'Editar atividade</button>' : '');
+      (btn.hasAttribute('data-multi') || btn.hasAttribute('data-cheio') ? '' : '<button type="button" class="dd-limpar">' + esc(btn.getAttribute('data-vazio') || 'Deixar em branco') + '</button>');
     document.body.appendChild(el);
     ddPop = { el: el, btn: btn, lista: btn.getAttribute('data-lista'), multi: btn.hasAttribute('data-multi'), corDe: -1 };
     ddDesenhar();
@@ -4070,7 +4072,6 @@
         var v = ops[i].t;
         if (ddPop.multi) { var a = arr(ddValor(btn)).slice(), j = a.indexOf(v); if (j >= 0) a.splice(j, 1); else a.push(v); ddAplicar(btn, a); ddDesenhar(); }
         else { ddAplicar(btn, v); ddFechar(ddRe(btn)); }
-      } else if (t.classList.contains('dd-ed')) { var pe = btn.getAttribute('data-ed').split('|'); t.setAttribute('data-setor', pe[0]); t.setAttribute('data-i', pe[1]); ddFechar(); ACT['ctl-col'](t);
       } else if (t.classList.contains('dd-limpar')) { ddAplicar(btn, ''); ddFechar(ddRe(btn)); }
       else if (t.classList.contains('dd-criar')) {
         var nome = busca.value.trim().slice(0, OPC_MAX[lista] || 60), usadas = ops.map(function (o) { return o.c; });
@@ -4502,42 +4503,68 @@
     var c = S.settings.custom && S.settings.custom.ctl_cols && S.settings.custom.ctl_cols[setor];
     return Array.isArray(c) && c.length ? c : CTL_COLS[setor];
   }
+  /* Obrigação: nome, vencimento e as situações em etiquetas (× tira, bolinha muda a cor, arrastar muda a ordem, escrever cria). */
   ACT['ctl-col'] = function (el) {
-    var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), c = i >= 0 ? ctlCols(setor)[i] : { t: '', o: [] };
-    var tipo = c.o ? 'op' : 'tx';
-    openSheet(i >= 0 ? 'Atividade' : 'Nova atividade', '<div class="form-grid">' +
+    var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), c = i >= 0 ? ctlCols(setor)[i] : { t: '', o: ['ENVIADO', 'FALTA ENVIAR', 'NÃO FEITO', '________'] };
+    if (!c) return;
+    UI.cc = { cor: -1, o: arr(c.o).map(function (t) { return { t: t, c: (c.cor && c.cor[t]) || CTL_COR[t] || 'gray' }; }) };
+    openSheet(i >= 0 ? 'Obrigação' : 'Nova obrigação', '<div class="form-grid">' +
       '<label class="field full"><span class="field-label">Nome</span><input id="cc-t" type="text" value="' + esc(c.t) + '"></label>' +
       '<label class="field"><span class="field-label">Vence no dia</span><input id="cc-dia" type="number" inputmode="numeric" min="1" max="31" value="' + (c.dia || '') + '"></label>' +
       '<label class="field"><span class="field-label">De que mês</span><select id="cc-prox"><option value="">Do próprio mês</option><option value="1"' + (c.prox ? ' selected' : '') + '>Do mês seguinte</option></select></label>' +
-      '<label class="field full"><span class="field-label">Tipo</span><select id="cc-tipo"><option value="op"' + (tipo === 'op' ? ' selected' : '') + '>Lista de opções (cores)</option><option value="tx"' + (tipo === 'tx' ? ' selected' : '') + '>Texto livre</option></select></label>' +
-      '<label class="field full"><span class="field-label">Opções (uma por linha)</span><textarea id="cc-o" rows="6">' + esc((c.o || []).join('\n')) + '</textarea></label>' +
-      '</div>',
+      '<label class="field full"><span class="field-label">Tipo</span><select id="cc-tipo"><option value="op">Marcar</option><option value="tx"' + (c.o ? '' : ' selected') + '>Escrever</option></select></label>' +
+      '<div class="field full" id="cc-sit"' + (c.o ? '' : ' hidden') + '><span class="field-label">Situações</span><div id="cc-o">' + ccDentro() + '</div></div></div>',
       (i >= 0 ? '<button class="btn btn-danger" data-act="ctl-col-del" data-setor="' + setor + '" data-i="' + i + '" style="margin-right:auto">Excluir</button>' : '') +
       '<button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="ctl-col-save" data-setor="' + setor + '" data-i="' + i + '">Salvar</button>');
+    $('#cc-tipo').addEventListener('change', function () { $('#cc-sit').hidden = this.value !== 'op'; });
   };
+  function ccDentro() {
+    var C = UI.cc;
+    return '<div class="cc-l" data-sort="cc" data-sort-axis="grade">' + C.o.map(function (o, i) {
+      return '<span class="cc-e" data-sort-item style="background:var(--c-' + (isHex(o.c) ? 'gray' : o.c) + '-bg);color:' + corVar(o.c) + '"><button type="button" class="cc-b" data-act="cc-cor" data-i="' + i + '" aria-label="Cor de ' + esc(ctlNome(o.t)) + '"><i></i></button>' + esc(ctlNome(o.t)) + '<button type="button" class="cc-x" data-act="cc-tira" data-i="' + i + '" aria-label="Tirar ' + esc(ctlNome(o.t)) + '">×</button></span>';
+    }).join('') + '<input id="cc-n" type="text" maxlength="60" placeholder="Nova situação" aria-label="Nova situação" enterkeyhint="done"></div>' +
+      (C.o[C.cor] ? '<div class="nb-cores">' + CORES.map(function (c) { return '<button type="button" data-act="cc-pinta" data-c="' + c + '" style="background:var(--c-' + c + '-fg)" aria-label="' + COR_NOME[c] + '" title="' + COR_NOME[c] + '" aria-pressed="' + (c === C.o[C.cor].c) + '"></button>'; }).join('') + '</div>' : '');
+  }
+  function ccPoe() { var b = $('#cc-o'); if (b) b.innerHTML = ccDentro(); }
+  /** Junta a situação que está sendo escrita. Devolve falso se não havia nada. */
+  function ccNova() {
+    var n = $('#cc-n'), t = n ? n.value.replace(/\s+/g, ' ').trim() : ''; if (!t) return false;
+    if (/^n[ãa]o se aplica$/i.test(t)) t = '________';
+    n.value = '';
+    if (UI.cc.o.some(function (o) { return ctlNome(o.t).toLowerCase() === ctlNome(t).toLowerCase(); })) return true;
+    var usadas = UI.cc.o.map(function (o) { return o.c; });
+    UI.cc.o.push({ t: t, c: CTL_COR[t.toUpperCase()] || CORES.filter(function (c) { return usadas.indexOf(c) < 0; })[0] || 'gray' });
+    return true;
+  }
+  ACT['cc-cor'] = function (el) { var i = +el.getAttribute('data-i'); UI.cc.cor = UI.cc.cor === i ? -1 : i; ccPoe(); };
+  ACT['cc-pinta'] = function (el) { UI.cc.o[UI.cc.cor].c = el.getAttribute('data-c'); UI.cc.cor = -1; ccPoe(); };
+  ACT['cc-tira'] = function (el) { UI.cc.o.splice(+el.getAttribute('data-i'), 1); UI.cc.cor = -1; ccPoe(); };
+  SORT.cc = function (de, para) { moverPara(UI.cc.o, de, para); UI.cc.cor = -1; ccPoe(); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'cc-n') { e.preventDefault(); if (ccNova()) { ccPoe(); $('#cc-n').focus(); } } });
   function ctlColsSalvar(setor, cols, msg) {
     return salvarCustom('ctl_cols', setor, cols, ctlCols(setor)).then(function () { closeSheet(); toast(msg); renderView(); }, fail);
   }
   ACT['ctl-col-save'] = function (el) {
     var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), cols = clone(ctlCols(setor));
     var t = $('#cc-t').value.trim(), op = $('#cc-tipo').value === 'op';
-    var o = $('#cc-o').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
-    if (!t) { toast('Dê um nome à atividade.', true); return; }
-    if (op && !o.length) { toast('Coloque pelo menos uma opção, ou escolha Texto livre.', true); return; }
+    if (op) ccNova();
+    var o = UI.cc.o.map(function (x) { return x.t; });
+    if (!t) { toast('Dê um nome à obrigação.', true); return; }
+    if (op && !o.length) { toast('Coloque pelo menos uma situação.', true); return; }
     var c = i >= 0 ? cols[i] : { k: 'c' + Date.now().toString(36) };
-    c.t = t; if (op) c.o = o; else delete c.o;
+    c.t = t; if (op) { c.o = o; c.cor = {}; UI.cc.o.forEach(function (x) { c.cor[x.t] = x.c; }); } else { delete c.o; delete c.cor; }
     var dia = Math.min(31, Math.floor(+$('#cc-dia').value || 0)); if (dia > 0) c.dia = dia; else delete c.dia; if (dia > 0 && $('#cc-prox').value) c.prox = 1; else delete c.prox;
     if (i < 0) cols.push(c);
-    ctlColsSalvar(setor, cols, 'Atividade salva.');
+    ctlColsSalvar(setor, cols, 'Obrigação salva.');
   };
   ACT['ctl-col-del'] = function (el) {
     var setor = el.getAttribute('data-setor'), i = +el.getAttribute('data-i'), cols = clone(ctlCols(setor));
-    if (cols.length < 2) { toast('Precisa ficar pelo menos uma atividade.', true); return; }
-    if (!confirm('Excluir a atividade "' + cols[i].t + '"? O que já foi marcado nela fica guardado, só não aparece.')) return;
+    if (cols.length < 2) { toast('Precisa ficar pelo menos uma obrigação.', true); return; }
+    if (!confirm('Excluir a obrigação "' + cols[i].t + '"? O que já foi marcado nela fica guardado, só não aparece.')) return;
     cols.splice(i, 1);
-    ctlColsSalvar(setor, cols, 'Atividade excluída.');
+    ctlColsSalvar(setor, cols, 'Obrigação excluída.');
   };
-  var CTL_COR = { 'ENVIADO': 'green', 'RECEBIDO': 'green', 'SIM': 'green', 'EMITIDO': 'blue', 'FEITO': 'blue', 'SEM MOVIMENTO': 'yellow', 'SÓ ANO QUE VEM': 'yellow', 'NÃO FEITO': 'red', 'NÃO RECEBI': 'red', 'NÃO ENVIO': 'red', 'AINDA NÃO FIZ': 'red', '________': 'purple', 'SUSPENSO': 'orange', 'SÓ DE NUTRIÇÃO': 'brown' };
+  var CTL_COR = { 'ENVIADO': 'green', 'RECEBIDO': 'green', 'SIM': 'green', 'EMITIDO': 'blue', 'FEITO': 'blue', 'FALTA ENVIAR': 'orange', 'SEM MOVIMENTO': 'yellow', 'SÓ ANO QUE VEM': 'yellow', 'NÃO FEITO': 'red', 'NÃO RECEBI': 'red', 'NÃO ENVIO': 'red', 'AINDA NÃO FIZ': 'red', '________': 'purple', 'SUSPENSO': 'orange', 'SÓ DE NUTRIÇÃO': 'brown' };
   // Ao copiar o mês anterior, só passa o que não muda de um mês para o outro.
   var CTL_COPIA = ['________', 'SUSPENSO', 'SÓ ANO QUE VEM', 'SÓ DE NUTRIÇÃO'];
 
@@ -4558,7 +4585,7 @@
     }).join('') + '</div>';
   }
   ACT.vista = function (el) { try { localStorage.setItem('rcg-vista-' + el.getAttribute('data-g'), el.getAttribute('data-v')); } catch (e) { /* privado */ } renderView(); };
-  FILTRO_MUDOU.ctlF = function (k) { if (k === 'busca') return; if (k === 'por') { porGrava('ctl', UI.ctlF.por); return; } go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
+  FILTRO_MUDOU.ctlF = function (k) { if (k === 'busca') return; go('#/processos/ctl-' + UI.route.id.slice(4) + '?a=' + UI.ctlF.ano + '&m=' + (+UI.ctlF.mes)); };
 
   function ctlView(r, setor) {
     var cols = ctlCols(setor);
@@ -4567,7 +4594,6 @@
     UI.ctlF.ano = String(ano); UI.ctlF.mes = pad(mes);
     var linhas = ctlLinhas(setor, ano, mes), da = ' data-setor="' + setor + '" data-a="' + ano + '" data-m="' + mes + '"';
     var itens = tfItens(String(ano), pad(mes)).filter(function (i) { return i.tipo === 'ctl' && i.setores[0] === setor; }), n = tfConta(itens);
-    var quadro = getVista('ctl') === 'quadro';
     var corpo;
     if (!linhas.length) {
       var ant = mes === 1 ? ctlLinhas(setor, ano - 1, 12) : ctlLinhas(setor, ano, mes - 1), nunca = !ctlEmpresas(setor).length;
@@ -4578,13 +4604,12 @@
         '<button class="btn" data-act="ctl-add"' + da + '>+ Empresa</button></div>';
     } else {
       var q = slugify(UI.ctlF.busca), vis = linhas.filter(function (l) { return !q || slugify(l.empresa).indexOf(q) >= 0; });
-      corpo = quadro ? tfQuadro(itens.filter(function (i) { return !q || slugify(i.emp + ' ' + i.t).indexOf(q) >= 0; })) : ctlLista(vis, cols, setor, !!q);
+      corpo = ctlGrade(vis, cols, setor, da);
     }
     return {
       title: 'Controle de atividades', wide: true, back: '#/processos/' + setor,
-      mount: quadro && linhas.length ? tfQuadroMount : null,
-      actions: linhas.length ? '<button class="btn btn-primary btn-icon" data-act="ctl-add"' + da + ' aria-label="Nova empresa" title="Nova empresa">' + icon('plus') + '</button>' : '',
-      body: '<div class="vista-bar">' + vistaSeg('ctl') + '<div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + (quadro || !linhas.length ? '' : ddFiltro('tf.por', 'Juntar por', 'ctlF', 'por')) + '</div>' +
+      mount: linhas.length ? gdMount : null,
+      body: '<div class="vista-bar"><div class="vista-f">' + ddFiltro('tf.ano', 'Ano', 'ctlF', 'ano') + ddFiltro('tf.mes', 'Período', 'ctlF', 'mes') + '</div>' +
         (linhas.length ? '<input class="search" type="search" placeholder="Buscar empresa…" data-filter="ctlF.busca" value="' + esc(UI.ctlF.busca) + '">' +
           '<div class="ctl-pct"><span class="small muted">' + n.feito + ' de ' + n.total + '</span>' + tfBarra(n) + '</div>' : '') + '</div>' + corpo
     };
@@ -4643,7 +4668,7 @@
     var l = byId(S.controles, el.getAttribute('data-id'));
     if (!l) return;
     UI.draft = clone(l); UI.draftKey = '~ctl';
-    openSheet('Empresa no mês', '<div class="form-grid">' + inputField('Nome da empresa', 'empresa', 'text', { full: true }) + '</div><p class="tiny muted" style="margin-top:10px">Excluir tira a empresa só deste mês.</p>',
+    openSheet('Empresa', '<div class="form-grid">' + inputField('Nome', 'empresa', 'text', { full: true }) + '</div><div class="gd-emp" data-id="' + l.id + '">' + gdEmpresa(l) + '</div>',
       '<button class="btn btn-danger" data-act="ctl-emp-del" style="margin-right:auto">Excluir do mês</button><button class="btn" data-act="close-sheet">Cancelar</button><button class="btn btn-primary" data-act="ctl-emp-ok">Salvar</button>', function () { UI.draft = null; UI.draftKey = null; });
   };
   ACT['ctl-emp-ok'] = function (el) {
@@ -5367,7 +5392,6 @@
   /* ================================================================== */
   var TF_HOJE = new Date();
   UI.tar = { ano: String(TF_HOJE.getFullYear()), mes: pad(TF_HOJE.getMonth() + 1), setor: '', busca: '', ver: 'falta', max: 30, por: porLer('tar', 'empresa') };
-  UI.ctlF.por = porLer('ctl', 'atividade');
   function porLer(k, p) { try { return localStorage.getItem('rcg-por-' + k) || p; } catch (e) { return p; } }
   function porGrava(k, v) { try { localStorage.setItem('rcg-por-' + k, v); } catch (e) { /* ok */ } }
 
@@ -5379,6 +5403,7 @@
     v = String(v || '').trim().toUpperCase();
     if (!col.o || col.fixo || /^_+$|^SUSPENS|^SÓ |^NÃO ENVIO$|^NÃO SE APLICA|^N\/A$/.test(v)) return 'na';
     if (!v || /^(NÃO|NAO|AINDA|FALTA|PENDENTE|A FAZER|AGUARD|EM ANDAMENTO)/.test(v)) return 'fazer';
+    if (/^FALTA ENVIAR/.test(v)) return 'pronto';
     if (/^(EMITID|FEIT)/.test(v) && col.o.some(function (o) { return /^ENVIAD/i.test(o); })) return 'pronto';
     return 'feito';
   }
@@ -5433,10 +5458,11 @@
   var SETOR_COR = { fiscal: 'blue', dp: 'purple', contabil: 'green', societario: 'orange', escritorio: 'yellow' };
   function setorChip(k) { return chip(pgByChave(k).titulo, SETOR_COR[k] || 'gray'); }
   /* As opções de cada atividade são um menu suspenso como os outros: criar, cor, tirar e ordem no próprio menu. */
+  function ctlNome(t) { t = String(t || ''); return /^_+$/.test(t) ? 'Não se aplica' : (t.length > 3 || t === 'SIM') && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; }
   function ctlOpc(setor, k) {
     var id = 'ctl.' + setor + '.' + k; if (OPC_ADAPT[id]) return id;
     var col = function (l) { return l.filter(function (c) { return c.k === k; })[0] || { o: [] }; };
-    OPC_NOME[id] = function (t) { return /^_+$/.test(t) ? 'Não se aplica' : t; };
+    OPC_NOME[id] = ctlNome;
     OPC_ADAPT[id] = {
       get: function () { var c = col(ctlCols(setor)); return arr(c.o).map(function (t) { return { t: t, c: (c.cor && c.cor[t]) || CTL_COR[t] || 'gray' }; }); },
       set: function (list) {
@@ -5448,23 +5474,22 @@
   }
   DD_ALVO.ctl = { item: function (id) { return Object.assign({}, (byId(S.controles, id) || {}).valores, { _id: id }); }, mudou: function (it, k, v) { ctlPoe(it._id, k, v); } };
   function ctlDd(l, c, some) { // some: sem aparecer (o cartão do quadro abre o menu)
-    var i = ctlCols(l.setor).map(function (x) { return x.k; }).indexOf(c.k);
-    return ddBtn(ctlOpc(l.setor, c.k), (l.valores || {})[c.k] || '', false, 'data-alvo="ctl" data-id="' + l.id + '" data-k="' + esc(c.k) + '" data-vazio="' + (c.fixo ? 'Deixar em branco' : 'A fazer') + '" data-ed="' + l.setor + '|' + i + '" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"' + (some ? ' hidden' : ''))
+    return ddBtn(ctlOpc(l.setor, c.k), (l.valores || {})[c.k] || '', false, 'data-alvo="ctl" data-id="' + l.id + '" data-k="' + esc(c.k) + '" data-vazio="' + (c.fixo ? 'Deixar em branco' : 'A fazer') + '"" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"' + (some ? ' hidden' : ''))
       .replace('<span class="dd-vazio">—</span>', '<span class="dd-vazio">' + (c.fixo ? '—' : 'A fazer') + '</span>');
   }
-  function ctlPoe(id, k, v) { var l = byId(S.controles, id); if (!l) return; var p = ctlSalvar(l, k, v); renderView(); return p; }
+  function ctlPoe(id, k, v) { var l = byId(S.controles, id); if (!l) return; var p = ctlSalvar(l, k, v); renderView(); gdAtualiza(); return p; }
   /** O que gravar para a atividade ficar "a fazer", "falta enviar" ou "feita", usando as opções dela. */
   function ctlValor(c, e) {
     if (e === 'fazer') return '';
     var l = arr(c.o).filter(function (o) { return ctlEstado(c, o) === e; });
     return l.filter(function (o) { return /^(ENVIAD|RECEBID|FEIT|EMITID|SIM|CONCLU)/i.test(o); })[0] || l.filter(function (o) { return !/^SEM MOV/i.test(o); })[0] || l[0] || (e === 'feito' ? 'FEITO' : null);
   }
-  var CK_ANTES = {}; // desmarcar devolve o que estava antes
+  var CK_ANTES = {}, CK_FEZ = {}; // desmarcar devolve o que estava antes, marcar de novo também
   ACT['ctl-ok'] = function (el) {
     var id = el.getAttribute('data-id'), k = el.getAttribute('data-k'), l = byId(S.controles, id), c = l && ctlCols(l.setor).filter(function (x) { return x.k === k; })[0]; if (!c) return;
     var v = (l.valores || {})[k] || '', ch = id + k;
-    if (ctlEstado(c, v) === 'feito') { ctlPoe(id, k, CK_ANTES[ch] || ''); return; }
-    CK_ANTES[ch] = v; ctlPoe(id, k, ctlValor(c, 'feito'));
+    if (ctlEstado(c, v) === 'feito') { CK_FEZ[ch] = v; ctlPoe(id, k, CK_ANTES[ch] || ''); return; }
+    CK_ANTES[ch] = v; ctlPoe(id, k, CK_FEZ[ch] || ctlValor(c, 'feito'));
   };
   /** "Vence 20/01", "Venceu 20/01" ou "Atrasada". */
   function tfPrazo(i) {
@@ -5477,7 +5502,7 @@
     var pe = [sub, semPrazo ? '' : tfPrazo(i)].filter(Boolean).join(' · '), n = esc(nome) + (pe ? '<small>' + pe + '</small>' : '');
     if (i.tipo === 'cp') return '<div class="ln e-' + i.e + '"><button type="button" class="ln-t" data-act="cp-edit" data-id="' + i.id + '">' + n + '</button>' + ddBtn('cp.status', cpStatus(i.c), false, 'data-ent="compromissos" data-id="' + i.id + '" data-k="status" data-cheio="1"') + '</div>';
     var l = byId(S.controles, i.id), c = i.col;
-    if (!c.o) return '<div class="ln txt"><span class="ln-t">' + n + '</span><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" placeholder="Escrever" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></div>';
+    if (!c.o) return '<div class="ln txt"><button type="button" class="ln-t" data-act="ctl-col" data-setor="' + l.setor + '" data-i="' + ctlCols(l.setor).map(function (x) { return x.k; }).indexOf(c.k) + '">' + n + '</button><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" placeholder="Escrever" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></div>';
     return '<div class="ln e-' + i.e + '">' + (c.fixo ? '<span class="ln-t">' + n + '</span>' : '<button type="button" class="ln-t" data-act="ctl-ok" data-id="' + i.id + '" data-k="' + esc(c.k) + '" aria-pressed="' + (i.e === 'feito') + '">' + n + '</button>') + ctlDd(l, c) + '</div>';
   }
   /* Grupos que abrem e fecham: por atividade (as empresas dentro) ou por empresa (as atividades dentro). */
@@ -5490,8 +5515,8 @@
       var n = tfConta(g.itens.filter(function (i) { return i.e !== 'na'; })), ab = todos || UI.grAb[ctx][g.k];
       var ct = [[n.atraso, 'at', nbQtd(n.atraso, 'atrasada', 'atrasadas')], [n.fazer, 'fz', n.fazer + ' a fazer'], [n.pronto, 'pr', n.pronto + ' falta enviar'], [n.feito, 'ok', nbQtd(n.feito, 'feita', 'feitas')]].filter(function (x) { return x[0]; })
         .map(function (x) { return '<span class="' + x[1] + '">' + x[2] + '</span>'; }).join('');
-      return '<section class="card gr' + (ab ? ' aberto' : '') + '"' + (g.sort ? ' data-sort-item' : '') + '><div class="gr-h"><button type="button" class="gr-b" data-act="gr-abre" data-ctx="' + esc(ctx) + '" data-k="' + esc(g.k) + '" aria-expanded="' + !!ab + '"><b>' + esc(g.t) + '</b>' + (g.sub ? '<small>' + g.sub + '</small>' : '') + '<span class="gr-n">' + ct + '</span></button>' +
-        (ab && g.ed ? '<button type="button" class="btn btn-ghost btn-icon" ' + g.ed + ' aria-label="Editar" title="Editar">' + icon('pen') + '</button>' : '') + '<span class="gr-c">' + icon('down') + '</span></div>' + (n.total ? tfBarra(n) : '') +
+      return '<section class="card gr' + (ab ? ' aberto' : '') + '"><div class="gr-h"><button type="button" class="gr-b" data-act="gr-abre" data-ctx="' + esc(ctx) + '" data-k="' + esc(g.k) + '" aria-expanded="' + !!ab + '"><b>' + esc(g.t) + '</b>' + (g.sub ? '<small>' + g.sub + '</small>' : '') + '<span class="gr-n">' + ct + '</span></button>' +
+        '<span class="gr-c">' + icon('down') + '</span></div>' + (n.total ? tfBarra(n) : '') +
         (ab ? '<div class="gr-l">' + g.linhas() + '</div>' : '') + '</section>';
     }).join('');
   }
@@ -5582,19 +5607,64 @@
   };
   ACT['tf-mais'] = function () { UI.tar.max += 100; renderView(); };
 
-  /** Lista do setor: junta por atividade (as empresas dentro) ou por empresa (as atividades dentro). Segurar e arrastar muda a ordem das atividades. */
-  function ctlLista(linhas, cols, setor, buscando) {
-    if (!linhas.length) return '<div class="empty card"><p>Nada encontrado.</p></div>';
-    var porAtv = UI.ctlF.por === 'atividade', gr = porAtv ? cols.map(function (c, n) {
-      var it = linhas.map(function (l) { return ctlItem(l, c); }), pz = ctlPrazo(c, linhas[0].ano, linhas[0].mes);
-      return { k: c.k, t: c.t, sub: pz ? (pz < todayISO() ? 'Venceu ' : 'Vence ') + fmtDateShort(pz) : '', itens: it, sort: !buscando, ed: 'data-act="ctl-col" data-setor="' + setor + '" data-i="' + n + '"', linhas: function () { return it.map(function (i) { return tfLinha(i, i.emp, '', !!pz); }).join(''); } };
-    }) : linhas.map(function (l) {
-      var it = cols.map(function (c) { return ctlItem(l, c); });
-      return { k: String(l.id), t: l.empresa, itens: it, ed: 'data-act="ctl-emp" data-id="' + l.id + '"', linhas: function () { return it.map(function (i) { return tfLinha(i, i.t); }).join(''); } };
-    });
-    return '<div class="gr-box"' + (porAtv && !buscando ? ' data-sort="ctl:' + setor + '" data-sort-axis="y"' : '') + '>' + tfGrupos(['ctl', setor, UI.ctlF.por, porAtv ? '' : linhas[0].ano + '-' + linhas[0].mes].join('|'), gr, buscando) + '</div>' +
-      (porAtv ? '<button type="button" class="gr-mais" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova atividade" title="Nova atividade">' + icon('plus') + '</button>' : '');
+  /* ------------------------------------------------------------------ */
+  /* Controle do setor: empresas na vertical, obrigações na horizontal.   */
+  /* Computador: planilha com a situação escrita. Celular: caixinhas.     */
+  /* Tocar marca e desmarca; segurar (ou botão direito) abre as situações.*/
+  /* Tocar no nome da obrigação ou da empresa edita.                      */
+  /* ------------------------------------------------------------------ */
+  var GD_IC = { feito: '<path d="M4 13l5 5L20 7"/>', pronto: '<path d="M12 19V5M6 11l6-6 6 6"/>', na: '<path d="M7 12h10"/>' };
+  function gdCaixa(e) { return '<i class="gd-k ' + e + '">' + (GD_IC[e] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + GD_IC[e] + '</svg>' : '') + '</i>'; }
+  function gdFixo(c, v) { return c.fixo && v && !/^_+$|^SUSPENS/i.test(v); }
+  function gdCel(l, c, cel) {
+    var i = ctlItem(l, c), nome = i.v ? ctlNome(i.v) : c.fixo ? '' : i.atraso ? 'Atrasada' : 'A fazer', e = gdFixo(c, i.v) ? 'feito' : i.atraso ? 'atraso' : i.e;
+    if (!c.o) return '<td class="gd-tx"><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></td>';
+    var cor = i.v && !/^_+$/.test(i.v) ? opcCor(ctlOpc(l.setor, c.k), i.v) : '', est = cel || !cor ? '' : isHex(cor) ? ' style="background:color-mix(in srgb,' + cor + ' 18%,var(--surface));color:' + corVar(cor) + '"' : ' style="background:var(--c-' + cor + '-bg);color:var(--c-' + cor + '-fg)"';
+    return '<td class="gd-t ' + e + '"' + est + '><button type="button" class="gd-c" data-act="' + (i.e === 'na' ? 'gd-menu' : 'ctl-ok') + '" data-id="' + l.id + '" data-k="' + esc(c.k) + '"' + (i.e === 'na' ? '' : ' aria-pressed="' + (i.e === 'feito') + '"') + ' aria-label="' + esc(c.t + ' de ' + l.empresa + ': ' + (nome || 'em branco')) + '">' + (cel ? gdCaixa(e) : esc(nome)) + '</button>' +
+      (cel ? '' : '<button type="button" class="gd-m" data-act="gd-menu" tabindex="-1" aria-label="Situações">' + icon('down') + '</button>') + ctlDd(l, c, true) + '</td>';
   }
+  function ctlGrade(linhas, cols, setor, da) {
+    if (!linhas.length) return '<div class="empty card"><p>Nada encontrado.</p></div>';
+    var cel = ehCel(), vis = cols.map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return !cel || x.c.o; });
+    var h = '<div class="gd' + (cel ? ' gd-cel' : '') + (cel && vis.length === 8 ? ' oito' : vis.length > 7 ? ' larga' : '') + '" data-pos="' + setor + '" style="--gd-q:' + vis.length + '"><table><thead><tr data-sort="ctl:' + setor + '" data-sort-axis="x"><th class="gd-n">Empresa</th>' + vis.map(function (x) {
+      var pz = ctlPrazo(x.c, linhas[0].ano, linhas[0].mes);
+      return '<th data-sort-item data-i="' + x.i + '"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="' + x.i + '" title="' + esc(x.c.t) + '"><span>' + esc(x.c.t.replace(/\s*\(.*\)\s*$/, '') || x.c.t) + '</span>' + (pz && !cel ? '<small>Vence ' + fmtDateShort(pz) + '</small>' : '') + '</button></th>';
+    }).join('') + '<th class="gd-add"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova obrigação" title="Nova obrigação">' + icon('plus') + '</button></th></tr></thead><tbody>' +
+      linhas.map(function (l) {
+        return '<tr><th class="gd-n" scope="row"><button type="button" data-act="ctl-emp" data-id="' + l.id + '">' + esc(l.empresa) + '</button></th>' + vis.map(function (x) { return gdCel(l, x.c, cel); }).join('') + '<td></td></tr>';
+      }).join('') + '</tbody>' + (cel ? '' : '<tfoot><tr><th class="gd-n">Prontas</th>' + vis.map(function (x) {
+        var n = tfConta(linhas.map(function (l) { return ctlItem(l, x.c); }).filter(function (i) { return i.e !== 'na'; }));
+        return '<td>' + (n.total ? n.feito + ' de ' + n.total : '') + '</td>';
+      }).join('') + '<td></td></tr></tfoot>') + '</table></div>' +
+      '<button type="button" class="gr-mais" data-act="ctl-add"' + da + ' aria-label="Nova empresa" title="Nova empresa">' + icon('plus') + 'Empresa</button>';
+    return h + (cel ? '<div class="gd-leg">' + [['feito', 'Feito'], ['pronto', 'Falta enviar'], ['fazer', 'A fazer'], ['atraso', 'Atrasada'], ['na', 'Não se aplica']].map(function (x) { return '<span>' + gdCaixa(x[0]) + x[1] + '</span>'; }).join('') + '</div>' : '');
+  }
+  /** A empresa aberta: todas as obrigações dela, com a situação escrita. */
+  function gdEmpresa(l) { return ctlCols(l.setor).map(function (c) { return tfLinha(ctlItem(l, c), c.t); }).join(''); }
+  function gdAtualiza() { var b = $('.gd-emp'), l = b && byId(S.controles, b.getAttribute('data-id')); if (l) b.innerHTML = gdEmpresa(l); }
+  /** Marcar redesenha a tela: a planilha volta para onde estava. */
+  function gdMount(root) {
+    var g = $('.gd', root), b = $('.topbar'); if (!g) return;
+    if (b) g.style.setProperty('--gd-topo', b.offsetHeight + 'px');
+    var k = g.getAttribute('data-pos'), p = UI.gdPos; if (p && p.k === k) { g.scrollLeft = p.x; g.scrollTop = p.y; }
+    g.addEventListener('scroll', function () { UI.gdPos = { k: k, x: g.scrollLeft, y: g.scrollTop }; }, { passive: true });
+  }
+  function gdAbre(td) { var b = td && $('.dd', td); if (b) ACT.dd(b); }
+  ACT['gd-menu'] = function (el) { gdAbre(el.closest('td')); };
+  (function () {
+    var t = 0, x, y, segurou = false, toque = false;
+    var solta = function () { clearTimeout(t); t = 0; };
+    document.addEventListener('pointerdown', function (e) {
+      segurou = false; toque = e.pointerType !== 'mouse'; solta();
+      var b = toque && e.target.closest && e.target.closest('.gd-c'); if (!b) return;
+      x = e.clientX; y = e.clientY;
+      t = setTimeout(function () { t = 0; if (!document.contains(b)) return; segurou = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { /* sem vibração */ } gdAbre(b.closest('td')); }, 420);
+    });
+    document.addEventListener('pointermove', function (e) { if (t && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) > 10) solta(); });
+    document.addEventListener('pointerup', solta); document.addEventListener('pointercancel', solta);
+    document.addEventListener('click', function (e) { if (segurou) { segurou = false; if (e.target.closest && e.target.closest('.gd-c')) { e.preventDefault(); e.stopPropagation(); } } }, true);
+    document.addEventListener('contextmenu', function (e) { var td = e.target.closest && e.target.closest('.gd-t'); if (!td) return; e.preventDefault(); if (!toque) gdAbre(td); });
+  })();
   /* ================================================================== */
   /* Bancos de textos (ganchos e CTAs), textos do Conteúdo em bloco de    */
   /* notas e a parte Script do CRM.                                       */
@@ -6617,7 +6687,9 @@
   };
   SORT['ctl:*'] = function (de, para, box) {
     var setor = box.getAttribute('data-sort').slice(4);
-    ctlColsSalvar(setor, moverPara(clone(ctlCols(setor)), de, para), 'Ordem salva.');
+    var cols = ctlCols(setor), ord = [].filter.call(box.children, function (c) { return c.hasAttribute('data-sort-item'); }).map(function (c) { return +c.getAttribute('data-i'); }), novo = clone(cols);
+    ord.slice().sort(function (a, b) { return a - b; }).forEach(function (s, j) { novo[s] = cols[ord[j]]; });
+    ctlColsSalvar(setor, novo, 'Ordem salva.');
   };
 
   /* ================================================================== */

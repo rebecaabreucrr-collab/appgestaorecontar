@@ -73,17 +73,21 @@
         '<div class="savebar"><button class="btn" data-act="dna-add" style="margin-right:auto">' + icon('plus') + 'Nova seção</button><button class="btn" data-act="dna-cancel">Cancelar</button><button class="btn btn-primary" data-act="dna-save">Salvar</button></div>';
       return { title: 'Editar DNA de marca', body: body };
     }
-    var body2 = '<div class="grid grid-3">' + S.dna.map(function (s) {
+    var body2 = '<div class="grid grid-3">' + S.dna.map(function (s, i) {
       var items = linesOf(s.texto);
-      return '<section class="card dna-section"><h2 style="margin-bottom:8px">' + esc(s.titulo) + '</h2><ul>' + items.map(function (l) {
+      return '<section class="card dna-section" role="button" tabindex="0" data-act="dna-edit" data-i="' + i + '"><h2 style="margin-bottom:8px">' + esc(s.titulo) + '</h2><ul>' + items.map(function (l) {
         var p = l.indexOf(':');
         return '<li>' + (p > 0 && p < 30 ? '<b>' + esc(l.slice(0, p)) + ':</b>' + esc(l.slice(p + 1)) : esc(l)) + '</li>';
       }).join('') + '</ul></section>';
     }).join('') + '</div>';
     if (!S.dna.length) body2 = '<div class="empty"><p>DNA de marca vazio.</p></div>';
-    return { title: 'DNA de marca', actions: '<button class="btn" data-act="dna-edit">' + icon('pen') + 'Editar</button>', body: body2 };
+    return { title: 'DNA de marca', actions: '<button class="btn btn-primary btn-icon" data-act="dna-nova" aria-label="Nova seção" title="Nova seção">' + icon('plus') + '</button>', body: body2 };
   };
-  ACT['dna-edit'] = function () { UI.dnaEdit = true; renderView(); };
+  ACT['dna-edit'] = function (el) {
+    var i = el.getAttribute('data-i'); UI.dnaEdit = true; renderView();
+    var c = $('[data-bind="sections.' + i + '.texto"]'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus({ preventScroll: true }); }
+  };
+  ACT['dna-nova'] = function () { UI.dnaEdit = true; renderView(); ACT['dna-add'](); window.scrollTo(0, document.documentElement.scrollHeight); };
   ACT['dna-cancel'] = function () { if (UI.dirty && !confirm('Descartar alterações?')) return; UI.dnaEdit = false; UI.dirty = false; UI.draftKey = null; renderView(); };
   ACT['dna-add'] = function () { UI.draft.sections.push({ id: 's' + Date.now(), titulo: 'Nova seção', texto: '' }); markDirty(); renderView(); };
   ACT['dna-del'] = function (el) { if (!confirm('Remover esta seção?')) return; UI.draft.sections.splice(+el.getAttribute('data-i'), 1); markDirty(); renderView(); };

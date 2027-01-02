@@ -4,7 +4,6 @@
   /* ================================================================== */
   var TF_HOJE = new Date();
   UI.tar = { ano: String(TF_HOJE.getFullYear()), mes: pad(TF_HOJE.getMonth() + 1), setor: '', busca: '', ver: 'falta', max: 30, por: porLer('tar', 'empresa') };
-  UI.ctlF.por = porLer('ctl', 'atividade');
   function porLer(k, p) { try { return localStorage.getItem('rcg-por-' + k) || p; } catch (e) { return p; } }
   function porGrava(k, v) { try { localStorage.setItem('rcg-por-' + k, v); } catch (e) { /* ok */ } }
 
@@ -16,6 +15,7 @@
     v = String(v || '').trim().toUpperCase();
     if (!col.o || col.fixo || /^_+$|^SUSPENS|^SÓ |^NÃO ENVIO$|^NÃO SE APLICA|^N\/A$/.test(v)) return 'na';
     if (!v || /^(NÃO|NAO|AINDA|FALTA|PENDENTE|A FAZER|AGUARD|EM ANDAMENTO)/.test(v)) return 'fazer';
+    if (/^FALTA ENVIAR/.test(v)) return 'pronto';
     if (/^(EMITID|FEIT)/.test(v) && col.o.some(function (o) { return /^ENVIAD/i.test(o); })) return 'pronto';
     return 'feito';
   }
@@ -70,10 +70,11 @@
   var SETOR_COR = { fiscal: 'blue', dp: 'purple', contabil: 'green', societario: 'orange', escritorio: 'yellow' };
   function setorChip(k) { return chip(pgByChave(k).titulo, SETOR_COR[k] || 'gray'); }
   /* As opções de cada atividade são um menu suspenso como os outros: criar, cor, tirar e ordem no próprio menu. */
+  function ctlNome(t) { t = String(t || ''); return /^_+$/.test(t) ? 'Não se aplica' : (t.length > 3 || t === 'SIM') && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t; }
   function ctlOpc(setor, k) {
     var id = 'ctl.' + setor + '.' + k; if (OPC_ADAPT[id]) return id;
     var col = function (l) { return l.filter(function (c) { return c.k === k; })[0] || { o: [] }; };
-    OPC_NOME[id] = function (t) { return /^_+$/.test(t) ? 'Não se aplica' : t; };
+    OPC_NOME[id] = ctlNome;
     OPC_ADAPT[id] = {
       get: function () { var c = col(ctlCols(setor)); return arr(c.o).map(function (t) { return { t: t, c: (c.cor && c.cor[t]) || CTL_COR[t] || 'gray' }; }); },
       set: function (list) {
@@ -85,23 +86,22 @@
   }
   DD_ALVO.ctl = { item: function (id) { return Object.assign({}, (byId(S.controles, id) || {}).valores, { _id: id }); }, mudou: function (it, k, v) { ctlPoe(it._id, k, v); } };
   function ctlDd(l, c, some) { // some: sem aparecer (o cartão do quadro abre o menu)
-    var i = ctlCols(l.setor).map(function (x) { return x.k; }).indexOf(c.k);
-    return ddBtn(ctlOpc(l.setor, c.k), (l.valores || {})[c.k] || '', false, 'data-alvo="ctl" data-id="' + l.id + '" data-k="' + esc(c.k) + '" data-vazio="' + (c.fixo ? 'Deixar em branco' : 'A fazer') + '" data-ed="' + l.setor + '|' + i + '" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"' + (some ? ' hidden' : ''))
+    return ddBtn(ctlOpc(l.setor, c.k), (l.valores || {})[c.k] || '', false, 'data-alvo="ctl" data-id="' + l.id + '" data-k="' + esc(c.k) + '" data-vazio="' + (c.fixo ? 'Deixar em branco' : 'A fazer') + '"" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"' + (some ? ' hidden' : ''))
       .replace('<span class="dd-vazio">—</span>', '<span class="dd-vazio">' + (c.fixo ? '—' : 'A fazer') + '</span>');
   }
-  function ctlPoe(id, k, v) { var l = byId(S.controles, id); if (!l) return; var p = ctlSalvar(l, k, v); renderView(); return p; }
+  function ctlPoe(id, k, v) { var l = byId(S.controles, id); if (!l) return; var p = ctlSalvar(l, k, v); renderView(); gdAtualiza(); return p; }
   /** O que gravar para a atividade ficar "a fazer", "falta enviar" ou "feita", usando as opções dela. */
   function ctlValor(c, e) {
     if (e === 'fazer') return '';
     var l = arr(c.o).filter(function (o) { return ctlEstado(c, o) === e; });
     return l.filter(function (o) { return /^(ENVIAD|RECEBID|FEIT|EMITID|SIM|CONCLU)/i.test(o); })[0] || l.filter(function (o) { return !/^SEM MOV/i.test(o); })[0] || l[0] || (e === 'feito' ? 'FEITO' : null);
   }
-  var CK_ANTES = {}; // desmarcar devolve o que estava antes
+  var CK_ANTES = {}, CK_FEZ = {}; // desmarcar devolve o que estava antes, marcar de novo também
   ACT['ctl-ok'] = function (el) {
     var id = el.getAttribute('data-id'), k = el.getAttribute('data-k'), l = byId(S.controles, id), c = l && ctlCols(l.setor).filter(function (x) { return x.k === k; })[0]; if (!c) return;
     var v = (l.valores || {})[k] || '', ch = id + k;
-    if (ctlEstado(c, v) === 'feito') { ctlPoe(id, k, CK_ANTES[ch] || ''); return; }
-    CK_ANTES[ch] = v; ctlPoe(id, k, ctlValor(c, 'feito'));
+    if (ctlEstado(c, v) === 'feito') { CK_FEZ[ch] = v; ctlPoe(id, k, CK_ANTES[ch] || ''); return; }
+    CK_ANTES[ch] = v; ctlPoe(id, k, CK_FEZ[ch] || ctlValor(c, 'feito'));
   };
   /** "Vence 20/01", "Venceu 20/01" ou "Atrasada". */
   function tfPrazo(i) {
@@ -114,7 +114,7 @@
     var pe = [sub, semPrazo ? '' : tfPrazo(i)].filter(Boolean).join(' · '), n = esc(nome) + (pe ? '<small>' + pe + '</small>' : '');
     if (i.tipo === 'cp') return '<div class="ln e-' + i.e + '"><button type="button" class="ln-t" data-act="cp-edit" data-id="' + i.id + '">' + n + '</button>' + ddBtn('cp.status', cpStatus(i.c), false, 'data-ent="compromissos" data-id="' + i.id + '" data-k="status" data-cheio="1"') + '</div>';
     var l = byId(S.controles, i.id), c = i.col;
-    if (!c.o) return '<div class="ln txt"><span class="ln-t">' + n + '</span><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" placeholder="Escrever" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></div>';
+    if (!c.o) return '<div class="ln txt"><button type="button" class="ln-t" data-act="ctl-col" data-setor="' + l.setor + '" data-i="' + ctlCols(l.setor).map(function (x) { return x.k; }).indexOf(c.k) + '">' + n + '</button><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" placeholder="Escrever" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></div>';
     return '<div class="ln e-' + i.e + '">' + (c.fixo ? '<span class="ln-t">' + n + '</span>' : '<button type="button" class="ln-t" data-act="ctl-ok" data-id="' + i.id + '" data-k="' + esc(c.k) + '" aria-pressed="' + (i.e === 'feito') + '">' + n + '</button>') + ctlDd(l, c) + '</div>';
   }
   /* Grupos que abrem e fecham: por atividade (as empresas dentro) ou por empresa (as atividades dentro). */
@@ -127,8 +127,8 @@
       var n = tfConta(g.itens.filter(function (i) { return i.e !== 'na'; })), ab = todos || UI.grAb[ctx][g.k];
       var ct = [[n.atraso, 'at', nbQtd(n.atraso, 'atrasada', 'atrasadas')], [n.fazer, 'fz', n.fazer + ' a fazer'], [n.pronto, 'pr', n.pronto + ' falta enviar'], [n.feito, 'ok', nbQtd(n.feito, 'feita', 'feitas')]].filter(function (x) { return x[0]; })
         .map(function (x) { return '<span class="' + x[1] + '">' + x[2] + '</span>'; }).join('');
-      return '<section class="card gr' + (ab ? ' aberto' : '') + '"' + (g.sort ? ' data-sort-item' : '') + '><div class="gr-h"><button type="button" class="gr-b" data-act="gr-abre" data-ctx="' + esc(ctx) + '" data-k="' + esc(g.k) + '" aria-expanded="' + !!ab + '"><b>' + esc(g.t) + '</b>' + (g.sub ? '<small>' + g.sub + '</small>' : '') + '<span class="gr-n">' + ct + '</span></button>' +
-        (ab && g.ed ? '<button type="button" class="btn btn-ghost btn-icon" ' + g.ed + ' aria-label="Editar" title="Editar">' + icon('pen') + '</button>' : '') + '<span class="gr-c">' + icon('down') + '</span></div>' + (n.total ? tfBarra(n) : '') +
+      return '<section class="card gr' + (ab ? ' aberto' : '') + '"><div class="gr-h"><button type="button" class="gr-b" data-act="gr-abre" data-ctx="' + esc(ctx) + '" data-k="' + esc(g.k) + '" aria-expanded="' + !!ab + '"><b>' + esc(g.t) + '</b>' + (g.sub ? '<small>' + g.sub + '</small>' : '') + '<span class="gr-n">' + ct + '</span></button>' +
+        '<span class="gr-c">' + icon('down') + '</span></div>' + (n.total ? tfBarra(n) : '') +
         (ab ? '<div class="gr-l">' + g.linhas() + '</div>' : '') + '</section>';
     }).join('');
   }
@@ -219,16 +219,61 @@
   };
   ACT['tf-mais'] = function () { UI.tar.max += 100; renderView(); };
 
-  /** Lista do setor: junta por atividade (as empresas dentro) ou por empresa (as atividades dentro). Segurar e arrastar muda a ordem das atividades. */
-  function ctlLista(linhas, cols, setor, buscando) {
-    if (!linhas.length) return '<div class="empty card"><p>Nada encontrado.</p></div>';
-    var porAtv = UI.ctlF.por === 'atividade', gr = porAtv ? cols.map(function (c, n) {
-      var it = linhas.map(function (l) { return ctlItem(l, c); }), pz = ctlPrazo(c, linhas[0].ano, linhas[0].mes);
-      return { k: c.k, t: c.t, sub: pz ? (pz < todayISO() ? 'Venceu ' : 'Vence ') + fmtDateShort(pz) : '', itens: it, sort: !buscando, ed: 'data-act="ctl-col" data-setor="' + setor + '" data-i="' + n + '"', linhas: function () { return it.map(function (i) { return tfLinha(i, i.emp, '', !!pz); }).join(''); } };
-    }) : linhas.map(function (l) {
-      var it = cols.map(function (c) { return ctlItem(l, c); });
-      return { k: String(l.id), t: l.empresa, itens: it, ed: 'data-act="ctl-emp" data-id="' + l.id + '"', linhas: function () { return it.map(function (i) { return tfLinha(i, i.t); }).join(''); } };
-    });
-    return '<div class="gr-box"' + (porAtv && !buscando ? ' data-sort="ctl:' + setor + '" data-sort-axis="y"' : '') + '>' + tfGrupos(['ctl', setor, UI.ctlF.por, porAtv ? '' : linhas[0].ano + '-' + linhas[0].mes].join('|'), gr, buscando) + '</div>' +
-      (porAtv ? '<button type="button" class="gr-mais" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova atividade" title="Nova atividade">' + icon('plus') + '</button>' : '');
+  /* ------------------------------------------------------------------ */
+  /* Controle do setor: empresas na vertical, obrigações na horizontal.   */
+  /* Computador: planilha com a situação escrita. Celular: caixinhas.     */
+  /* Tocar marca e desmarca; segurar (ou botão direito) abre as situações.*/
+  /* Tocar no nome da obrigação ou da empresa edita.                      */
+  /* ------------------------------------------------------------------ */
+  var GD_IC = { feito: '<path d="M4 13l5 5L20 7"/>', pronto: '<path d="M12 19V5M6 11l6-6 6 6"/>', na: '<path d="M7 12h10"/>' };
+  function gdCaixa(e) { return '<i class="gd-k ' + e + '">' + (GD_IC[e] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + GD_IC[e] + '</svg>' : '') + '</i>'; }
+  function gdFixo(c, v) { return c.fixo && v && !/^_+$|^SUSPENS/i.test(v); }
+  function gdCel(l, c, cel) {
+    var i = ctlItem(l, c), nome = i.v ? ctlNome(i.v) : c.fixo ? '' : i.atraso ? 'Atrasada' : 'A fazer', e = gdFixo(c, i.v) ? 'feito' : i.atraso ? 'atraso' : i.e;
+    if (!c.o) return '<td class="gd-tx"><input type="text" data-ctl="' + l.id + '" data-k="' + esc(c.k) + '" value="' + esc(i.v) + '" aria-label="' + esc(c.t + ' de ' + l.empresa) + '"></td>';
+    var cor = i.v && !/^_+$/.test(i.v) ? opcCor(ctlOpc(l.setor, c.k), i.v) : '', est = cel || !cor ? '' : isHex(cor) ? ' style="background:color-mix(in srgb,' + cor + ' 18%,var(--surface));color:' + corVar(cor) + '"' : ' style="background:var(--c-' + cor + '-bg);color:var(--c-' + cor + '-fg)"';
+    return '<td class="gd-t ' + e + '"' + est + '><button type="button" class="gd-c" data-act="' + (i.e === 'na' ? 'gd-menu' : 'ctl-ok') + '" data-id="' + l.id + '" data-k="' + esc(c.k) + '"' + (i.e === 'na' ? '' : ' aria-pressed="' + (i.e === 'feito') + '"') + ' aria-label="' + esc(c.t + ' de ' + l.empresa + ': ' + (nome || 'em branco')) + '">' + (cel ? gdCaixa(e) : esc(nome)) + '</button>' +
+      (cel ? '' : '<button type="button" class="gd-m" data-act="gd-menu" tabindex="-1" aria-label="Situações">' + icon('down') + '</button>') + ctlDd(l, c, true) + '</td>';
   }
+  function ctlGrade(linhas, cols, setor, da) {
+    if (!linhas.length) return '<div class="empty card"><p>Nada encontrado.</p></div>';
+    var cel = ehCel(), vis = cols.map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return !cel || x.c.o; });
+    var h = '<div class="gd' + (cel ? ' gd-cel' : '') + (cel && vis.length === 8 ? ' oito' : vis.length > 7 ? ' larga' : '') + '" data-pos="' + setor + '" style="--gd-q:' + vis.length + '"><table><thead><tr data-sort="ctl:' + setor + '" data-sort-axis="x"><th class="gd-n">Empresa</th>' + vis.map(function (x) {
+      var pz = ctlPrazo(x.c, linhas[0].ano, linhas[0].mes);
+      return '<th data-sort-item data-i="' + x.i + '"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="' + x.i + '" title="' + esc(x.c.t) + '"><span>' + esc(x.c.t.replace(/\s*\(.*\)\s*$/, '') || x.c.t) + '</span>' + (pz && !cel ? '<small>Vence ' + fmtDateShort(pz) + '</small>' : '') + '</button></th>';
+    }).join('') + '<th class="gd-add"><button type="button" data-act="ctl-col" data-setor="' + setor + '" data-i="-1" aria-label="Nova obrigação" title="Nova obrigação">' + icon('plus') + '</button></th></tr></thead><tbody>' +
+      linhas.map(function (l) {
+        return '<tr><th class="gd-n" scope="row"><button type="button" data-act="ctl-emp" data-id="' + l.id + '">' + esc(l.empresa) + '</button></th>' + vis.map(function (x) { return gdCel(l, x.c, cel); }).join('') + '<td></td></tr>';
+      }).join('') + '</tbody>' + (cel ? '' : '<tfoot><tr><th class="gd-n">Prontas</th>' + vis.map(function (x) {
+        var n = tfConta(linhas.map(function (l) { return ctlItem(l, x.c); }).filter(function (i) { return i.e !== 'na'; }));
+        return '<td>' + (n.total ? n.feito + ' de ' + n.total : '') + '</td>';
+      }).join('') + '<td></td></tr></tfoot>') + '</table></div>' +
+      '<button type="button" class="gr-mais" data-act="ctl-add"' + da + ' aria-label="Nova empresa" title="Nova empresa">' + icon('plus') + 'Empresa</button>';
+    return h + (cel ? '<div class="gd-leg">' + [['feito', 'Feito'], ['pronto', 'Falta enviar'], ['fazer', 'A fazer'], ['atraso', 'Atrasada'], ['na', 'Não se aplica']].map(function (x) { return '<span>' + gdCaixa(x[0]) + x[1] + '</span>'; }).join('') + '</div>' : '');
+  }
+  /** A empresa aberta: todas as obrigações dela, com a situação escrita. */
+  function gdEmpresa(l) { return ctlCols(l.setor).map(function (c) { return tfLinha(ctlItem(l, c), c.t); }).join(''); }
+  function gdAtualiza() { var b = $('.gd-emp'), l = b && byId(S.controles, b.getAttribute('data-id')); if (l) b.innerHTML = gdEmpresa(l); }
+  /** Marcar redesenha a tela: a planilha volta para onde estava. */
+  function gdMount(root) {
+    var g = $('.gd', root), b = $('.topbar'); if (!g) return;
+    if (b) g.style.setProperty('--gd-topo', b.offsetHeight + 'px');
+    var k = g.getAttribute('data-pos'), p = UI.gdPos; if (p && p.k === k) { g.scrollLeft = p.x; g.scrollTop = p.y; }
+    g.addEventListener('scroll', function () { UI.gdPos = { k: k, x: g.scrollLeft, y: g.scrollTop }; }, { passive: true });
+  }
+  function gdAbre(td) { var b = td && $('.dd', td); if (b) ACT.dd(b); }
+  ACT['gd-menu'] = function (el) { gdAbre(el.closest('td')); };
+  (function () {
+    var t = 0, x, y, segurou = false, toque = false;
+    var solta = function () { clearTimeout(t); t = 0; };
+    document.addEventListener('pointerdown', function (e) {
+      segurou = false; toque = e.pointerType !== 'mouse'; solta();
+      var b = toque && e.target.closest && e.target.closest('.gd-c'); if (!b) return;
+      x = e.clientX; y = e.clientY;
+      t = setTimeout(function () { t = 0; if (!document.contains(b)) return; segurou = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { /* sem vibração */ } gdAbre(b.closest('td')); }, 420);
+    });
+    document.addEventListener('pointermove', function (e) { if (t && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) > 10) solta(); });
+    document.addEventListener('pointerup', solta); document.addEventListener('pointercancel', solta);
+    document.addEventListener('click', function (e) { if (segurou) { segurou = false; if (e.target.closest && e.target.closest('.gd-c')) { e.preventDefault(); e.stopPropagation(); } } }, true);
+    document.addEventListener('contextmenu', function (e) { var td = e.target.closest && e.target.closest('.gd-t'); if (!td) return; e.preventDefault(); if (!toque) gdAbre(td); });
+  })();
